@@ -1,0 +1,67 @@
+From dd6daeac111a5138734fc0f66b45cc5d0702dbab Mon Sep 17 00:00:00 2001
+From: "Danil Goldyshev" <goldyshev02@mail.ru>
+Date: Thu, 19 Feb 2026 05:37:25 +0300
+Subject: [PATCH] changing android target SDK version to 35
+
+---
+ mkspecs/android-clang/qmake.conf    | 2 +-
+ qmake/doc/src/qmake-manual.qdoc     | 2 +-
+ src/corelib/Qt5AndroidSupport.cmake | 2 +-
+ src/tools/androiddeployqt/main.cpp  | 2 +-
+ 4 files changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/mkspecs/android-clang/qmake.conf b/mkspecs/android-clang/qmake.conf
+index eafcce90367..ba9e0728023 100644
+--- a/mkspecs/android-clang/qmake.conf
++++ b/mkspecs/android-clang/qmake.conf
+@@ -44,7 +44,7 @@ isEmpty(ALL_ANDROID_ABIS): ALL_ANDROID_ABIS = arm64-v8a armeabi-v7a x86_64 x86
+ CONFIG += $$ANDROID_PLATFORM
+ 
+ ANDROID_MIN_SDK_VERSION = $$replace(ANDROID_PLATFORM, "android-", "")
+-ANDROID_TARGET_SDK_VERSION = 31
++ANDROID_TARGET_SDK_VERSION = 35
+ 
+ NDK_LLVM_PATH    = $$NDK_ROOT/toolchains/llvm/prebuilt/$$NDK_HOST
+ QMAKE_CC         = $$NDK_LLVM_PATH/bin/clang
+diff --git a/qmake/doc/src/qmake-manual.qdoc b/qmake/doc/src/qmake-manual.qdoc
+index 5119d44f00d..d7c8552378c 100644
+--- a/qmake/doc/src/qmake-manual.qdoc
++++ b/qmake/doc/src/qmake-manual.qdoc
+@@ -1118,7 +1118,7 @@
+     \note This variable applies only to Android targets.
+ 
+     Specifies the target Android API level for the project. By default, this
+-    variable is set to API level 31.
++    variable is set to API level 35.
+ 
+     \target ANDROID_VERSION_CODE
+     \section1 ANDROID_VERSION_CODE
+diff --git a/src/corelib/Qt5AndroidSupport.cmake b/src/corelib/Qt5AndroidSupport.cmake
+index 5e3ccb698e7..43b86278704 100644
+--- a/src/corelib/Qt5AndroidSupport.cmake
++++ b/src/corelib/Qt5AndroidSupport.cmake
+@@ -34,7 +34,7 @@ if (NOT ${PROJECT_NAME}-MultiAbiBuild)
+     endif()
+   endforeach()
+   set(ANDROID_MIN_SDK_VERSION "21" CACHE STRING "Android minimum SDK version")
+-  set(ANDROID_TARGET_SDK_VERSION "30" CACHE STRING "Android target SDK version")
++  set(ANDROID_TARGET_SDK_VERSION "35" CACHE STRING "Android target SDK version")
+ 
+   # Make sure to delete the "android-build" directory, which contains all the
+   # build artefacts, and also the androiddeployqt/gradle artefacts
+diff --git a/src/tools/androiddeployqt/main.cpp b/src/tools/androiddeployqt/main.cpp
+index 74c22e51312..f9b819b00b7 100644
+--- a/src/tools/androiddeployqt/main.cpp
++++ b/src/tools/androiddeployqt/main.cpp
+@@ -174,7 +174,7 @@ struct Options
+     QString versionName;
+     QString versionCode;
+     QByteArray minSdkVersion{"21"};
+-    QByteArray targetSdkVersion{"31"};
++    QByteArray targetSdkVersion{"35"};
+ 
+     // lib c++ path
+     QString stdCppPath;
+-- 
+2.52.0
+

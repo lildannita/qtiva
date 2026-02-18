@@ -1,0 +1,25 @@
+From 13a0f8a02eafe24d15e832b5e78e35cb36a6c3ca Mon Sep 17 00:00:00 2001
+From: "Danil Goldyshev" <goldyshev02@mail.ru>
+Date: Thu, 19 Feb 2026 05:41:07 +0300
+Subject: [PATCH] adding missing cstdint import for qv4compiler
+
+---
+ src/qml/compiler/qv4compiler.cpp | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/qml/compiler/qv4compiler.cpp b/src/qml/compiler/qv4compiler.cpp
+index 18e19cf01c..e71c86e9c6 100644
+--- a/src/qml/compiler/qv4compiler.cpp
++++ b/src/qml/compiler/qv4compiler.cpp
+@@ -48,6 +48,8 @@
+ #include <private/qqmlirbuilder_p.h>
+ #include <QCryptographicHash>
+ 
++#include <cstdint>
++
+ // Efficient implementation that takes advantage of powers of two.
+ static inline size_t roundUpToMultipleOf(size_t divisor, size_t x)
+ {
+-- 
+2.52.0
+

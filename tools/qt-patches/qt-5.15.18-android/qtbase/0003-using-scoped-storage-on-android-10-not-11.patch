@@ -1,0 +1,25 @@
+From fb677e8c1eb8fd14a4021d0a850bffc64f19b9b7 Mon Sep 17 00:00:00 2001
+From: "Danil Goldyshev" <goldyshev02@mail.ru>
+Date: Thu, 19 Feb 2026 05:39:04 +0300
+Subject: [PATCH] using scoped storage on android >= 10, not >= 11
+
+---
+ src/corelib/io/qstandardpaths_android.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/corelib/io/qstandardpaths_android.cpp b/src/corelib/io/qstandardpaths_android.cpp
+index aac09f18383..30df67a4350 100644
+--- a/src/corelib/io/qstandardpaths_android.cpp
++++ b/src/corelib/io/qstandardpaths_android.cpp
+@@ -231,7 +231,7 @@ static QString getFilesDir()
+ 
+ static QString getSdkBasedExternalDir(const char *directoryField = nullptr)
+ {
+-    return (QtAndroidPrivate::androidSdkVersion() >= 30)
++    return (QtAndroidPrivate::androidSdkVersion() >= 29)
+             ? getExternalFilesDir(directoryField)
+             : getExternalStoragePublicDirectory(directoryField);
+ }
+-- 
+2.52.0
+
