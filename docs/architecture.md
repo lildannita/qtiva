@@ -108,6 +108,11 @@
 │  │  install)  │──│  event capture │──│  connects to daemon Host)    │ │
 │  └────────────┘  │  + action exec)│  └──────────────────────────────┘ │
 │                  └────────────────┘                                    │
+│  ┌────────────────────────────────────────────────────────────────┐   │
+│  │ adb-socket-proxy (Android only)                                │   │
+│  │ abstract Unix socket ↔ poll() byte shuttle ↔ QLocalServer     │   │
+│  │ Позволяет обойтись без INTERNET permission в APK              │   │
+│  └────────────────────────────────────────────────────────────────┘   │
 │  Собирается под Qt: 5.15 / 6.2 / 6.5 / 6.8                         │
 │  Платформы: Linux (.so), macOS (.dylib), Windows (.dll), Android (.so)│
 └───────────────────────────────────────────────────────────────────────┘
@@ -124,7 +129,7 @@
 | **main** | Точка входа. Принимает путь к YAML. Вызывает Rust для валидации. Инициализирует остальные модули. |
 | **app-manager** | Управление жизненным циклом тестируемых приложений: запуск с инъекцией, мониторинг состояния, остановка. Поддерживает N одновременных приложений. |
 | **injection-ctrl** | Платформо-специфичная инъекция. Абстрактный интерфейс `AbstractInjector` с реализациями: `PreloadInjector` (Linux), `DyldInjector` (macOS), `WindowsInjector` (Windows), `ApkInjector` (Android). |
-| **ipc-router** | Управление QtRemoteObjects каналами. Создаёт Host на уникальном адресе для каждого приложения. Маршрутизирует команды к нужному агенту. |
+| **ipc-router** | Управление QtRemoteObjects каналами. Desktop: создаёт Host на уникальном `local:` адресе для каждого приложения. Android: создаёт Host с `addHostSideConnection(QTcpSocket)`, подключаясь как TCP-клиент через ADB tunnel. Включает reconnect-логику. Маршрутизирует команды к нужному агенту. |
 | **script-runner** | Выполнение JS-сценариев через QJSEngine. Регистрирует глобальный объект `qtiva` с API. Команды действий (click, verify) отправляет через ipc-router. |
 | **recorder-ui** | Минимальная панель записи (QWidget). Кнопки: стоп, сброс, комментарий, режим верификации. Работает внутри daemon, не отдельный процесс. |
 
@@ -136,6 +141,7 @@
 | **agent-init** | Инициализация после запуска event loop (через `Qt::QueuedConnection`). Создание event filter и RO-клиента. |
 | **event-filter** | Фильтр событий на `QCoreApplication`. Режим записи: перехватывает действия пользователя, формирует данные для скрипта. Режим воспроизведения: выполняет команды от daemon (click, setText, verify). |
 | **ro-client** | QtRemoteObjects Replica. Подключается к daemon Host по адресу из env-переменной. Передаёт события записи → daemon. Принимает команды воспроизведения ← daemon. |
+| **adb-socket-proxy** | (Android only) Прокси между abstract Unix domain socket (для ADB forward) и QLocalServer (для QtRemoteObjects). Работает в отдельном QThread с poll()-based byte shuttle. Позволяет обойтись без INTERNET permission в APK — используется AF_UNIX (abstract namespace), не AF_INET. |
 | **object-path** | Построение иерархического пути к QObject (через className, objectName, индексы среди siblings). |
 
 ### 4.3 Rust workspace
@@ -157,14 +163,28 @@
 
 Каждое тестируемое приложение получает уникальный QtRemoteObjects канал:
 
-| Платформа | Адрес daemon Host | Адрес agent Replica |
-|-----------|-------------------|---------------------|
-| Linux | `local:qtiva_app_{id}` | Подключается к `local:qtiva_app_{id}` |
-| macOS | `local:qtiva_app_{id}` | Подключается к `local:qtiva_app_{id}` |
-| Windows | `local:qtiva_app_{id}` | Подключается к `local:qtiva_app_{id}` |
-| Android | TCP `tcp://localhost:{base_port+i}` | `localabstract:qtiva_app_{id}` через adb forward |
+**Desktop (Linux / macOS / Windows):**
+
+| Сторона | Роль | Адрес |
+|---------|------|-------|
+| Daemon | `QRemoteObjectHost` — слушает | `local:qtiva_app_{id}` |
+| Agent | `QRemoteObjectNode` — подключается | `connectToNode("local:qtiva_app_{id}")` |
 
 Адрес передаётся агенту через переменную окружения `QTIVA_RO_ADDRESS`.
+
+**Android:**
+
+На Android использование TCP (`AF_INET`) требует permission `INTERNET` в `AndroidManifest.xml`. Чтобы не модифицировать манифест тестируемого APK, применяется схема с abstract Unix domain socket (`AF_UNIX`), который не требует никаких Android permissions.
+
+| Сторона | Роль | Механизм |
+|---------|------|----------|
+| Daemon (ПК) | `QRemoteObjectHost` + `addHostSideConnection(tcpSocket)` | Подключается как TCP **клиент** к `localhost:{port}`. ADB туннелирует соединение на устройство. Включает reconnect-логику при разрывах. |
+| Agent (устройство) | `AdbSocketProxy` + `QRemoteObjectNode` | `AdbSocketProxy` слушает abstract socket `qtiva_app_{id}` (AF_UNIX). ADB forward пробрасывает TCP-порт ПК в этот abstract socket. Прокси шаттлит байты в QLocalServer. `QRemoteObjectNode` подключается к `local:qtiva_local_{id}`. |
+
+Daemon перед запуском приложения выполняет:
+```bash
+adb forward tcp:{base_port+i} localabstract:qtiva_app_{id}
+```
 
 ### 5.2 Совместимость Qt 5.15 ↔ Qt 6.8
 
@@ -204,28 +224,60 @@ class QtivaAgent
 }
 ```
 
-### 5.4 Android: связь через adb forward
+### 5.4 Android: связь через adb forward + AdbSocketProxy
+
+**Ключевое ограничение:** TCP-сокеты на Android требуют permission `INTERNET` в AndroidManifest.xml. При репаке APK мы **не модифицируем манифест** — добавляем только .so файлы. Поэтому связь на стороне устройства идёт через abstract Unix domain socket (AF_UNIX, abstract namespace), который не требует никаких permissions.
+
+**Направление соединения:** Daemon на ПК выступает TCP **клиентом** (не сервером), подключаясь к localhost через ADB forward. На стороне Android agent слушает abstract socket. Это обратное направление относительно desktop-режима, где daemon слушает.
 
 ```
-┌──────────┐     TCP:51701      ┌─────────────────────┐
-│  daemon  │◄──────────────────►│  adb forward        │
-│ (ПК)     │                    │  tcp:51701           │
-│          │                    │  localabstract:      │
-│ RO Host  │                    │  qtiva_app_main      │
-└──────────┘                    └─────────┬───────────┘
-                                          │
-                                ┌─────────┴───────────┐
-                                │  Android device      │
-                                │                      │
-                                │  ┌────────────────┐  │
-                                │  │ agent (в APK)  │  │
-                                │  │                │  │
-                                │  │ abstract sock  │  │
-                                │  │ → proxy →      │  │
-                                │  │ QLocalServer → │  │
-                                │  │ RO Replica     │  │
-                                │  └────────────────┘  │
-                                └──────────────────────┘
+daemon (ПК)                                 Android device
+┌──────────────────────┐                    ┌──────────────────────────────────┐
+│ QRemoteObjectHost    │                    │  agent (внутри APK)              │
+│                      │                    │                                  │
+│ setHostUrl(          │                    │  AdbSocketProxy:                 │
+│  local:qtiva_intern) │                    │   ┌────────────────────────────┐ │
+│                      │                    │   │ abstract socket (AF_UNIX)  │ │
+│ addHostSide          │   adb forward      │   │ "qtiva_app_{id}"           │ │
+│ Connection(          │◄──tcp:{port}───────│   │ listen + accept            │ │
+│   tcpSocket)         │  localabstract:    │   │                            │ │
+│                      │  qtiva_app_{id}    │   │ poll() byte shuttle        │ │
+│ tcpSocket.           │                    │   │ (отдельный QThread)        │ │
+│ connectToHost(       │                    │   │         ↕                  │ │
+│  127.0.0.1:{port})   │                    │   │ QLocalServer               │ │
+│                      │                    │   │ "qtiva_local_{id}"         │ │
+│ reconnect on         │                    │   └────────────────────────────┘ │
+│ disconnect (2s)      │                    │            ↑                     │
+└──────────────────────┘                    │  QRemoteObjectNode               │
+                                            │  connectToNode(                  │
+                                            │   "local:qtiva_local_{id}")      │
+                                            └──────────────────────────────────┘
+```
+
+**Поток данных:**
+
+1. Daemon выполняет `adb forward tcp:{port} localabstract:qtiva_app_{id}`
+2. Daemon запускает приложение: `adb shell am start ...`
+3. Agent инициализируется, `AdbSocketProxy` создаёт:
+   - Abstract Unix socket `qtiva_app_{id}` (raw `socket(AF_UNIX)` + `bind` в abstract namespace)
+   - `QLocalServer("qtiva_local_{id}")` — внутренний bridge
+4. Daemon подключается `QTcpSocket::connectToHost("127.0.0.1", port)` — ADB туннелирует в abstract socket
+5. `AdbSocketProxy` принимает ADB-соединение через `accept()`
+6. Agent `QRemoteObjectNode::connectToNode("local:qtiva_local_{id}")` — подключается к QLocalServer
+7. `AdbSocketProxy` ожидает подключения replica через `QLocalServer::waitForNewConnection()`
+8. Byte shuttle: `poll()` на двух fd (adbFd и replicaFd), двунаправленная пересылка
+
+**Reconnect на стороне daemon:**
+
+Daemon обрабатывает разрывы TCP-соединения (отключение устройства, перезапуск приложения) через reconnect с задержкой:
+
+```cpp
+QObject::connect(socket, &QTcpSocket::disconnected, [this]() {
+    qCWarning(lcIpc) << "ADB tunnel disconnected, reconnecting in 2s...";
+    QTimer::singleShot(2000, this, [this]() {
+        m_tcpSocket->connectToHost("127.0.0.1", m_port);
+    });
+});
 ```
 
 Daemon автоматически выполняет `adb forward` перед запуском приложения.
@@ -863,17 +915,19 @@ std::unique_ptr<AbstractInjector> createInjector(Platform platform);
 | Linux | `PreloadInjector` | `QProcess` с `LD_PRELOAD=agent.so` в env |
 | macOS | `DyldInjector` | `QProcess` с `DYLD_INSERT_LIBRARIES=agent.dylib` в env |
 | Windows | `WindowsInjector` | `CreateProcess(SUSPENDED)` → `VirtualAllocEx` → `WriteProcessMemory` → `CreateRemoteThread(LoadLibraryW)` → `ResumeThread`. Логика встроена в daemon. |
-| Android | `ApkInjector` | Rust репак APK → `adb install` → `adb forward` → `adb shell am start` |
+| Android | `ApkInjector` | Rust репак APK (добавление .so агента + зависимостей, patchelf, zipalign, apksigner) → `adb install` → `adb forward` → `adb shell am start`. **AndroidManifest.xml не модифицируется** — INTERNET permission не добавляется. Связь через abstract Unix domain socket (AF_UNIX), не требующий permissions. |
 
 ### 10.3 Переменные окружения для агента
 
 Daemon устанавливает перед запуском:
 
-| Переменная | Описание |
-|-----------|----------|
-| `QTIVA_RO_ADDRESS` | Адрес QtRemoteObjects (`local:qtiva_app_main`) |
-| `QTIVA_LAUNCH_MODE` | `record` или `play` |
-| `QTIVA_APP_ID` | Идентификатор приложения из конфигурации |
+| Переменная | Описание | Платформа |
+|-----------|----------|-----------|
+| `QTIVA_RO_ADDRESS` | Адрес QtRemoteObjects. Desktop: `local:qtiva_app_{id}`. Android: не используется (адрес формируется AdbSocketProxy). | Desktop |
+| `QTIVA_LAUNCH_MODE` | `record` или `play` | Все |
+| `QTIVA_APP_ID` | Идентификатор приложения из конфигурации | Все |
+| `QTIVA_ADB_ABSTRACT_NAME` | Имя abstract socket для ADB proxy (`qtiva_app_{id}`) | Android |
+| `QTIVA_ADB_LOCAL_NAME` | Имя QLocalServer для внутреннего bridge (`qtiva_local_{id}`) | Android |
 
 ---
 
