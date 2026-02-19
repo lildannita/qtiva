@@ -4,20 +4,16 @@
 from __future__ import annotations
 
 import argparse
-# import atexit
 import os
 import platform
-# import re
 import shlex
 import subprocess
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Final, List, Optional, Tuple
 from rich.console import Console
 
 # --- Git ----------------------------------------------------------------------
-# QT_SUPER_REPO_SSH_URL: Final[str] = "git@invent.kde.org:qt/qt/qt5.git"
 QT_SUPER_REPO_HTTPS_URL: Final[str] = "https://invent.kde.org/qt/qt/qt5.git"
 QT_SUPER_DIRNAME_DEFAULT: Final[str] = "qt5-kde-super"
 
@@ -126,13 +122,13 @@ JOBS = os.cpu_count() or 1
 
 console = Console(stderr=True)
 def log(msg: str) -> None:
-    console.print("[cyan][qtbuild][/cyan] " + msg)
+    console.print("[green][LOG (qtbuild)][/green] " + msg)
 
 def warn(msg: str) -> None:
-    console.print("[yellow][qtbuild][WARN][/yellow] " + msg)
+    console.print("[yellow][WARN (qtbuild)][/yellow] " + msg)
 
 def die(msg: str, code: int = 1) -> None:
-    console.print("[red][qtbuild][ERROR][/red] " + msg)
+    console.print("[red][ERROR (qtbuild)][/red] " + msg)
     raise SystemExit(code)
 
 # =============================================================================
@@ -183,73 +179,6 @@ def capture(
         die(f"Command failed: {cmd_str}\n{e.stderr.strip()}")
     except FileNotFoundError:
         die(f"Executable not found: {cmd[0]}")
-
-
-# =============================================================================
-# SSH agent helpers
-# =============================================================================
-
-# @dataclass
-# class SshAgent:
-#     env: Dict[str, str]
-#     started_by_us: bool
-
-#     def kill(self) -> None:
-#         if not self.started_by_us:
-#             return
-#         log("Stopping temporary ssh-agent")
-#         run(["ssh-agent", "-k"], env=self.env, check=False)
-
-
-# def parse_ssh_agent_output(out: str) -> Dict[str, str]:
-#     env: Dict[str, str] = {}
-#     for line in out.splitlines():
-#         m = re.match(r"^(SSH_AUTH_SOCK|SSH_AGENT_PID)=([^;]+);", line.strip())
-#         if m:
-#             env[m.group(1)] = m.group(2)
-#     return env
-
-
-# def ensure_ssh_agent(base_env: Dict[str, str]) -> SshAgent:
-#     env = dict(base_env)
-
-#     def agent_exists_and_has_keys() -> Tuple[bool, bool]:
-#         if "SSH_AUTH_SOCK" not in env:
-#             return False, False
-#         p = subprocess.run(["ssh-add", "-l"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-#         combined = (p.stdout + p.stderr).lower()
-#         if p.returncode != 0 and "no identities" not in combined:
-#             return False, False
-#         has_keys = ("no identities" not in combined) and (p.returncode == 0)
-#         return True, has_keys
-
-#     exists, has_keys = agent_exists_and_has_keys()
-#     if exists:
-#         log("Using existing ssh-agent")
-#         if not has_keys:
-#             warn("ssh-agent has no keys loaded; running ssh-add (will prompt for passphrase).")
-#             if not sys.stdin.isatty():
-#                 die("No TTY available for passphrase input. Start ssh-agent/ssh-add beforehand or use SSH_ASKPASS.")
-#             cmd = ["ssh-add"]
-#             run(cmd, env=env)
-#         return SshAgent(env=env, started_by_us=False)
-
-#     log("No ssh-agent detected; starting a temporary ssh-agent")
-#     if not sys.stdin.isatty():
-#         die("No TTY available for passphrase input. Start ssh-agent/ssh-add beforehand or use SSH_ASKPASS.")
-#     out = capture(["ssh-agent", "-s"], env=env)
-#     agent_env = parse_ssh_agent_output(out)
-#     if "SSH_AUTH_SOCK" not in agent_env or "SSH_AGENT_PID" not in agent_env:
-#         die("Failed to parse ssh-agent environment.")
-#     env.update(agent_env)
-
-#     agent = SshAgent(env=env, started_by_us=True)
-#     atexit.register(agent.kill)
-
-#     cmd = ["ssh-add"]
-#     run(cmd, env=env)
-
-#     return agent
 
 
 # =============================================================================
@@ -304,13 +233,8 @@ def ensure_super_repo(repo_path: Path, env: Dict[str, str]) -> None:
     run(["git", "clone", QT_SUPER_REPO_HTTPS_URL, str(repo_path)], env=env)
 
 
-# def git_fetch_all(repo_path: Path, env: Dict[str, str]) -> None:
-#     log("Fetching refs and tags")
-#     run(["git", "-C", str(repo_path), "fetch", "--all", "--tags"], env=env)
-
-
 def ensure_worktree(repo_path: Path, worktree_path: Path, ref: str, env: Dict[str, str]) -> None:
-    if worktree_path.exists():
+    if worktree_path.exists() and worktree_path.is_dir():
         log(f"Worktree exists: {worktree_path}")
         return
     worktree_path.parent.mkdir(parents=True, exist_ok=True)
@@ -357,18 +281,24 @@ def git_apply_patch(module_dir: Path, patch_file: Path, env: Dict[str, str]) -> 
     run(["git", "-C", str(module_dir), "apply", str(patch_file)], env=env)
     return True
 
-
-def apply_qt515_android_patches(worktree: Path, env: Dict[str, str]) -> None:
+def clear_qt515_android_patches(before_applying: bool, worktree: Path, env: Dict[str, str]) -> None:
+    log(f"Cleaning up directories that are being patched (for Qt 5.15 Android).")
     qtbase_dir = worktree / "qtbase"
     qtdecl_dir = worktree / "qtdeclarative"
     if not qtbase_dir.exists() or not qtdecl_dir.exists():
-        die("qtbase/qtdeclarative missing. Run init-repository first.")
+        message = "Can't apply patches." if before_applying else "Can't clear patches."
+        die(f"qtbase/qtdeclarative missing. {message}")
 
     subprocess.run(["git", "-C", str(qtbase_dir), "reset", "--hard", "HEAD"], check=True, env=env)
     subprocess.run(["git", "-C", str(qtdecl_dir), "reset", "--hard", "HEAD"], check=True, env=env)
 
+def apply_qt515_android_patches(worktree: Path, env: Dict[str, str]) -> None:
+    clear_qt515_android_patches(True, worktree, env)
+
     base_patches = patch_files_in(QT_ANDROID_515_PATCHES_DIR_QTBASE)
     decl_patches = patch_files_in(QT_ANDROID_515_PATCHES_DIR_QTDECL)
+    qtbase_dir = worktree / "qtbase"
+    qtdecl_dir = worktree / "qtdeclarative"
 
     if base_patches or decl_patches:
         log(f"Applying Qt 5.15 Android patches (structured) from: {QT_ANDROID_515_PATCHES_DIR}")
@@ -540,11 +470,11 @@ def main() -> None:
     parser.add_argument("--skip-qt68", action="store_true", help="Skip Qt 6.8 completely.")
 
     # Android paths
-    parser.add_argument("--android-sdk", type=Path, default=None, help="Android SDK path (or env ANDROID_SDK).")
+    parser.add_argument("--android-sdk", type=Path, default=None, help="Android SDK path (or env ANDROID_HOME [or ANDROID_SDK/ANDROID_SDK_ROOT]).")
     parser.add_argument("--android-ndk", type=Path, default=None, help="Android NDK path (or env ANDROID_NDK).")
 
     # Patches
-    parser.add_argument("--disable-qt515-android-patches", action="store_false", help="Disable Qt 5.15 Android patches.")
+    parser.add_argument("--disable-qt515-android-patches", action="store_true", help="Disable Qt 5.15 Android patches.")
 
     args = parser.parse_args()
 
@@ -553,18 +483,11 @@ def main() -> None:
         if not which(tool):
             die(f"Required tool not found in PATH: {tool}")
 
-
-    # # Setup ssh-agent
-    # base_env = dict(os.environ)
-    # agent: SshAgent = ensure_ssh_agent(base_env)
-    # env = agent.env
     env = dict(os.environ)
-
     repo_path = args.repo_path.resolve()
 
     # Ensure super repo exists (clone if missing)
     ensure_super_repo(repo_path, env)
-    # git_fetch_all(repo_path, env)
 
     # Derive sibling root
     sibling_root = repo_path.parent  # {repo_path}/..
@@ -586,10 +509,10 @@ def main() -> None:
     inst68_android_root = Path(str(inst68_root) + QT_ANDROID_SUFFIX_DIRNAME)
 
     # Build roots 
-    bld515_root = repo_path / f"{BUILD_QT_PREFIX_DIRNAME}{QT515_LABEL}"
-    bld62_root = repo_path / f"{BUILD_QT_PREFIX_DIRNAME}{QT62_LABEL}"
-    bld65_root = repo_path / f"{BUILD_QT_PREFIX_DIRNAME}{QT65_LABEL}"
-    bld68_root = repo_path / f"{BUILD_QT_PREFIX_DIRNAME}{QT68_LABEL}"
+    bld515_root = wt515 / f"{BUILD_QT_PREFIX_DIRNAME}{QT515_LABEL}"
+    bld62_root = wt62 / f"{BUILD_QT_PREFIX_DIRNAME}{QT62_LABEL}"
+    bld65_root = wt65 / f"{BUILD_QT_PREFIX_DIRNAME}{QT65_LABEL}"
+    bld68_root = wt68 / f"{BUILD_QT_PREFIX_DIRNAME}{QT68_LABEL}"
     bld515_android_root = Path(str(bld515_root) + QT_ANDROID_SUFFIX_DIRNAME)
     bld62_android_root = Path(str(bld62_root) + QT_ANDROID_SUFFIX_DIRNAME)
     bld65_android_root = Path(str(bld65_root) + QT_ANDROID_SUFFIX_DIRNAME)
@@ -598,6 +521,7 @@ def main() -> None:
     # Create worktrees / init-repository
     if not args.skip_qt515:
         ensure_worktree(repo_path, wt515, QT515_SUPER_SHA, env)
+        clear_qt515_android_patches(False, wt515, env)
         log(f"Initializing Qt 5.15 submodules")
         run_init_repository(wt515, QT5_MODULES_LIST, env)
 
@@ -616,18 +540,14 @@ def main() -> None:
         log(f"Initializing Qt 6.8 submodules")
         run_init_repository(wt68, QT6_MODULES_LIST, env)
 
-    # Patching Qt 5.15 Android
-    if not args.disable_qt515_android_patches and not args.skip_qt515:
-        apply_qt515_android_patches(wt515, env)
-
     # Android SDK/NDK (needed only if Android builds enabled)
     android_sdk = None
     android_ndk = None
     if not args.skip_android:
-        android_sdk = args.android_sdk or Path(os.environ.get("ANDROID_SDK", ""))
+        android_sdk = args.android_sdk or Path(os.environ.get("ANDROID_HOME", ""))
         android_ndk = args.android_ndk or Path(os.environ.get("ANDROID_NDK", ""))
         if not str(android_sdk) or str(android_sdk) == ".":
-            die("Android SDK path is not set. Use --android-sdk or env ANDROID_SDK.")
+            die("Android SDK path is not set. Use --android-sdk or env ANDROID_HOME [or ANDROID_SDK/ANDROID_SDK_ROOT].")
         if not str(android_ndk) or str(android_ndk) == ".":
             die("Android NDK path is not set. Use --android-ndk or env ANDROID_NDK.")
         android_sdk = android_sdk.resolve()
@@ -644,6 +564,9 @@ def main() -> None:
                 env=env,
             )
         if not args.skip_android:
+            # Patching Qt 5.15 Android
+            if not args.disable_qt515_android_patches:
+                apply_qt515_android_patches(wt515, env)
             build_qt5_android(
                 name=f"{QT515_LABEL}{QT_ANDROID_SUFFIX}",
                 src=wt515,
