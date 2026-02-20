@@ -25,7 +25,6 @@ QT515_LABEL: Final[str] = "5.15.18"
 # QT62_LABEL: Final[str] = "6.2.13"
 QT65_LABEL: Final[str] = "6.5.8"
 QT68_LABEL: Final[str] = "6.8.3"
-QT_ANDROID_SUFFIX: Final[str] = "-Android"
 
 # --- Worktree directory names -------------------------------
 WT_QT515_NAME: Final[str] = "qt-5.15"
@@ -35,8 +34,9 @@ WT_QT68_NAME: Final[str] = "qt-6.8"
 
 # --- Build & Install roots (relative to repo_path/..) ------------------------
 BUILD_QT_PREFIX_DIRNAME: Final[str] = "build-qt-"
+BUILD_QT_ANDROID_SUFFIX_DIRNAME: Final[str] = "-Android"
 INSTALL_QT_PREFIX_DIRNAME: Final[str] = "Qt-"
-QT_ANDROID_SUFFIX_DIRNAME: Final[str] = "-android"
+INSTALL_QT_ANDROID_SUFFIX_DIRNAME: Final[str] = "-Android"
 
 # --- Module lists -------------------------------------------------------------
 QT5_MODULES_LIST: Final[Tuple[str, ...]] = (
@@ -144,11 +144,6 @@ QT6_CONFIGURE_ANDROID_ARGS: Final[Tuple[str, ...]] = (
 # --- Patches ------------------------------------------------------------------
 BASE_DIR: Final[Path] = Path(__file__).resolve().parent
 QT_PATCHES_DIR: Final[Path] = BASE_DIR / "qt-patches"
-QT_ANDROID_515_PATCHES_DIR: Final[Path] = QT_PATCHES_DIR / f"qt-{QT515_LABEL}{QT_ANDROID_SUFFIX_DIRNAME}"
-QT_ANDROID_515_PATCHES_DIR_QTBASE: Final[Path] = QT_ANDROID_515_PATCHES_DIR / "qtbase"
-QT_ANDROID_515_PATCHES_DIR_QTDECL: Final[Path] = QT_ANDROID_515_PATCHES_DIR / "qtdeclarative"
-QT_68_PATCHES_DIR: Final[Path] = QT_PATCHES_DIR / f"qt-{QT68_LABEL}"
-QT_68_PATCHES_DIR_QTMULT: Final[Path] = QT_68_PATCHES_DIR / "qtmultimedia"
 PATCH_FILE_EXTS: Final[Tuple[str, ...]] = (".patch", ".diff")
 
 # --- Java version requirements ------------------------------------------------
@@ -521,69 +516,38 @@ def git_apply_patch(module_dir: Path, patch_file: Path) -> bool:
     run(["git", "-C", str(module_dir), "apply", str(patch_file)])
     return True
 
-def clear_qt515_android_patches(before_applying: bool, worktree: Path) -> None:
-    log(f"Cleaning up directories that are being patched (for Qt 5.15 Android).")
-    qtbase_dir = worktree / "qtbase"
-    qtdecl_dir = worktree / "qtdeclarative"
-    if not qtbase_dir.exists() or not qtdecl_dir.exists():
-        message = "Can't apply patches." if before_applying else "Can't clear patches."
-        die(f"qtbase/qtdeclarative missing. {message}")
 
-    subprocess.run(["git", "-C", str(qtbase_dir), "reset", "--hard", "HEAD"], check=True)
-    subprocess.run(["git", "-C", str(qtdecl_dir), "reset", "--hard", "HEAD"], check=True)
+def reset_all_submodules(worktree: Path) -> None:
+    log(f"Resetting all submodules in {worktree.name}")
+    subprocess.run(
+        ["git", "-C", str(worktree), "submodule", "foreach", "git", "reset", "--hard", "HEAD"],
+        check=True,
+    )
 
-def apply_qt515_android_patches(worktree: Path) -> None:
-    clear_qt515_android_patches(True, worktree)
 
-    base_patches = patch_files_in(QT_ANDROID_515_PATCHES_DIR_QTBASE)
-    decl_patches = patch_files_in(QT_ANDROID_515_PATCHES_DIR_QTDECL)
-    qtbase_dir = worktree / "qtbase"
-    qtdecl_dir = worktree / "qtdeclarative"
-
-    if base_patches or decl_patches:
-        log(f"Applying Qt 5.15 Android patches (structured) from: {QT_ANDROID_515_PATCHES_DIR}")
-        for pf in base_patches:
-            if git_apply_patch(qtbase_dir, pf):
-                log(f"[applied] {pf.name} -> qtbase");
-            else:
-                die(f"Patch does not apply to qtbase: {pf}")
-
-        for pf in decl_patches:
-            if git_apply_patch(qtdecl_dir, pf):
-                log(f"[applied] {pf.name} -> qtdeclarative");
-            else:
-                die(f"Patch does not apply to qtdeclarative: {pf}")
-
-    else:
-        warn(f"No patch files found in: {QT_ANDROID_515_PATCHES_DIR}")
+def apply_patches(src: Path, prefix: Path) -> None:
+    patch_set_dir = QT_PATCHES_DIR / prefix.name
+    if not patch_set_dir.is_dir():
         return
 
-def clear_qt68_patches(before_applying: bool, worktree: Path) -> None:
-    log(f"Cleaning up directories that are being patched (for Qt 6.8 Android).")
-    qtmultimedia_dir = worktree / "qtmultimedia"
-    if not qtmultimedia_dir.exists():
-        message = "Can't apply patches." if before_applying else "Can't clear patches."
-        die(f"qtmultimedia missing. {message}")
+    # Discover modules with patches
+    for module_dir in sorted(patch_set_dir.iterdir()):
+        if not module_dir.is_dir():
+            continue
+        patches = patch_files_in(module_dir)
+        if not patches:
+            continue
 
-    subprocess.run(["git", "-C", str(qtmultimedia_dir), "reset", "--hard", "HEAD"], check=True)
+        target_dir = src / module_dir.name
+        if not target_dir.exists():
+            die(f"Module directory missing, can't apply patches: {target_dir}")
 
-def apply_qt68_patches(worktree: Path) -> None:
-    clear_qt68_patches(True, worktree)
-
-    mult_patches = patch_files_in(QT_68_PATCHES_DIR_QTMULT)
-    qtmult_dir = worktree / "qtmultimedia"
-
-    if mult_patches:
-        log(f"Applying Qt 6.8 Android patches (structured) from: {QT_68_PATCHES_DIR}")
-        for pf in mult_patches:
-            if git_apply_patch(qtmult_dir, pf):
-                log(f"[applied] {pf.name} -> qtmultimedia");
+        log(f"Applying patches for [{prefix.name}] -> {module_dir.name}")
+        for pf in patches:
+            if git_apply_patch(target_dir, pf):
+                log(f"  [applied] {pf.name}")
             else:
-                die(f"Patch does not apply to qtmultimedia: {pf}")
-
-    else:
-        warn(f"No patch files found in: {QT_68_PATCHES_DIR}")
-        return
+                die(f"Patch does not apply to {module_dir.name}: {pf}")
 
 # =============================================================================
 # Build helpers
@@ -599,11 +563,13 @@ def find_configure(src: Path) -> Path:
     return configure    
 
 def build_qt6_desktop(
-    name: str,
     src: Path,
     prefix: Path,
     build_dir: Path,
 ) -> None:
+    apply_patches(src, prefix)
+    
+    name = prefix.name
     configure = find_configure(src)
     build_dir.mkdir(parents=True, exist_ok=True)
     configure_args = QT6_CONFIGURE_LINUX_ARGS if is_linux() else QT6_CONFIGURE_MACOS_ARGS
@@ -622,9 +588,10 @@ def build_qt6_desktop(
     log(f"Installing Qt6 desktop ({name})")
     run(["cmake", "--install", "."], cwd=build_dir)
 
+    reset_all_submodules(src)
+
 
 def build_qt6_android(
-    name: str,
     src: Path,
     prefix: Path,
     build_dir: Path,
@@ -633,6 +600,9 @@ def build_qt6_android(
     android_ndk: Path,
     java_home: Path,
 ) -> None:
+    apply_patches(src, prefix)
+
+    name = prefix.name
     env = make_android_env(android_sdk, android_ndk, java_home)
     log_android_env(env, name)
 
@@ -656,13 +626,17 @@ def build_qt6_android(
     log(f"Installing Qt6 android ({name})")
     run(["cmake", "--install", "."], cwd=build_dir, env=env)
 
+    reset_all_submodules(src)
+
 
 def build_qt5_desktop(
-    name: str,
     src: Path,
     prefix: Path,
     build_dir: Path,
 ) -> None:
+    apply_patches(src, prefix)
+
+    name = prefix.name
     configure = find_configure(src)
     build_dir.mkdir(parents=True, exist_ok=True)
     make_cmd = find_make()
@@ -682,9 +656,10 @@ def build_qt5_desktop(
     log(f"Installing Qt5 desktop ({name})")
     run([make_cmd, "install"], cwd=build_dir)
 
+    reset_all_submodules(src)
+
 
 def build_qt5_android(
-    name: str,
     src: Path,
     prefix: Path,
     build_dir: Path,
@@ -692,6 +667,9 @@ def build_qt5_android(
     android_ndk: Path,
     java_home: Path,
 ) -> None:
+    apply_patches(src, prefix)
+
+    name = prefix.name
     env = make_android_env(android_sdk, android_ndk, java_home)
     log_android_env(env, name)
 
@@ -716,6 +694,8 @@ def build_qt5_android(
 
     log(f"Installing Qt5 android ({name})")
     run([make_cmd, "install"], cwd=build_dir, env=env)
+
+    reset_all_submodules(src)
 
 
 # =============================================================================
@@ -746,10 +726,6 @@ def main() -> None:
                         help="JAVA_HOME for OpenJDK 11 (used for Qt 5.15).")
     parser.add_argument("--java-home-17", type=Path, default=None, dest="java_home_17",
                         help="JAVA_HOME for OpenJDK 17 (used for Qt 6.x).")
-
-    # Patches
-    parser.add_argument("--disable-qt515-android-patches", action="store_true", help="Disable Qt 5.15 Android patches.")
-    parser.add_argument("--disable-qt68-patches", action="store_true", help="Disable Qt 6.8 patches.")
 
     args = parser.parse_args()
 
@@ -793,41 +769,43 @@ def main() -> None:
     # inst62_root = sibling_root / f"{INSTALL_QT_PREFIX_DIRNAME}{QT62_LABEL}"
     inst65_root = sibling_root / f"{INSTALL_QT_PREFIX_DIRNAME}{QT65_LABEL}"
     inst68_root = sibling_root / f"{INSTALL_QT_PREFIX_DIRNAME}{QT68_LABEL}"
-    inst515_android_root = Path(str(inst515_root) + QT_ANDROID_SUFFIX_DIRNAME)
-    # inst62_android_root = Path(str(inst62_root) + QT_ANDROID_SUFFIX_DIRNAME)
-    inst65_android_root = Path(str(inst65_root) + QT_ANDROID_SUFFIX_DIRNAME)
-    inst68_android_root = Path(str(inst68_root) + QT_ANDROID_SUFFIX_DIRNAME)
+    inst515_android_root = Path(str(inst515_root) + INSTALL_QT_ANDROID_SUFFIX_DIRNAME)
+    # inst62_android_root = Path(str(inst62_root) + INSTALL_QT_ANDROID_SUFFIX_DIRNAME)
+    inst65_android_root = Path(str(inst65_root) + INSTALL_QT_ANDROID_SUFFIX_DIRNAME)
+    inst68_android_root = Path(str(inst68_root) + INSTALL_QT_ANDROID_SUFFIX_DIRNAME)
 
     # Build roots 
     bld515_root = wt515 / f"{BUILD_QT_PREFIX_DIRNAME}{QT515_LABEL}"
     # bld62_root = wt62 / f"{BUILD_QT_PREFIX_DIRNAME}{QT62_LABEL}"
     bld65_root = wt65 / f"{BUILD_QT_PREFIX_DIRNAME}{QT65_LABEL}"
     bld68_root = wt68 / f"{BUILD_QT_PREFIX_DIRNAME}{QT68_LABEL}"
-    bld515_android_root = Path(str(bld515_root) + QT_ANDROID_SUFFIX_DIRNAME)
-    # bld62_android_root = Path(str(bld62_root) + QT_ANDROID_SUFFIX_DIRNAME)
-    bld65_android_root = Path(str(bld65_root) + QT_ANDROID_SUFFIX_DIRNAME)
-    bld68_android_root = Path(str(bld68_root) + QT_ANDROID_SUFFIX_DIRNAME)
+    bld515_android_root = Path(str(bld515_root) + BUILD_QT_ANDROID_SUFFIX_DIRNAME)
+    # bld62_android_root = Path(str(bld62_root) + BUILD_QT_ANDROID_SUFFIX_DIRNAME)
+    bld65_android_root = Path(str(bld65_root) + BUILD_QT_ANDROID_SUFFIX_DIRNAME)
+    bld68_android_root = Path(str(bld68_root) + BUILD_QT_ANDROID_SUFFIX_DIRNAME)
 
     # Create worktrees / init-repository
     if not args.skip_qt515:
         ensure_worktree(repo_path, wt515, QT515_SUPER_SHA)
-        clear_qt515_android_patches(False, wt515)
+        reset_all_submodules(wt515)
         log(f"Initializing Qt 5.15 submodules")
         run_init_repository(wt515, QT5_MODULES_LIST)
 
     # if not args.skip_qt62:
     #     ensure_worktree(repo_path, wt62, QT62_SUPER_SHA)
+    #     reset_all_submodules(wt62)
     #     log(f"Initializing Qt 6.2 submodules")
     #     run_init_repository(wt62, QT6_MODULES_LIST)
 
     if not args.skip_qt65:
         ensure_worktree(repo_path, wt65, QT65_SUPER_SHA)
+        reset_all_submodules(wt65)
         log(f"Initializing Qt 6.5 submodules")
         run_init_repository(wt65, QT6_MODULES_LIST)
 
     if not args.skip_qt68:
         ensure_worktree(repo_path, wt68, QT68_SUPER_SHA)
-        clear_qt68_patches(False, wt68)
+        reset_all_submodules(wt68)
         log(f"Initializing Qt 6.8 submodules")
         run_init_repository(wt68, QT6_MODULES_LIST)
 
@@ -835,17 +813,12 @@ def main() -> None:
     if not args.skip_qt515:
         if not args.skip_desktop:
             build_qt5_desktop(
-                name=QT515_LABEL,
                 src=wt515,
                 prefix=inst515_root,
                 build_dir=bld515_root,
             )
         if not args.skip_android:
-            # Patching Qt 5.15 Android
-            if not args.disable_qt515_android_patches:
-                apply_qt515_android_patches(wt515)
             build_qt5_android(
-                name=f"{QT515_LABEL}{QT_ANDROID_SUFFIX}",
                 src=wt515,
                 prefix=inst515_android_root,
                 build_dir=bld515_android_root,
@@ -860,7 +833,6 @@ def main() -> None:
     # if not args.skip_qt62:
     #     if not args.skip_desktop:
     #         build_qt6_desktop(
-    #             name=QT62_LABEL,
     #             src=wt62,
     #             prefix=inst62_root,
     #             build_dir=bld62_root,
@@ -869,7 +841,6 @@ def main() -> None:
     #         if not looks_like_qt6_installed(inst62_root):
     #             die("Qt 6.2 android build requires Qt 6.2 desktop host.")
     #         build_qt6_android(
-    #             name=f"{QT62_LABEL}{QT_ANDROID_SUFFIX}",
     #             src=wt62,
     #             prefix=inst62_android_root,
     #             build_dir=bld62_android_root,
@@ -883,7 +854,6 @@ def main() -> None:
     if not args.skip_qt65:
         if not args.skip_desktop:
             build_qt6_desktop(
-                name=QT65_LABEL,
                 src=wt65,
                 prefix=inst65_root,
                 build_dir=bld65_root,
@@ -892,7 +862,6 @@ def main() -> None:
             if not looks_like_qt6_installed(inst65_root):
                 die("Qt 6.5 android build requires Qt 6.5 desktop host.")
             build_qt6_android(
-                name=f"{QT65_LABEL}{QT_ANDROID_SUFFIX}",
                 src=wt65,
                 prefix=inst65_android_root,
                 build_dir=bld65_android_root,
@@ -904,12 +873,8 @@ def main() -> None:
 
     # --- Qt 6.8 ---------------------------------------------------------------
     if not args.skip_qt68:
-        if not args.disable_qt68_patches:
-            apply_qt68_patches(wt68)
-
         if not args.skip_desktop:
             build_qt6_desktop(
-                name=QT68_LABEL,
                 src=wt68,
                 prefix=inst68_root,
                 build_dir=bld68_root,
@@ -918,7 +883,6 @@ def main() -> None:
             if not looks_like_qt6_installed(inst68_root):
                 die("Qt 6.8 android build requires Qt 6.8 desktop host.")
             build_qt6_android(
-                name=f"{QT68_LABEL}{QT_ANDROID_SUFFIX}",
                 src=wt68,
                 prefix=inst68_android_root,
                 build_dir=bld68_android_root,
