@@ -66,7 +66,6 @@ QT6_MODULES_LIST: Final[Tuple[str, ...]] = (
 
 # --- Configure args -----------------------------------------------------------
 QT_CONFIGURE_BASE_ARGS: Final[Tuple[str, ...]] = (
-    "-v",
     "-release",
     "-opensource",
     "-confirm-license",
@@ -76,7 +75,6 @@ QT_CONFIGURE_BASE_ARGS: Final[Tuple[str, ...]] = (
     "-no-use-gold-linker",
     "-no-openssl",
     "-no-ssl",
-    "-no-feature-ftp",
     "-no-feature-http",
     "-no-feature-sql",
     "-no-feature-sqlmodel",
@@ -86,22 +84,56 @@ QT_CONFIGURE_BASE_ARGS: Final[Tuple[str, ...]] = (
     "-no-feature-textodfwriter",
     "-no-feature-textmarkdownwriter",
     "-no-feature-pdf",
-    "-recheck-all"
+    "-no-feature-movie",
+    "-no-feature-printer",
+    "-no-feature-cups",
 )
 QT_CONFIGURE_LINUX_ARGS: Final[Tuple[str, ...]] = (
-    *QT_CONFIGURE_BASE_ARGS,
-    "-sysconfdir", "/etc/xdg"
+    "-sysconfdir", "/etc/xdg",
 )
 QT_CONFIGURE_MACOS_ARGS: Final[Tuple[str, ...]] = (
-    *QT_CONFIGURE_BASE_ARGS,
-    "-device-option", "QMAKE_APPLE_DEVICE_ARCHS=arm64"
+    "-device-option", "QMAKE_APPLE_DEVICE_ARCHS=arm64",
 )
 QT_CONFIGURE_ANDROID_ARGS: Final[Tuple[str, ...]] = (
-    *QT_CONFIGURE_BASE_ARGS,
-    "-xplatform", "android-clang",
     "--disable-rpath",
-    "-no-qml-debug",
     "-no-dbus",
+)
+
+# Qt 5.15
+QT5_CONFIGURE_BASE_ARGS: Final[Tuple[str, ...]] = (
+    "-v",
+    *QT_CONFIGURE_BASE_ARGS,
+    "-no-feature-ftp",
+    "-recheck-all",
+)
+QT5_CONFIGURE_LINUX_ARGS: Final[Tuple[str, ...]] = (
+    *QT5_CONFIGURE_BASE_ARGS,
+    *QT_CONFIGURE_LINUX_ARGS,
+)
+QT5_CONFIGURE_MACOS_ARGS: Final[Tuple[str, ...]] = (
+    *QT5_CONFIGURE_BASE_ARGS,
+    *QT_CONFIGURE_MACOS_ARGS,
+)
+QT5_CONFIGURE_ANDROID_ARGS: Final[Tuple[str, ...]] = (
+    *QT5_CONFIGURE_BASE_ARGS,
+    *QT_CONFIGURE_ANDROID_ARGS,
+    "-xplatform", "android-clang",
+    "-no-qml-debug",
+)
+
+# Qt 6.x
+QT6_CONFIGURE_LINUX_ARGS: Final[Tuple[str, ...]] = (
+    *QT_CONFIGURE_BASE_ARGS,
+    *QT_CONFIGURE_LINUX_ARGS,
+)
+QT6_CONFIGURE_MACOS_ARGS: Final[Tuple[str, ...]] = (
+    *QT_CONFIGURE_BASE_ARGS,
+    *QT_CONFIGURE_MACOS_ARGS,
+)
+QT6_CONFIGURE_ANDROID_ARGS: Final[Tuple[str, ...]] = (
+    *QT_CONFIGURE_BASE_ARGS,
+    *QT_CONFIGURE_ANDROID_ARGS,
+    "-no-feature-qml-debug",
 )
 
 # --- Patches ------------------------------------------------------------------
@@ -142,7 +174,7 @@ LINUX_JDK_PATHS: Final[Dict[int, Tuple[str, ...]]] = {
 }
 
 # --- Required tools -----------------------------------------------------------
-REQUIRED_TOOLS: Tuple[str, ...] = ("git", "perl", "cmake", "ssh", "ssh-agent", "ssh-add")
+REQUIRED_TOOLS: Tuple[str, ...] = ("git", "perl", "cmake", "ninja")
 JOBS = os.cpu_count() or 1
 
 # =============================================================================
@@ -227,13 +259,6 @@ def find_make() -> str:
             return p
     die("Neither make nor gmake found in PATH.")
     return "make"
-
-
-def find_ninja() -> List[str]:
-    if which("ninja"):
-        return ["-G", "Ninja"]
-        # return ["-cmake-generator", "Ninja"]
-    return []
 
 
 # =============================================================================
@@ -462,6 +487,15 @@ def run_init_repository(src: Path, module_subset: Tuple[str, ...]) -> None:
         die(f"init-repository not found in {src}")
     run(cmd, cwd=src)
 
+def find_tqtc_skip_args(src: Path) -> List[str]:
+    skip_args: List[str] = []
+    if not src.is_dir():
+        return skip_args
+    for child in sorted(src.iterdir()):
+        if child.is_dir() and child.name.startswith("tqtc-"):
+            skip_args.extend(["-skip", child.name])
+            log(f"Auto-skipping commercial module: {child.name}")
+    return skip_args
 
 # =============================================================================
 # Patching (Qt 5.15 Android)
@@ -547,13 +581,14 @@ def build_qt6_desktop(
 ) -> None:
     configure = find_configure(src)
     build_dir.mkdir(parents=True, exist_ok=True)
-    configure_args = QT_CONFIGURE_LINUX_ARGS if is_linux() else QT_CONFIGURE_MACOS_ARGS
+    configure_args = QT6_CONFIGURE_LINUX_ARGS if is_linux() else QT6_CONFIGURE_MACOS_ARGS
+    tqtc_skip = find_tqtc_skip_args(src)
 
     cmd = [
         str(configure),
         "-prefix", str(prefix),
         *configure_args,
-        *find_ninja()
+        *tqtc_skip,
     ]
     log(f"Configuring Qt6 desktop ({name})")
     run(cmd, cwd=build_dir)
@@ -580,15 +615,16 @@ def build_qt6_android(
 
     configure = find_configure(src)
     build_dir.mkdir(parents=True, exist_ok=True)
-    
+    tqtc_skip = find_tqtc_skip_args(src)
+
     cmd = [
         str(configure),
         "-prefix", str(prefix),
         "-qt-host-path", str(host_prefix),
         "-android-sdk", str(android_sdk),
         "-android-ndk", str(android_ndk),
-        *QT_CONFIGURE_ANDROID_ARGS,
-        *find_ninja()
+        *QT6_CONFIGURE_ANDROID_ARGS,
+        *tqtc_skip,
     ]
     log(f"Configuring Qt6 android ({name})")
     run(cmd, cwd=build_dir, env=env)
@@ -609,7 +645,7 @@ def build_qt5_desktop(
     configure = find_configure(src)
     build_dir.mkdir(parents=True, exist_ok=True)
     make_cmd = find_make()
-    configure_args = QT_CONFIGURE_LINUX_ARGS if is_linux() else QT_CONFIGURE_MACOS_ARGS
+    configure_args = QT5_CONFIGURE_LINUX_ARGS if is_linux() else QT5_CONFIGURE_MACOS_ARGS
 
     cmd = [
         str(configure),
@@ -646,7 +682,7 @@ def build_qt5_android(
     cmd = [
         str(configure),
         "-prefix", str(prefix),
-        *QT_CONFIGURE_ANDROID_ARGS,
+        *QT5_CONFIGURE_ANDROID_ARGS,
         "-android-ndk", str(android_ndk),
         "-android-sdk", str(android_sdk),
         "-android-ndk-host", ndk_host
