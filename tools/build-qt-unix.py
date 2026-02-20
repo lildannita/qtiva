@@ -88,6 +88,10 @@ QT_CONFIGURE_BASE_ARGS: Final[Tuple[str, ...]] = (
     # "-no-feature-movie",
     # "-no-feature-printer",
     # "-no-feature-cups",
+    # Just in case:
+    "-skip", "qtwebengine",
+    "-skip", "qtwebview",
+    "-skip", "qtdoc",
 )
 QT_CONFIGURE_LINUX_ARGS: Final[Tuple[str, ...]] = (
     "-sysconfdir", "/etc/xdg",
