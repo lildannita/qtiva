@@ -81,12 +81,12 @@ QT_CONFIGURE_BASE_ARGS: Final[Tuple[str, ...]] = (
     "-no-sql-mysql",
     "-no-sql-psql",
     "-no-sql-sqlite",
-    "-no-feature-textodfwriter",
-    "-no-feature-textmarkdownwriter",
-    "-no-feature-pdf",
-    "-no-feature-movie",
-    "-no-feature-printer",
-    "-no-feature-cups",
+    # "-no-feature-textodfwriter",
+    # "-no-feature-textmarkdownwriter",
+    # "-no-feature-pdf",
+    # "-no-feature-movie",
+    # "-no-feature-printer",
+    # "-no-feature-cups",
 )
 QT_CONFIGURE_LINUX_ARGS: Final[Tuple[str, ...]] = (
     "-sysconfdir", "/etc/xdg",
@@ -101,7 +101,7 @@ QT_CONFIGURE_ANDROID_ARGS: Final[Tuple[str, ...]] = (
 
 # Qt 5.15
 QT5_CONFIGURE_BASE_ARGS: Final[Tuple[str, ...]] = (
-    "-v",
+    # "-v",
     *QT_CONFIGURE_BASE_ARGS,
     "-no-feature-ftp",
     "-recheck-all",
@@ -122,25 +122,33 @@ QT5_CONFIGURE_ANDROID_ARGS: Final[Tuple[str, ...]] = (
 )
 
 # Qt 6.x
-QT6_CONFIGURE_LINUX_ARGS: Final[Tuple[str, ...]] = (
+QT6_CONFIGURE_BASE_ARGS: Final[Tuple[str, ...]] = (
     *QT_CONFIGURE_BASE_ARGS,
+    "-no-feature-clangcpp",
+    "-no-feature-clang",
+)
+QT6_CONFIGURE_LINUX_ARGS: Final[Tuple[str, ...]] = (
+    *QT6_CONFIGURE_BASE_ARGS,
     *QT_CONFIGURE_LINUX_ARGS,
 )
 QT6_CONFIGURE_MACOS_ARGS: Final[Tuple[str, ...]] = (
-    *QT_CONFIGURE_BASE_ARGS,
+    *QT6_CONFIGURE_BASE_ARGS,
     *QT_CONFIGURE_MACOS_ARGS,
 )
 QT6_CONFIGURE_ANDROID_ARGS: Final[Tuple[str, ...]] = (
-    *QT_CONFIGURE_BASE_ARGS,
+    *QT6_CONFIGURE_BASE_ARGS,
     *QT_CONFIGURE_ANDROID_ARGS,
     "-no-feature-qml-debug",
 )
 
 # --- Patches ------------------------------------------------------------------
 BASE_DIR: Final[Path] = Path(__file__).resolve().parent
-QT_ANDROID_515_PATCHES_DIR: Final[Path] = BASE_DIR / "qt-patches" / f"qt-{QT515_LABEL}-android"
+QT_PATCHES_DIR: Final[Path] = BASE_DIR / "qt-patches"
+QT_ANDROID_515_PATCHES_DIR: Final[Path] = QT_PATCHES_DIR / f"qt-{QT515_LABEL}{QT_ANDROID_SUFFIX_DIRNAME}"
 QT_ANDROID_515_PATCHES_DIR_QTBASE: Final[Path] = QT_ANDROID_515_PATCHES_DIR / "qtbase"
 QT_ANDROID_515_PATCHES_DIR_QTDECL: Final[Path] = QT_ANDROID_515_PATCHES_DIR / "qtdeclarative"
+QT_68_PATCHES_DIR: Final[Path] = QT_PATCHES_DIR / f"qt-{QT68_LABEL}"
+QT_68_PATCHES_DIR_QTMULT: Final[Path] = QT_68_PATCHES_DIR / "qtmultimedia"
 PATCH_FILE_EXTS: Final[Tuple[str, ...]] = (".patch", ".diff")
 
 # --- Java version requirements ------------------------------------------------
@@ -487,18 +495,9 @@ def run_init_repository(src: Path, module_subset: Tuple[str, ...]) -> None:
         die(f"init-repository not found in {src}")
     run(cmd, cwd=src)
 
-def find_tqtc_skip_args(src: Path) -> List[str]:
-    skip_args: List[str] = []
-    if not src.is_dir():
-        return skip_args
-    for child in sorted(src.iterdir()):
-        if child.is_dir() and child.name.startswith("tqtc-"):
-            skip_args.extend(["-skip", child.name])
-            log(f"Auto-skipping commercial module: {child.name}")
-    return skip_args
 
 # =============================================================================
-# Patching (Qt 5.15 Android)
+# Patching
 # =============================================================================
 
 def patch_files_in(dir_path: Path) -> List[Path]:
@@ -559,6 +558,32 @@ def apply_qt515_android_patches(worktree: Path) -> None:
         warn(f"No patch files found in: {QT_ANDROID_515_PATCHES_DIR}")
         return
 
+def clear_qt68_patches(before_applying: bool, worktree: Path) -> None:
+    log(f"Cleaning up directories that are being patched (for Qt 6.8 Android).")
+    qtmultimedia_dir = worktree / "qtmultimedia"
+    if not qtmultimedia_dir.exists():
+        message = "Can't apply patches." if before_applying else "Can't clear patches."
+        die(f"qtmultimedia missing. {message}")
+
+    subprocess.run(["git", "-C", str(qtmultimedia_dir), "reset", "--hard", "HEAD"], check=True)
+
+def apply_qt68_patches(worktree: Path) -> None:
+    clear_qt68_patches(True, worktree)
+
+    mult_patches = patch_files_in(QT_68_PATCHES_DIR_QTMULT)
+    qtmult_dir = worktree / "qtmultimedia"
+
+    if mult_patches:
+        log(f"Applying Qt 6.8 Android patches (structured) from: {QT_68_PATCHES_DIR}")
+        for pf in mult_patches:
+            if git_apply_patch(qtmult_dir, pf):
+                log(f"[applied] {pf.name} -> qtmultimedia");
+            else:
+                die(f"Patch does not apply to qtmultimedia: {pf}")
+
+    else:
+        warn(f"No patch files found in: {QT_68_PATCHES_DIR}")
+        return
 
 # =============================================================================
 # Build helpers
@@ -582,13 +607,11 @@ def build_qt6_desktop(
     configure = find_configure(src)
     build_dir.mkdir(parents=True, exist_ok=True)
     configure_args = QT6_CONFIGURE_LINUX_ARGS if is_linux() else QT6_CONFIGURE_MACOS_ARGS
-    tqtc_skip = find_tqtc_skip_args(src)
 
     cmd = [
         str(configure),
         "-prefix", str(prefix),
         *configure_args,
-        *tqtc_skip,
     ]
     log(f"Configuring Qt6 desktop ({name})")
     run(cmd, cwd=build_dir)
@@ -615,7 +638,6 @@ def build_qt6_android(
 
     configure = find_configure(src)
     build_dir.mkdir(parents=True, exist_ok=True)
-    tqtc_skip = find_tqtc_skip_args(src)
 
     cmd = [
         str(configure),
@@ -624,7 +646,6 @@ def build_qt6_android(
         "-android-sdk", str(android_sdk),
         "-android-ndk", str(android_ndk),
         *QT6_CONFIGURE_ANDROID_ARGS,
-        *tqtc_skip,
     ]
     log(f"Configuring Qt6 android ({name})")
     run(cmd, cwd=build_dir, env=env)
@@ -728,6 +749,7 @@ def main() -> None:
 
     # Patches
     parser.add_argument("--disable-qt515-android-patches", action="store_true", help="Disable Qt 5.15 Android patches.")
+    parser.add_argument("--disable-qt68-patches", action="store_true", help="Disable Qt 6.8 patches.")
 
     args = parser.parse_args()
 
@@ -805,6 +827,7 @@ def main() -> None:
 
     if not args.skip_qt68:
         ensure_worktree(repo_path, wt68, QT68_SUPER_SHA)
+        clear_qt68_patches(False, wt68)
         log(f"Initializing Qt 6.8 submodules")
         run_init_repository(wt68, QT6_MODULES_LIST)
 
@@ -881,6 +904,9 @@ def main() -> None:
 
     # --- Qt 6.8 ---------------------------------------------------------------
     if not args.skip_qt68:
+        if not args.disable_qt68_patches:
+            apply_qt68_patches(wt68)
+
         if not args.skip_desktop:
             build_qt6_desktop(
                 name=QT68_LABEL,
