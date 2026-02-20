@@ -17,19 +17,19 @@ QT_SUPER_REPO_HTTPS_URL: Final[str] = "https://invent.kde.org/qt/qt/qt5.git"
 QT_SUPER_DIRNAME_DEFAULT: Final[str] = "qt5-kde-super"
 
 QT515_SUPER_SHA: Final[str] = "b966a9ddb282501e772dd6aad66a7b8cb1d6559a"
-QT62_SUPER_SHA: Final[str] = "ddc22d5d868e82f1348523fa64f24d4df58e29b9"
+# QT62_SUPER_SHA: Final[str] = "ddc22d5d868e82f1348523fa64f24d4df58e29b9"
 QT65_SUPER_SHA: Final[str] = "a2204e70bed0f4dc57e4b2a60f63e88de0e48dc0"
 QT68_SUPER_SHA: Final[str] = "5d18cb403cc6f0335570a693cf7cde9092eb2f2b"
 
 QT515_LABEL: Final[str] = "5.15.18"
-QT62_LABEL: Final[str] = "6.2.13"
+# QT62_LABEL: Final[str] = "6.2.13"
 QT65_LABEL: Final[str] = "6.5.8"
 QT68_LABEL: Final[str] = "6.8.3"
 QT_ANDROID_SUFFIX: Final[str] = "-Android"
 
 # --- Worktree directory names -------------------------------
 WT_QT515_NAME: Final[str] = "qt-5.15"
-WT_QT62_NAME: Final[str] = "qt-6.2"
+# WT_QT62_NAME: Final[str] = "qt-6.2"
 WT_QT65_NAME: Final[str] = "qt-6.5"
 WT_QT68_NAME: Final[str] = "qt-6.8"
 
@@ -712,7 +712,7 @@ def main() -> None:
     parser.add_argument("--skip-desktop", action="store_true", help="Skip all desktop builds.")
     parser.add_argument("--skip-android", action="store_true", help="Skip all Android builds.")
     parser.add_argument("--skip-qt515", action="store_true", help="Skip Qt 5.15 completely.")
-    parser.add_argument("--skip-qt62", action="store_true", help="Skip Qt 6.2 completely.")
+    # parser.add_argument("--skip-qt62", action="store_true", help="Skip Qt 6.2 completely.")
     parser.add_argument("--skip-qt65", action="store_true", help="Skip Qt 6.5 completely.")
     parser.add_argument("--skip-qt68", action="store_true", help="Skip Qt 6.8 completely.")
 
@@ -762,27 +762,27 @@ def main() -> None:
 
     # Worktrees
     wt515 = sibling_root / WT_QT515_NAME
-    wt62 = sibling_root / WT_QT62_NAME
+    # wt62 = sibling_root / WT_QT62_NAME
     wt65 = sibling_root / WT_QT65_NAME
     wt68 = sibling_root / WT_QT68_NAME
 
     # Install roots
     inst515_root = sibling_root / f"{INSTALL_QT_PREFIX_DIRNAME}{QT515_LABEL}"
-    inst62_root = sibling_root / f"{INSTALL_QT_PREFIX_DIRNAME}{QT62_LABEL}"
+    # inst62_root = sibling_root / f"{INSTALL_QT_PREFIX_DIRNAME}{QT62_LABEL}"
     inst65_root = sibling_root / f"{INSTALL_QT_PREFIX_DIRNAME}{QT65_LABEL}"
     inst68_root = sibling_root / f"{INSTALL_QT_PREFIX_DIRNAME}{QT68_LABEL}"
     inst515_android_root = Path(str(inst515_root) + QT_ANDROID_SUFFIX_DIRNAME)
-    inst62_android_root = Path(str(inst62_root) + QT_ANDROID_SUFFIX_DIRNAME)
+    # inst62_android_root = Path(str(inst62_root) + QT_ANDROID_SUFFIX_DIRNAME)
     inst65_android_root = Path(str(inst65_root) + QT_ANDROID_SUFFIX_DIRNAME)
     inst68_android_root = Path(str(inst68_root) + QT_ANDROID_SUFFIX_DIRNAME)
 
     # Build roots 
     bld515_root = wt515 / f"{BUILD_QT_PREFIX_DIRNAME}{QT515_LABEL}"
-    bld62_root = wt62 / f"{BUILD_QT_PREFIX_DIRNAME}{QT62_LABEL}"
+    # bld62_root = wt62 / f"{BUILD_QT_PREFIX_DIRNAME}{QT62_LABEL}"
     bld65_root = wt65 / f"{BUILD_QT_PREFIX_DIRNAME}{QT65_LABEL}"
     bld68_root = wt68 / f"{BUILD_QT_PREFIX_DIRNAME}{QT68_LABEL}"
     bld515_android_root = Path(str(bld515_root) + QT_ANDROID_SUFFIX_DIRNAME)
-    bld62_android_root = Path(str(bld62_root) + QT_ANDROID_SUFFIX_DIRNAME)
+    # bld62_android_root = Path(str(bld62_root) + QT_ANDROID_SUFFIX_DIRNAME)
     bld65_android_root = Path(str(bld65_root) + QT_ANDROID_SUFFIX_DIRNAME)
     bld68_android_root = Path(str(bld68_root) + QT_ANDROID_SUFFIX_DIRNAME)
 
@@ -793,10 +793,10 @@ def main() -> None:
         log(f"Initializing Qt 5.15 submodules")
         run_init_repository(wt515, QT5_MODULES_LIST)
 
-    if not args.skip_qt62:
-        ensure_worktree(repo_path, wt62, QT62_SUPER_SHA)
-        log(f"Initializing Qt 6.2 submodules")
-        run_init_repository(wt62, QT6_MODULES_LIST)
+    # if not args.skip_qt62:
+    #     ensure_worktree(repo_path, wt62, QT62_SUPER_SHA)
+    #     log(f"Initializing Qt 6.2 submodules")
+    #     run_init_repository(wt62, QT6_MODULES_LIST)
 
     if not args.skip_qt65:
         ensure_worktree(repo_path, wt65, QT65_SUPER_SHA)
@@ -833,28 +833,28 @@ def main() -> None:
 
     # Build order: Qt6 Android requires Qt6 desktop host, so build Qt6 desktop first, then Qt6 android.
 
-    # --- Qt 6.2 ---------------------------------------------------------------
-    if not args.skip_qt62:
-        if not args.skip_desktop:
-            build_qt6_desktop(
-                name=QT62_LABEL,
-                src=wt62,
-                prefix=inst62_root,
-                build_dir=bld62_root,
-            )
-        if not args.skip_android:
-            if not looks_like_qt6_installed(inst62_root):
-                die("Qt 6.2 android build requires Qt 6.2 desktop host.")
-            build_qt6_android(
-                name=f"{QT62_LABEL}{QT_ANDROID_SUFFIX}",
-                src=wt62,
-                prefix=inst62_android_root,
-                build_dir=bld62_android_root,
-                host_prefix=inst62_root,
-                android_sdk=android_sdk,  # type: ignore[arg-type]
-                android_ndk=android_ndk,  # type: ignore[arg-type]
-                java_home=java17_home,  # type: ignore[arg-type]
-            )
+    # # --- Qt 6.2 ---------------------------------------------------------------
+    # if not args.skip_qt62:
+    #     if not args.skip_desktop:
+    #         build_qt6_desktop(
+    #             name=QT62_LABEL,
+    #             src=wt62,
+    #             prefix=inst62_root,
+    #             build_dir=bld62_root,
+    #         )
+    #     if not args.skip_android:
+    #         if not looks_like_qt6_installed(inst62_root):
+    #             die("Qt 6.2 android build requires Qt 6.2 desktop host.")
+    #         build_qt6_android(
+    #             name=f"{QT62_LABEL}{QT_ANDROID_SUFFIX}",
+    #             src=wt62,
+    #             prefix=inst62_android_root,
+    #             build_dir=bld62_android_root,
+    #             host_prefix=inst62_root,
+    #             android_sdk=android_sdk,  # type: ignore[arg-type]
+    #             android_ndk=android_ndk,  # type: ignore[arg-type]
+    #             java_home=java17_home,  # type: ignore[arg-type]
+    #         )
 
     # --- Qt 6.5 ---------------------------------------------------------------
     if not args.skip_qt65:
