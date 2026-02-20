@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -549,12 +550,20 @@ def apply_patches(src: Path, prefix: Path) -> None:
             else:
                 die(f"Patch does not apply to {module_dir.name}: {pf}")
 
+
 # =============================================================================
 # Build helpers
 # =============================================================================
 
+def clean_build_directory(build_dir: Path, clean_build_dir: bool) -> None:
+    if clean_build_dir and build_dir.exists():
+        log(f"Removing build directory: {build_dir}")
+        shutil.rmtree(build_dir)
+
+
 def looks_like_qt6_installed(prefix: Path) -> bool:
     return (prefix / "bin" / "qtpaths").exists() or (prefix / "bin" / "qtpaths6").exists()
+
 
 def find_configure(src: Path) -> Path:
     configure = src / "configure"
@@ -562,10 +571,12 @@ def find_configure(src: Path) -> Path:
         die(f"configure not found: {configure}")
     return configure    
 
+
 def build_qt6_desktop(
     src: Path,
     prefix: Path,
     build_dir: Path,
+    clean_build_dir: bool,
 ) -> None:
     apply_patches(src, prefix)
     
@@ -589,6 +600,7 @@ def build_qt6_desktop(
     run(["cmake", "--install", "."], cwd=build_dir)
 
     reset_all_submodules(src)
+    clean_build_directory(build_dir, clean_build_dir)
 
 
 def build_qt6_android(
@@ -599,6 +611,7 @@ def build_qt6_android(
     android_sdk: Path,
     android_ndk: Path,
     java_home: Path,
+    clean_build_dir: bool,
 ) -> None:
     apply_patches(src, prefix)
 
@@ -627,12 +640,14 @@ def build_qt6_android(
     run(["cmake", "--install", "."], cwd=build_dir, env=env)
 
     reset_all_submodules(src)
+    clean_build_directory(build_dir, clean_build_dir)
 
 
 def build_qt5_desktop(
     src: Path,
     prefix: Path,
     build_dir: Path,
+    clean_build_dir: bool,
 ) -> None:
     apply_patches(src, prefix)
 
@@ -657,6 +672,7 @@ def build_qt5_desktop(
     run([make_cmd, "install"], cwd=build_dir)
 
     reset_all_submodules(src)
+    clean_build_directory(build_dir, clean_build_dir)
 
 
 def build_qt5_android(
@@ -666,6 +682,7 @@ def build_qt5_android(
     android_sdk: Path,
     android_ndk: Path,
     java_home: Path,
+    clean_build_dir: bool,
 ) -> None:
     apply_patches(src, prefix)
 
@@ -696,6 +713,7 @@ def build_qt5_android(
     run([make_cmd, "install"], cwd=build_dir, env=env)
 
     reset_all_submodules(src)
+    clean_build_directory(build_dir, clean_build_dir)
 
 
 # =============================================================================
@@ -726,6 +744,10 @@ def main() -> None:
                         help="JAVA_HOME for OpenJDK 11 (used for Qt 5.15).")
     parser.add_argument("--java-home-17", type=Path, default=None, dest="java_home_17",
                         help="JAVA_HOME for OpenJDK 17 (used for Qt 6.x).")
+
+    # Cleanup
+    parser.add_argument("--clean-build-dirs", action="store_true",
+                        help="Remove build directories after successful installation.")
 
     args = parser.parse_args()
 
@@ -816,6 +838,7 @@ def main() -> None:
                 src=wt515,
                 prefix=inst515_root,
                 build_dir=bld515_root,
+                clean_build_dir=args.clean_build_dirs,
             )
         if not args.skip_android:
             build_qt5_android(
@@ -825,6 +848,7 @@ def main() -> None:
                 android_sdk=android_sdk,  # type: ignore[arg-type]
                 android_ndk=android_ndk,  # type: ignore[arg-type]
                 java_home=java11_home,  # type: ignore[arg-type]
+                clean_build_dir=args.clean_build_dirs,
             )
 
     # Build order: Qt6 Android requires Qt6 desktop host, so build Qt6 desktop first, then Qt6 android.
@@ -857,6 +881,7 @@ def main() -> None:
                 src=wt65,
                 prefix=inst65_root,
                 build_dir=bld65_root,
+                clean_build_dir=args.clean_build_dirs,
             )
         if not args.skip_android:
             if not looks_like_qt6_installed(inst65_root):
@@ -869,6 +894,7 @@ def main() -> None:
                 android_sdk=android_sdk,  # type: ignore[arg-type]
                 android_ndk=android_ndk,  # type: ignore[arg-type]
                 java_home=java17_home,  # type: ignore[arg-type]
+                clean_build_dir=args.clean_build_dirs,
             )
 
     # --- Qt 6.8 ---------------------------------------------------------------
@@ -878,6 +904,7 @@ def main() -> None:
                 src=wt68,
                 prefix=inst68_root,
                 build_dir=bld68_root,
+                clean_build_dir=args.clean_build_dirs,
             )
         if not args.skip_android:
             if not looks_like_qt6_installed(inst68_root):
@@ -890,6 +917,7 @@ def main() -> None:
                 android_sdk=android_sdk,  # type: ignore[arg-type]
                 android_ndk=android_ndk,  # type: ignore[arg-type]
                 java_home=java17_home,  # type: ignore[arg-type]
+                clean_build_dir=args.clean_build_dirs,
             )
 
     log("Done.")
