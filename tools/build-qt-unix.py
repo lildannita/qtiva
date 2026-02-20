@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Dict, Final, List, Optional, Tuple
-from rich.console import Console
+# from rich.console import Console
 
 # --- Git ----------------------------------------------------------------------
 QT_SUPER_REPO_HTTPS_URL: Final[str] = "https://invent.kde.org/qt/qt/qt5.git"
@@ -185,15 +185,24 @@ JOBS = os.cpu_count() or 1
 # Logging
 # =============================================================================
 
-console = Console(stderr=True)
+# console = Console(stderr=True)
+# def log(msg: str) -> None:
+#     console.print("[green][LOG (qtbuild)][/green] " + msg)
+
+# def warn(msg: str) -> None:
+#     console.print("[yellow][WARN (qtbuild)][/yellow] " + msg)
+
+# def die(msg: str, code: int = 1) -> None:
+#     console.print("[red][ERROR (qtbuild)][/red] " + msg)
+#     raise SystemExit(code)
 def log(msg: str) -> None:
-    console.print("[green][LOG (qtbuild)][/green] " + msg)
+    print(f"[LOG (qtbuild)] {msg}", file=sys.stderr)
 
 def warn(msg: str) -> None:
-    console.print("[yellow][WARN (qtbuild)][/yellow] " + msg)
+    print(f"[WARN (qtbuild)] {msg}", file=sys.stderr)
 
 def die(msg: str, code: int = 1) -> None:
-    console.print("[red][ERROR (qtbuild)][/red] " + msg)
+    print(f"[ERROR (qtbuild)] {msg}", file=sys.stderr)
     raise SystemExit(code)
 
 # =============================================================================
