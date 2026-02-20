@@ -765,10 +765,11 @@ def main() -> None:
 
     # Java (resolve early so we fail fast)
     need_java11 = not args.skip_qt515 and not args.skip_android
-    need_java17 = (
-        not args.skip_android
-        and not (args.skip_qt62 and args.skip_qt65 and args.skip_qt68)
-    )
+    need_java17 = not args.skip_android and not (args.skip_qt65 and args.skip_qt68)
+    # need_java17 = (
+    #     not args.skip_android
+    #     and not (args.skip_qt62 and args.skip_qt65 and args.skip_qt68)
+    # )
     java11_home: Optional[Path] = find_java_home(JAVA_VERSION_QT5, args.java_home_11) if need_java11 else None
     java17_home: Optional[Path] = find_java_home(JAVA_VERSION_QT6, args.java_home_17) if need_java17 else None
 
