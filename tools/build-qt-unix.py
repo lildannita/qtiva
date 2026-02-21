@@ -96,12 +96,14 @@ QT_CONFIGURE_LINUX_ARGS: Final[Tuple[str, ...]] = (
     "-sysconfdir", "/etc/xdg",
 )
 QT_CONFIGURE_MACOS_ARGS: Final[Tuple[str, ...]] = (
+    "-no-feature-securetransport",
     "-device-option", "QMAKE_APPLE_DEVICE_ARCHS=arm64",
 )
 QT_CONFIGURE_ANDROID_ARGS: Final[Tuple[str, ...]] = (
     "--disable-rpath",
     "-no-dbus",
 )
+# TODO: for Windows use `-no-feature-schannel`
 
 # Qt 5.15
 QT5_CONFIGURE_BASE_ARGS: Final[Tuple[str, ...]] = (
