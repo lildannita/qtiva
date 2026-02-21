@@ -1,0 +1,3 @@
+[submodule "cmake/3rdparty/QtAndroidCMake"]
+	path = cmake/3rdparty/QtAndroidCMake
+	url = git@github.com:lildannita/QtAndroidCMake.git
