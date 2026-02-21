@@ -184,6 +184,10 @@ LINUX_JDK_PATHS: Final[Dict[int, Tuple[str, ...]]] = {
 REQUIRED_TOOLS: Tuple[str, ...] = ("git", "perl", "cmake", "ninja")
 JOBS = os.cpu_count() or 1
 
+# --- macOS Xcode developer directory ------------------------------------------
+XCODE_FULL_DEVELOPER_DIR: Final[str] = "/Applications/Xcode.app/Contents/Developer"
+XCODE_CLT_DEVELOPER_DIR: Final[str] = "/Library/Developer/CommandLineTools"
+
 # =============================================================================
 # Logging
 # =============================================================================
@@ -268,6 +272,60 @@ def find_make() -> str:
             return p
     die("Neither make nor gmake found in PATH.")
     return "make"
+
+
+# =============================================================================
+# macOS Xcode developer directory management
+# =============================================================================
+
+def xcode_get_current_developer_dir() -> Optional[str]:
+    if not is_macos():
+        return None
+    try:
+        p = subprocess.run(
+            ["xcode-select", "-p"],
+            capture_output=True, text=True, check=True,
+        )
+        return p.stdout.strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return None
+
+
+def xcode_is_full_xcode(developer_dir: Optional[str]) -> bool:
+    if developer_dir is None:
+        return False
+    # Full Xcode: /Applications/Xcode.app/Contents/Developer (or similar .app path)
+    return developer_dir.endswith("/Contents/Developer") and "/Xcode" in developer_dir
+
+
+def xcode_full_xcode_exists() -> bool:
+    return Path(XCODE_FULL_DEVELOPER_DIR).is_dir()
+
+
+def xcode_switch_to(developer_dir: str) -> None:
+    log(f"Switching Xcode developer directory to: {developer_dir}")
+    try:
+        subprocess.run(
+            ["sudo", "xcode-select", "--switch", developer_dir],
+            check=True,
+        )
+    except subprocess.CalledProcessError as e:
+        die(
+            f"Failed to switch Xcode developer directory to {developer_dir} "
+            f"(exit={e.returncode}).  Make sure you have sudo privileges."
+        )
+
+
+def xcode_restore(original_dir: Optional[str]) -> None:
+    if not is_macos() or original_dir is None:
+        return
+
+    current = xcode_get_current_developer_dir()
+    if current == original_dir:
+        return  # nothing to restore
+
+    log(f"Restoring original Xcode developer directory: {original_dir}")
+    xcode_switch_to(original_dir)
 
 
 # =============================================================================
@@ -760,6 +818,34 @@ def main() -> None:
         if not which(tool):
             die(f"Required tool not found in PATH: {tool}")
 
+    # macOS: save original Xcode developer directory so we can restore it later
+    original_xcode_dir: Optional[str] = xcode_get_current_developer_dir()
+    xcode_switched = False
+
+    if is_macos():
+        if original_xcode_dir is not None:
+            log(f"Current Xcode developer directory: {original_xcode_dir}")
+
+        # Try to switch to full Xcode right away (preferred for ALL Qt versions).
+        if not xcode_is_full_xcode(original_xcode_dir):
+            if xcode_full_xcode_exists():
+                xcode_switch_to(XCODE_FULL_DEVELOPER_DIR)
+                xcode_switched = True
+                log("Switched to full Xcode (preferred for all Qt builds).")
+            else:
+                # Full Xcode is not installed.
+                # Qt 5.15 and 6.5 can still build with CLT — just warn.
+                # Qt 6.8 absolutely requires full Xcode — die.
+                if not args.skip_qt68:
+                    die(
+                        "Qt 6.8 requires full Xcode, but /Applications/Xcode.app was not found.\n"
+                        "Alternatively, pass --skip-qt68 to skip the Qt 6.8 build."
+                    )
+                warn(
+                    "Full Xcode is not installed - using Command Line Tools.\n"
+                    "  This is acceptable for Qt 5.15 and 6.5, but Qt 6.8 would require full Xcode."
+                )
+
     # Android SDK/NDK (resolve early so we fail fast)
     android_sdk: Optional[Path] = None
     android_ndk: Optional[Path] = None
@@ -836,96 +922,102 @@ def main() -> None:
         log(f"Initializing Qt 6.8 submodules")
         run_init_repository(wt68, QT6_MODULES_LIST)
 
-    # --- Qt 5.15 Desktop + Android -------------------------------------------
-    if not args.skip_qt515:
-        if not args.skip_desktop:
-            build_qt5_desktop(
-                src=wt515,
-                prefix=inst515_root,
-                build_dir=bld515_root,
-                clean_build_dir=args.clean_build_dirs,
-            )
-        if not args.skip_android:
-            build_qt5_android(
-                src=wt515,
-                prefix=inst515_android_root,
-                build_dir=bld515_android_root,
-                android_sdk=android_sdk,  # type: ignore[arg-type]
-                android_ndk=android_ndk,  # type: ignore[arg-type]
-                java_home=java11_home,  # type: ignore[arg-type]
-                clean_build_dir=args.clean_build_dirs,
-            )
+    try:
+        # --- Qt 5.15 Desktop + Android -------------------------------------------
+        if not args.skip_qt515:
+            if not args.skip_desktop:
+                build_qt5_desktop(
+                    src=wt515,
+                    prefix=inst515_root,
+                    build_dir=bld515_root,
+                    clean_build_dir=args.clean_build_dirs,
+                )
+            if not args.skip_android:
+                build_qt5_android(
+                    src=wt515,
+                    prefix=inst515_android_root,
+                    build_dir=bld515_android_root,
+                    android_sdk=android_sdk,  # type: ignore[arg-type]
+                    android_ndk=android_ndk,  # type: ignore[arg-type]
+                    java_home=java11_home,  # type: ignore[arg-type]
+                    clean_build_dir=args.clean_build_dirs,
+                )
 
-    # Build order: Qt6 Android requires Qt6 desktop host, so build Qt6 desktop first, then Qt6 android.
+        # Build order: Qt6 Android requires Qt6 desktop host, so build Qt6 desktop first, then Qt6 android.
 
-    # # --- Qt 6.2 ---------------------------------------------------------------
-    # if not args.skip_qt62:
-    #     if not args.skip_desktop:
-    #         build_qt6_desktop(
-    #             src=wt62,
-    #             prefix=inst62_root,
-    #             build_dir=bld62_root,
-    #         )
-    #     if not args.skip_android:
-    #         if not looks_like_qt6_installed(inst62_root):
-    #             die("Qt 6.2 android build requires Qt 6.2 desktop host.")
-    #         build_qt6_android(
-    #             src=wt62,
-    #             prefix=inst62_android_root,
-    #             build_dir=bld62_android_root,
-    #             host_prefix=inst62_root,
-    #             android_sdk=android_sdk,  # type: ignore[arg-type]
-    #             android_ndk=android_ndk,  # type: ignore[arg-type]
-    #             java_home=java17_home,  # type: ignore[arg-type]
-    #         )
+        # # --- Qt 6.2 ---------------------------------------------------------------
+        # if not args.skip_qt62:
+        #     if not args.skip_desktop:
+        #         build_qt6_desktop(
+        #             src=wt62,
+        #             prefix=inst62_root,
+        #             build_dir=bld62_root,
+        #         )
+        #     if not args.skip_android:
+        #         if not looks_like_qt6_installed(inst62_root):
+        #             die("Qt 6.2 android build requires Qt 6.2 desktop host.")
+        #         build_qt6_android(
+        #             src=wt62,
+        #             prefix=inst62_android_root,
+        #             build_dir=bld62_android_root,
+        #             host_prefix=inst62_root,
+        #             android_sdk=android_sdk,  # type: ignore[arg-type]
+        #             android_ndk=android_ndk,  # type: ignore[arg-type]
+        #             java_home=java17_home,  # type: ignore[arg-type]
+        #         )
 
-    # --- Qt 6.5 ---------------------------------------------------------------
-    if not args.skip_qt65:
-        if not args.skip_desktop:
-            build_qt6_desktop(
-                src=wt65,
-                prefix=inst65_root,
-                build_dir=bld65_root,
-                clean_build_dir=args.clean_build_dirs,
-            )
-        if not args.skip_android:
-            if not looks_like_qt6_installed(inst65_root):
-                die("Qt 6.5 android build requires Qt 6.5 desktop host.")
-            build_qt6_android(
-                src=wt65,
-                prefix=inst65_android_root,
-                build_dir=bld65_android_root,
-                host_prefix=inst65_root,
-                android_sdk=android_sdk,  # type: ignore[arg-type]
-                android_ndk=android_ndk,  # type: ignore[arg-type]
-                java_home=java17_home,  # type: ignore[arg-type]
-                clean_build_dir=args.clean_build_dirs,
-            )
+        # --- Qt 6.5 ---------------------------------------------------------------
+        if not args.skip_qt65:
+            if not args.skip_desktop:
+                build_qt6_desktop(
+                    src=wt65,
+                    prefix=inst65_root,
+                    build_dir=bld65_root,
+                    clean_build_dir=args.clean_build_dirs,
+                )
+            if not args.skip_android:
+                if not looks_like_qt6_installed(inst65_root):
+                    die("Qt 6.5 android build requires Qt 6.5 desktop host.")
+                build_qt6_android(
+                    src=wt65,
+                    prefix=inst65_android_root,
+                    build_dir=bld65_android_root,
+                    host_prefix=inst65_root,
+                    android_sdk=android_sdk,  # type: ignore[arg-type]
+                    android_ndk=android_ndk,  # type: ignore[arg-type]
+                    java_home=java17_home,  # type: ignore[arg-type]
+                    clean_build_dir=args.clean_build_dirs,
+                )
 
-    # --- Qt 6.8 ---------------------------------------------------------------
-    if not args.skip_qt68:
-        if not args.skip_desktop:
-            build_qt6_desktop(
-                src=wt68,
-                prefix=inst68_root,
-                build_dir=bld68_root,
-                clean_build_dir=args.clean_build_dirs,
-            )
-        if not args.skip_android:
-            if not looks_like_qt6_installed(inst68_root):
-                die("Qt 6.8 android build requires Qt 6.8 desktop host.")
-            build_qt6_android(
-                src=wt68,
-                prefix=inst68_android_root,
-                build_dir=bld68_android_root,
-                host_prefix=inst68_root,
-                android_sdk=android_sdk,  # type: ignore[arg-type]
-                android_ndk=android_ndk,  # type: ignore[arg-type]
-                java_home=java17_home,  # type: ignore[arg-type]
-                clean_build_dir=args.clean_build_dirs,
-            )
+        # --- Qt 6.8 ---------------------------------------------------------------
+        if not args.skip_qt68:
+            if not args.skip_desktop:
+                build_qt6_desktop(
+                    src=wt68,
+                    prefix=inst68_root,
+                    build_dir=bld68_root,
+                    clean_build_dir=args.clean_build_dirs,
+                )
+            if not args.skip_android:
+                if not looks_like_qt6_installed(inst68_root):
+                    die("Qt 6.8 android build requires Qt 6.8 desktop host.")
+                build_qt6_android(
+                    src=wt68,
+                    prefix=inst68_android_root,
+                    build_dir=bld68_android_root,
+                    host_prefix=inst68_root,
+                    android_sdk=android_sdk,  # type: ignore[arg-type]
+                    android_ndk=android_ndk,  # type: ignore[arg-type]
+                    java_home=java17_home,  # type: ignore[arg-type]
+                    clean_build_dir=args.clean_build_dirs,
+                )
 
-    log("Done.")
+        log("Done.")
+
+    finally:
+        # macOS: restore original Xcode developer directory if we switched it
+        if xcode_switched:
+            xcode_restore(original_xcode_dir)
 
 
 if __name__ == "__main__":
