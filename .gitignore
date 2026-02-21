@@ -2,3 +2,4 @@ build*/
 .qtcreator*
 CMakeLists.txt.user
 .DS_store
+.obsidian
