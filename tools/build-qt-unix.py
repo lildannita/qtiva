@@ -11,7 +11,6 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Dict, Final, List, Optional, Tuple
-# from rich.console import Console
 
 # --- Git ----------------------------------------------------------------------
 QT_SUPER_REPO_HTTPS_URL: Final[str] = "https://invent.kde.org/qt/qt/qt5.git"
@@ -189,24 +188,17 @@ JOBS = os.cpu_count() or 1
 # Logging
 # =============================================================================
 
-# console = Console(stderr=True)
-# def log(msg: str) -> None:
-#     console.print("[green][LOG (qtbuild)][/green] " + msg)
+def info(msg: str) -> None:
+    print(msg, file=sys.stderr)
 
-# def warn(msg: str) -> None:
-#     console.print("[yellow][WARN (qtbuild)][/yellow] " + msg)
-
-# def die(msg: str, code: int = 1) -> None:
-#     console.print("[red][ERROR (qtbuild)][/red] " + msg)
-#     raise SystemExit(code)
 def log(msg: str) -> None:
-    print(f"[LOG (qtbuild)] {msg}", file=sys.stderr)
+    info(f"[LOG (qtbuild)] {msg}")
 
 def warn(msg: str) -> None:
-    print(f"[WARN (qtbuild)] {msg}", file=sys.stderr)
+    info(f"[WARN (qtbuild)] {msg}")
 
 def die(msg: str, code: int = 1) -> None:
-    print(f"[ERROR (qtbuild)] {msg}", file=sys.stderr)
+    info(f"[ERROR (qtbuild)] {msg}")
     raise SystemExit(code)
 
 # =============================================================================
@@ -446,28 +438,27 @@ def make_android_env(
 
 def log_android_env(env: Dict[str, str], build_name: str) -> None:
     separator = "=" * 72
-    console.print(f"\n[bold cyan]{separator}[/bold cyan]")
-    console.print(f"[bold cyan]  Android build environment: {build_name}[/bold cyan]")
-    console.print(f"[bold cyan]{separator}[/bold cyan]")
+    info(f"\n{separator}")
+    info(f"  Android build environment: {build_name}")
+    info(separator)
 
     for var in ("ANDROID_HOME", "ANDROID_SDK", "ANDROID_SDK_ROOT",
                 "ANDROID_NDK", "JAVA_HOME"):
         val = env.get(var, "[not set]")
-        console.print(f"  [bold white]{var:<24}[/bold white] = {val}")
+        info(f"  {var:<24} = {val}")
 
-    console.print()
-    console.print("  [bold white]PATH (effective order):[/bold white]")
+    info("\n  PATH (effective order):")
     for i, entry in enumerate(env.get("PATH", "").split(os.pathsep), 1):
         # Only show the first entries (our additions) + one "..." for the rest
         if i <= 6:
-            marker = "[green]>>>[/green] " if i <= 4 else "    "
-            console.print(f"    {marker}{entry}")
+            marker = ">>> " if i <= 4 else "    "
+            info(f"    {marker}{entry}")
         elif i == 7:
             remaining = len(env.get("PATH", "").split(os.pathsep)) - 6
-            console.print(f"        ... ({remaining} more entries from original PATH)")
+            info(f"        ... ({remaining} more entries from original PATH)")
             break
 
-    console.print(f"[bold cyan]{separator}[/bold cyan]\n")
+    info(f"{separator}\n")
 
 
 # =============================================================================
