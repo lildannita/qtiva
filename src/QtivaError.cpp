@@ -3,7 +3,7 @@
 #include <QCoreApplication>
 #include "cpp/QtivaErrorType.hpp"
 
-namespace qtiva_bridge {
+namespace qv_core {
 QString QtivaError::display() const noexcept
 {
     qWarning("qtiva error: %s", qPrintable(this->to_string()));
@@ -20,4 +20,4 @@ QString QtivaError::display() const noexcept
             .arg(err_description());
     }
 }
-} // namespace qtiva_bridge
+} // namespace qv_core

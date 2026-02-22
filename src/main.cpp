@@ -19,7 +19,7 @@ int main(int argc, char *argv[])
     QCoreApplication::setApplicationName("qtiva");
 
     // Initialize Rust logging (debug-only, controlled by RUST_LOG env)
-    qtiva_bridge::RustLogger::init();
+    qv_core::RustLogger::init();
 
     if (argc < 2) {
         printUsage(argv[0]);
@@ -30,14 +30,14 @@ int main(int argc, char *argv[])
 
     // Validate configuration
     qCInfo(lcMain) << "Validating config:" << configPath;
-    auto configRaw = qtiva_bridge::ConfigHandler::config(configPath);
-    if (qtiva_bridge::hasError(configRaw)) {
-        auto err = qtiva_bridge::takeError(std::move(configRaw));
+    auto configRaw = qv_core::ConfigHandler::config(configPath);
+    if (qv_core::hasError(configRaw)) {
+        auto err = qv_core::takeError(std::move(configRaw));
         qCCritical(lcMain) << "Config error:" << err.display();
         return 1;
     }
     else {
-        auto config = qtiva_bridge::takeValue(std::move(configRaw));
+        auto config = qv_core::takeValue(std::move(configRaw));
         qCInfo(lcMain) << "Project:" << config.project_name();
         qCInfo(lcMain) << "Apps:" << config.app_count();
         for (size_t i = 0; i < config.app_count(); ++i) {

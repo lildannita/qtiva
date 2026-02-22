@@ -7,7 +7,7 @@
 
 #include "cpp/QtivaError.hpp"
 
-namespace qtiva_bridge {
+namespace qv_core {
 
 /// Result<Value, Error> — flapigen maps Rust's Result<T, E> to std::variant<T, E>
 template <typename Value, typename Error = QtivaError> using Result = std::variant<Value, Error>;
@@ -65,4 +65,4 @@ template <typename Value, typename Error> const Error &error(const std::variant<
     return std::get<Error>(r);
 }
 
-} // namespace qtiva_bridge
+} // namespace qv_core

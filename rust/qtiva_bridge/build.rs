@@ -1,7 +1,7 @@
 use flapigen::{CppConfig, LanguageConfig};
 use std::{env, fs, path::Path};
 
-static CPP_NAMESPACE: &str = "qtiva_bridge";
+static CPP_NAMESPACE: &str = "qv_core";
 static CRATE_NAME: &str = "qtiva_flapigen";
 static FLAPIGEN_CPP_INCLUDE_DIR: &str = "FLAPIGEN_CPP_INCLUDE_DIR";
 
