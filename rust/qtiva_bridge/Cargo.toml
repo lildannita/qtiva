@@ -1,0 +1,20 @@
+[package]
+name = "qtiva_bridge"
+version = "0.0.0"
+build = "build.rs"
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "qtiva_bridge"
+crate-type = ["staticlib"]
+
+[dependencies]
+qtiva_config.workspace = true
+qtiva_mapping.workspace = true
+log.workspace = true
+env_logger.workspace = true
+
+[build-dependencies]
+flapigen = "=0.10.0"
+env_logger.workspace = true

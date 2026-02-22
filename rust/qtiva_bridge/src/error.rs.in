@@ -1,0 +1,26 @@
+use crate::error::{QtivaError, QtivaErrorType};
+
+foreign_enum!(
+    #[derive(EnumClass)]
+    enum QtivaErrorType {
+        Unknown = QtivaErrorType::Unknown,
+        PathNotFound = QtivaErrorType::PathNotFound,
+        MappingInvalidPath = QtivaErrorType::MappingInvalidPath,
+    }
+);
+
+foreign_class!(
+    #[derive(PlainClass)]
+    class QtivaError {
+        self_type QtivaError;
+        constructor QtivaError::default() -> QtivaError;
+        fn QtivaError::err_type(&self) -> QtivaErrorType;
+        fn QtivaError::to_string(&self) -> QString;
+        fn QtivaError::clone(&self) -> QtivaError;
+        fn QtivaError::err_abbr(&self) -> QRustStrView;
+        fn QtivaError::err_description(&self) -> QRustStrView;
+foreign_code r#"
+    QString display() const noexcept;
+"#;
+    }
+);

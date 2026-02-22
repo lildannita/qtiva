@@ -1,0 +1,9 @@
+[package]
+name = "qtiva_config"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+log.workspace = true
+thiserror.workspace = true

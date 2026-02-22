@@ -1,0 +1,36 @@
+[workspace]
+members = [
+    "rust/qtiva_config",
+    "rust/qtiva_mapping",
+    "rust/qtiva_bridge",
+]
+resolver = "2"
+
+[workspace.package]
+rust-version = "1.93.1"
+edition = "2021"
+
+[workspace.dependencies]
+log = { version = "0.4.29", features = ["std"] }
+env_logger = { version = "0.11.9", default-features = false }
+thiserror = "2.0.18"
+
+qtiva_config  = { path = "rust/qtiva_config",  version = "0.0.0" }
+qtiva_mapping = { path = "rust/qtiva_mapping", version = "0.0.0" }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+debug = "line-tables-only"
+panic = "abort"
+
+# To speed up the work of flapigen
+[profile.dev.build-override]
+opt-level = 2
+
+[profile.release.build-override]
+opt-level = 2
+
+[profile.test.build-override]
+opt-level = 2

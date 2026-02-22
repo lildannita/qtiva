@@ -1,0 +1,54 @@
+cmake_minimum_required(VERSION 3.17 FATAL_ERROR)
+
+project(qtiva)
+
+# TODO: uncomment, when first release will be ready
+# set(QTIVA_VERSION_MAJOR )
+# set(QTIVA_VERSION_MINOR )
+# set(QTIVA_VERSION_PATCH )
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED True)
+set(CMAKE_CXX_EXTENSIONS False)
+
+# By default hiding all symbols
+set(CMAKE_C_VISIBILITY_PRESET hidden)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN true)
+
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
+
+# --- Qt ---
+set(QT_MIN_VERSION 6.8.3)
+find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core)
+
+# --- Rust ---
+include(rust_cargo)
+
+set(QTIVA_FLAPIGEN_RESULT_DIR "${PROJECT_BINARY_DIR}")
+set(QTIVA_FLAPIGEN_BRIDGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/rust/qtiva_bridge")
+set(QTIVA_FLAPIGEN_DEPS
+    "${QTIVA_FLAPIGEN_BRIDGE_DIR}/src/cpp_glue.rs.in"
+    "${QTIVA_FLAPIGEN_BRIDGE_DIR}/build.rs"
+    "${QTIVA_FLAPIGEN_BRIDGE_DIR}/Cargo.toml"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"
+)
+
+build_library_with_cargo_and_flapigen(
+    RUST_BUILD_CWD "${QTIVA_FLAPIGEN_BRIDGE_DIR}"
+    LIB_NAME qtiva_rust
+    HEADERS_OUT_DIR "${QTIVA_FLAPIGEN_RESULT_DIR}"
+    FLAPIGEN_SRCS ${QTIVA_FLAPIGEN_DEPS}
+)
+
+add_executable(qtiva
+    src/QtivaError.cpp
+    src/unwrap_result.hpp
+    src/main.cpp
+)
+
+target_link_libraries(qtiva PRIVATE
+    Qt6::Core
+    qtiva_rust
+)

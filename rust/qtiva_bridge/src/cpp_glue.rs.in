@@ -1,0 +1,42 @@
+use std::path::Path;
+
+use qtiva_config::{parse_and_validate_config, ValidatedConfig};
+use qtiva_mapping::{parse_and_validate_mapping, MappingEntry};
+use log::debug;
+
+/// Marker type aliases for flapigen Qt string conversions
+type QString = String;
+type QRustStrView<'a> = &'a str;
+type QFsPath<'a> = &'a Path;
+
+foreign_class!(class RustLogger {
+    fn init() {
+        let _ = env_logger::try_init();
+        debug!("Rust log system was initialized");
+    }
+});
+
+foreign_class!(class ValidatedConfig {
+    self_type ValidatedConfig;
+    private constructor = empty -> ValidatedConfig;
+    fn ValidatedConfig::project_name(&self) -> QRustStrView;
+    fn ValidatedConfig::app_count(&self) -> usize;
+    fn ValidatedConfig::app_id_at(&self, index: usize) -> QRustStrView;
+});
+
+foreign_class!(class MappingEntry {
+    self_type MappingEntry;
+    private constructor = empty -> MappingEntry;
+    fn MappingEntry::id(&self) -> QRustStrView;
+    fn MappingEntry::path(&self) -> QRustStrView;
+    fn MappingEntry::description(&self) -> QRustStrView;
+});
+
+foreign_class!(class ConfigHandler {
+    fn config(yaml_path: QFsPath) -> Result<ValidatedConfig, QtivaError> {
+        parse_and_validate_config(yaml_path).map_err(QtivaError::from)
+    }
+    fn mapping(yaml_path: QFsPath) -> Result<Vec<MappingEntry>, QtivaError> {
+        parse_and_validate_mapping(yaml_path).map_err(QtivaError::from)
+    }
+});

@@ -1,5 +1,15 @@
+# Build directories
 build*/
+target/
+
+# IDE
 .qtcreator*
-CMakeLists.txt.user
-.DS_store
 .obsidian
+
+# CMake
+CMakeCache.txt
+CMakeLists.txt.user
+
+# OS
+.DS_Store
+Thumbs.db
