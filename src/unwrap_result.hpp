@@ -8,10 +8,8 @@
 #include "cpp/CoreError.hpp"
 
 namespace qv_core {
-
 /// Result<Value, Error> — flapigen maps Rust's Result<T, E> to std::variant<T, E>
 template <typename Value, typename Error = CoreError> using Result = std::variant<Value, Error>;
-
 /// VoidResult<Error> — for Rust's Result<(), E>, flapigen maps to std::optional<E>
 template <typename Error = CoreError> using VoidResult = std::optional<Error>;
 
@@ -64,5 +62,4 @@ template <typename Value, typename Error> const Error &error(const std::variant<
     assert(hasError(r));
     return std::get<Error>(r);
 }
-
 } // namespace qv_core
