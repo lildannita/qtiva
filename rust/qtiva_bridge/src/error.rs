@@ -1,30 +1,30 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum QtivaErrorType {
+pub enum CoreErrorType {
     Unknown,
     PathNotFound,
     MappingInvalidPath,
 }
 
 #[derive(Debug, Clone)]
-pub struct QtivaError {
-    err_type: QtivaErrorType,
+pub struct CoreError {
+    err_type: CoreErrorType,
     src_descr: Box<str>,
     src_abbr: &'static str,
 }
 
-impl Default for QtivaError {
+impl Default for CoreError {
     fn default() -> Self {
         Self {
-            err_type: QtivaErrorType::Unknown,
+            err_type: CoreErrorType::Unknown,
             src_descr: "Unknown error".into(),
             src_abbr: "UNKNOWN",
         }
     }
 }
 
-impl QtivaError {
+impl CoreError {
     #[inline]
-    pub fn new(err_type: QtivaErrorType, description: String, abbr: &'static str) -> Self {
+    pub fn new(err_type: CoreErrorType, description: String, abbr: &'static str) -> Self {
         Self {
             err_type,
             src_descr: description.into_boxed_str(),
@@ -32,7 +32,7 @@ impl QtivaError {
         }
     }
     #[inline]
-    pub fn err_type(&self) -> QtivaErrorType {
+    pub fn err_type(&self) -> CoreErrorType {
         self.err_type
     }
     #[inline]
@@ -49,22 +49,22 @@ impl QtivaError {
     }
 }
 
-impl From<qtiva_config::ConfigError> for QtivaError {
+impl From<qtiva_config::ConfigError> for CoreError {
     fn from(e: qtiva_config::ConfigError) -> Self {
         use qtiva_config::ConfigError;
         let (err_type, abbr) = match &e {
-            ConfigError::EmptyPath => (QtivaErrorType::PathNotFound, "CFG_EMPTY"),
+            ConfigError::EmptyPath => (CoreErrorType::PathNotFound, "CFG_EMPTY"),
         };
-        QtivaError::new(err_type, e.to_string(), abbr)
+        CoreError::new(err_type, e.to_string(), abbr)
     }
 }
 
-impl From<qtiva_mapping::MappingError> for QtivaError {
+impl From<qtiva_mapping::MappingError> for CoreError {
     fn from(e: qtiva_mapping::MappingError) -> Self {
         use qtiva_mapping::MappingError;
         let (err_type, abbr) = match &e {
-            MappingError::EmptyPath => (QtivaErrorType::PathNotFound, "MAP_EMPTY"),
+            MappingError::EmptyPath => (CoreErrorType::PathNotFound, "MAP_EMPTY"),
         };
-        QtivaError::new(err_type, e.to_string(), abbr)
+        CoreError::new(err_type, e.to_string(), abbr)
     }
 }

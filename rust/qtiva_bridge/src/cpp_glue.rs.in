@@ -33,10 +33,10 @@ foreign_class!(class MappingEntry {
 });
 
 foreign_class!(class ConfigHandler {
-    fn config(yaml_path: QFsPath) -> Result<ValidatedConfig, QtivaError> {
-        parse_and_validate_config(yaml_path).map_err(QtivaError::from)
+    fn config(yaml_path: QFsPath) -> Result<ValidatedConfig, CoreError> {
+        parse_and_validate_config(yaml_path).map_err(CoreError::from)
     }
-    fn mapping(yaml_path: QFsPath) -> Result<Vec<MappingEntry>, QtivaError> {
-        parse_and_validate_mapping(yaml_path).map_err(QtivaError::from)
+    fn mapping(yaml_path: QFsPath) -> Result<Vec<MappingEntry>, CoreError> {
+        parse_and_validate_mapping(yaml_path).map_err(CoreError::from)
     }
 });

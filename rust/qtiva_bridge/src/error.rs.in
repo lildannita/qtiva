@@ -1,24 +1,24 @@
-use crate::error::{QtivaError, QtivaErrorType};
+use crate::error::{CoreError, CoreErrorType};
 
 foreign_enum!(
     #[derive(EnumClass)]
-    enum QtivaErrorType {
-        Unknown = QtivaErrorType::Unknown,
-        PathNotFound = QtivaErrorType::PathNotFound,
-        MappingInvalidPath = QtivaErrorType::MappingInvalidPath,
+    enum CoreErrorType {
+        Unknown = CoreErrorType::Unknown,
+        PathNotFound = CoreErrorType::PathNotFound,
+        MappingInvalidPath = CoreErrorType::MappingInvalidPath,
     }
 );
 
 foreign_class!(
     #[derive(PlainClass)]
-    class QtivaError {
-        self_type QtivaError;
-        constructor QtivaError::default() -> QtivaError;
-        fn QtivaError::err_type(&self) -> QtivaErrorType;
-        fn QtivaError::to_string(&self) -> QString;
-        fn QtivaError::clone(&self) -> QtivaError;
-        fn QtivaError::err_abbr(&self) -> QRustStrView;
-        fn QtivaError::err_description(&self) -> QRustStrView;
+    class CoreError {
+        self_type CoreError;
+        constructor CoreError::default() -> CoreError;
+        fn CoreError::err_type(&self) -> CoreErrorType;
+        fn CoreError::to_string(&self) -> QString;
+        fn CoreError::clone(&self) -> CoreError;
+        fn CoreError::err_abbr(&self) -> QRustStrView;
+        fn CoreError::err_description(&self) -> QRustStrView;
 foreign_code r#"
     QString display() const noexcept;
 "#;

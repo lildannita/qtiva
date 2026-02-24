@@ -43,7 +43,7 @@ build_library_with_cargo_and_flapigen(
 )
 
 add_executable(qtiva
-    src/QtivaError.cpp
+    src/CoreError.cpp
     src/unwrap_result.hpp
     src/main.cpp
 )

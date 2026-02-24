@@ -3,7 +3,7 @@
 
 #include "unwrap_result.hpp"
 #include "cpp/ConfigHandler.hpp"
-#include "cpp/QtivaError.hpp"
+#include "cpp/CoreError.hpp"
 #include "cpp/RustLogger.hpp"
 
 Q_LOGGING_CATEGORY(lcMain, "qtiva.main")
