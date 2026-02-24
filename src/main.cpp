@@ -1,7 +1,7 @@
 #include <QCoreApplication>
 #include <QLoggingCategory>
 
-#include "unwrap_result.hpp"
+#include "utils/result.hpp"
 #include "cpp/ConfigHandler.hpp"
 #include "cpp/CoreError.hpp"
 #include "cpp/RustLogger.hpp"
