@@ -1,24 +1,5 @@
 # qtiva — Архитектурный документ
 
-## Содержание
-
-1. [Резюме архитектуры](#1-резюме-архитектуры)
-2. [Принятые технические решения](#2-принятые-технические-решения)
-3. [Диаграмма модулей](#3-диаграмма-модулей)
-4. [Описание модулей](#4-описание-модулей)
-5. [IPC-протокол: daemon ↔ agent](#5-ipc-протокол-daemon--agent)
-6. [YAML-схема конфигурации](#6-yaml-схема-конфигурации)
-7. [Маппинг-файл](#7-маппинг-файл)
-8. [JS API скриптов](#8-js-api-скриптов)
-9. [Интеграция Rust ↔ C++ (flapigen)](#9-интеграция-rust--c-flapigen)
-10. [Кроссплатформенная инъекция](#10-кроссплатформенная-инъекция)
-11. [Поддержка нескольких версий Qt](#11-поддержка-нескольких-версий-qt)
-12. [Пошаговый план реализации](#12-пошаговый-план-реализации)
-13. [CI (GitHub Actions)](#13-ci-github-actions)
-14. [Безопасность и best practices](#14-безопасность-и-best-practices)
-15. [Открытые вопросы и риски](#15-открытые-вопросы-и-риски)
-16. [Первые шаги](#16-первые-шаги)
-
 ---
 
 ## 1. Резюме архитектуры
@@ -58,46 +39,46 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
-│                          system-daemon (C++ / Qt 6.8)                  │
-│                                                                        │
-│  ┌──────────┐  ┌──────────────┐  ┌────────────┐  ┌──────────────────┐ │
-│  │  main    │  │ script-runner│  │ recorder-ui│  │ app-manager      │ │
-│  │ (entry)  │──│ (QJSEngine)  │  │ (QWidget   │  │ (launch/stop/    │ │
-│  │          │  │              │  │  panel)    │  │  monitor apps)   │ │
-│  └────┬─────┘  └──────┬───────┘  └────────────┘  └───────┬──────────┘ │
-│       │               │                                   │            │
-│       │         ┌─────┴─────┐                    ┌────────┴─────────┐  │
-│       │         │ ipc-router│                    │ injection-ctrl   │  │
-│       │         │ (dispatch │◄──QtRemoteObjects──│ (platform-spec.  │  │
-│       │         │  to agent)│   per-app channel  │  LD_PRELOAD/     │  │
-│       │         └───────────┘                    │  DYLD/WinInject/ │  │
-│       │                                          │  APK repack)     │  │
-│  ┌────┴──────────────────────────────────────┐   └──────────────────┘  │
-│  │              Rust FFI (flapigen)           │                         │
-│  │  ┌──────────────┐ ┌────────────────────┐  │                         │
-│  │  │ qtiva_bridge │ │ C++ вызывает Rust  │  │                         │
-│  │  │ (staticlib)  │ │ → получает данные  │  │                         │
-│  │  └──────┬───────┘ └────────────────────┘  │                         │
-│  └─────────┼─────────────────────────────────┘                         │
-└────────────┼───────────────────────────────────────────────────────────┘
+│                          system-daemon (C++ / Qt 6.8)                   │
+│                                                                         │
+│  ┌──────────┐  ┌──────────────┐  ┌────────────┐  ┌──────────────────┐   │
+│  │  main    │  │ script-runner│  │ recorder-ui│  │ app-manager      │   │
+│  │ (entry)  │──│ (QJSEngine)  │  │ (QWidget   │  │ (launch/stop/    │   │
+│  │          │  │              │  │  panel)    │  │  monitor apps)   │   │
+│  └────┬─────┘  └──────┬───────┘  └────────────┘  └────────┬─────────┘   │
+│       │               │                                   │             │
+│       │         ┌─────┴─────┐                    ┌────────┴─────────┐   │
+│       │         │ ipc-router│                    │ injection-ctrl   │   │
+│       │         │ (dispatch │◄──QtRemoteObjects──│ (platform-spec.  │   │
+│       │         │  to agent)│   per-app channel  │  LD_PRELOAD/     │   │
+│       │         └───────────┘                    │  DYLD/WinInject/ │   │
+│       │                                          │  APK repack)     │   │
+│  ┌────┴──────────────────────────────────────┐   └──────────────────┘   │
+│  │              Rust FFI (flapigen)          │                          │
+│  │  ┌──────────────┐ ┌────────────────────┐  │                          │
+│  │  │ qtiva_bridge │ │ C++ вызывает Rust  │  │                          │
+│  │  │ (staticlib)  │ │ → получает данные  │  │                          │
+│  │  └──────┬───────┘ └────────────────────┘  │                          │
+│  └─────────┼─────────────────────────────────┘                          │
+└────────────┼────────────────────────────────────────────────────────────┘
              │
 ┌────────────┼───────────────────────────────────────────────────────────┐
 │            │              Rust workspace                               │
-│  ┌─────────┴──────┐                                                    │
+│  ┌─────────┴───────┐                                                   │
 │  │  qtiva_bridge   │──► staticlib, flapigen glue                       │
-│  └────┬───┬───┬────┘                                                   │
-│       │   │   │                                                        │
-│  ┌────┴┐ ┌┴────┐ ┌┴──────────┐ ┌──────────────┐ ┌───────────────────┐ │
-│  │confi│ │mapp-│ │  apk      │ │  script      │ │  platform        │ │
-│  │g    │ │ing  │ │           │ │              │ │                  │ │
-│  │     │ │     │ │  анализ   │ │  генерация   │ │  анализ ELF/     │ │
-│  │YAML │ │YAML/│ │  репак    │ │  JS-файлов   │ │  PE/Mach-O,      │ │
-│  │parse│ │JSON │ │  patchelf │ │              │ │  Qt-версия,      │ │
-│  │valid│ │valid│ │  sign     │ │              │ │  команды запуска  │ │
-│  └─────┘ └─────┘ └──────────┘ └──────────────┘ └───────────────────┘ │
-│  qtiva_  qtiva_   qtiva_apk    qtiva_script     qtiva_platform       │
-│  config  mapping                                                      │
-└───────────────────────────────────────────────────────────────────────┘
+│  └────┬───┬───────┬┘                                                   │
+│       │   │       │                                                    │
+│  ┌────┴┐ ┌┴────┐ ┌┴──────────┐ ┌──────────────┐ ┌───────────────────┐  │
+│  │confi│ │mapp-│ │  apk      │ │  script      │ │  platform         │  │
+│  │g    │ │ing  │ │           │ │              │ │                   │  │
+│  │     │ │     │ │  анализ   │ │  генерация   │ │  анализ ELF/      │  │
+│  │YAML │ │YAML/│ │  репак    │ │  JS-файлов   │ │  PE/Mach-O,       │  │
+│  │parse│ │JSON │ │  patchelf │ │              │ │  Qt-версия,       │  │
+│  │valid│ │valid│ │  sign     │ │              │ │  команды запуска  │  │
+│  └─────┘ └─────┘ └───────────┘ └──────────────┘ └───────────────────┘  │
+│  qtiva_  qtiva_   qtiva_apk    qtiva_script     qtiva_platform         │
+│  config  mapping                                                       │
+└────────────────────────────────────────────────────────────────────────┘
 
 ┌───────────────────────────────────────────────────────────────────────┐
 │                 agent (shared library, C++ / Qt AUT version)          │
@@ -107,13 +88,13 @@
 │  │ (qthooks   │  │ (Widget/Quick  │  │ (QtRemoteObjects Replica,    │ │
 │  │  install)  │──│  event capture │──│  connects to daemon Host)    │ │
 │  └────────────┘  │  + action exec)│  └──────────────────────────────┘ │
-│                  └────────────────┘                                    │
+│                  └────────────────┘                                   │
 │  ┌────────────────────────────────────────────────────────────────┐   │
 │  │ adb-socket-proxy (Android only)                                │   │
-│  │ abstract Unix socket ↔ poll() byte shuttle ↔ QLocalServer     │   │
-│  │ Позволяет обойтись без INTERNET permission в APK              │   │
+│  │ abstract Unix socket ↔ poll() byte shuttle ↔ QLocalServer      │   │
+│  │ Позволяет обойтись без INTERNET permission в APK               │   │
 │  └────────────────────────────────────────────────────────────────┘   │
-│  Собирается под Qt: 5.15 / 6.5 / 6.8                                │
+│  Собирается под Qt: 5.15 / 6.5 / 6.8                                  │
 │  Платформы: Linux (.so), macOS (.dylib), Windows (.dll), Android (.so)│
 └───────────────────────────────────────────────────────────────────────┘
 ```
@@ -190,9 +171,14 @@ adb forward tcp:{base_port+i} localabstract:qtiva_app_{id}
 
 QtRemoteObjects использует `QDataStream` для сериализации. Версия потока должна быть зафиксирована на обеих сторонах. В .rep-контракте используем только типы, совместимые между Qt 5 и Qt 6: `QString`, `int`, `bool`, `QVariantMap`, `QList<QString>`. Избегаем типов, чей ABI изменился.
 
-Все данные команд и событий передаются как JSON-строки — это обеспечивает совместимость между версиями Qt и позволяет расширять формат без изменения .rep-контракта.
+!!!! СТАРОЕ:
+"Все данные команд и событий передаются как JSON-строки — это обеспечивает совместимость между версиями Qt и позволяет расширять формат без изменения .rep-контракта."
+!!!! UPD:
+Для передачи данных и команд лучше использовать структуры/объекты, но с простыми полями. Так, например, для того, чтобы понимать, какая именно команда вызвана лучше использовать перечисление (enum). Полную архитектуру данного аспекта рассмотрю позже.
 
 ### 5.3 Контракт (.rep файл)
+
+!!!! UPD: см. UPD выше. JSON буду использовать не во всех случаях, а только в "крайних". По факту реализации буду смотреть.
 
 ```
 // QtivaAgent.rep — контракт daemon ↔ agent
@@ -293,53 +279,98 @@ Daemon автоматически выполняет `adb forward` перед з
 
 project: my_app_tests
 
-# Глобальные переменные окружения (подставляются через ${VAR})
+# Глобальные переменные окружения.
+# Подстановки: ${VAR} берутся из:
+#  1) env-словаря текущего уровня (см. ниже про порядок),
+#  2) системных переменных окружения.
+#
+# Дополнительно: если рядом с qtiva.yml лежит файл .env,
+# его переменные считаются "базовым env" (см. 6.3).
 env:
   QT_DIR: /opt/qt/6.8.3
   APP_BUILD: /home/user/builds/release
-  ANDROID_SDK: ${ANDROID_SDK}  # из системных переменных
 
-# Описание тестируемых приложений
 apps:
-  # Ключ — идентификатор приложения, используемый в скриптах
+  # Ключ — app_id, используется в скриптах и логах.
   main_app:
     mapping: ./mappings/main_app.yaml
+
+    # args — общие аргументы приложения (по умолчанию []).
+    # Для desktop-профилей могут быть переопределены на уровне профиля.
     args: ["--no-splash", "--lang=en"]
+
+    # env — env на уровне приложения (мерджится с global env).
     env:
       QT_SCALE_FACTOR: "2"
+
     profiles:
+      # Профиль определяется по имени:
+      #   linux | macos | windows | android
+      # и допускает суффиксы через "-" (например: linux-debug, macos-arm64).
+      #
+      # Desktop-профиль:
       linux:
         path: ${APP_BUILD}/linux/my_app
         working_dir: ${APP_BUILD}/linux
+        # env профиля мерджится поверх app env.
+        env:
+          QT_LOGGING_RULES: "qtiva.*=true"
+        # args профиля: если задан непустым списком — заменяет app.args
+        # (если не задан или пуст — наследует app.args)
+        args: ["--test-mode"]
+
+      linux-debug:
+        path: ${APP_BUILD}/linux/my_app_debug
+
       macos:
         path: /Applications/MyApp.app/Contents/MacOS/my_app
-      windows:
-        path: C:\builds\release\my_app.exe
+
+      # Android-профиль:
       android:
         apk: ./apks/my_app-release.apk
         architecture: arm64-v8a
-        device: ""  # пусто = первое доступное устройство
+        device: ""          # пусто = выбирать устройство "по умолчанию" (логика выбора — на стороне daemon/adb)
         qt_libs: ${QT_DIR}/android_arm64_v8a/lib
 
+  # Наследование приложения: copy_of
   helper_app:
+    copy_of: main_app
     mapping: ./mappings/helper.yaml
+    args: ["--helper"]     # переопределит app.args (т.к. список непустой)
     profiles:
       linux:
         path: ${APP_BUILD}/linux/helper
 
-# Настройки записи тестовых сценариев
+# ------------------------------------------------------------
+# ВАЖНО: ниже — архитектурное расширение (ещё не в qtiva_config),
+# которое нужно для record/playback профилей.
+# ------------------------------------------------------------
+
 record:
+  # "Дефолтные" значения записи (база для всех record-профилей).
+  # Если заполнены обязательные поля (например output_dir),
+  # то формируется implicit-профиль с именем "record".
   output_dir: ./scripts
-  script_template: "test_{timestamp}.js"
+  script_template: "test_{date}_{index:03}.js"
   indent_width: 4
   block_comment_min_count: 0
   duplicate_mouse_event: false
-  text_index_behavior: only_index  # only_index | only_text | text_index
+  text_index_behavior: only_index   # only_index | only_text | text_index
   generate_cycles: false
   cycle_min_count: 3
 
-# Настройки воспроизведения тестовых сценариев
+  # Доп. профили записи: каждое значение — override поверх дефолтов выше.
+  profiles:
+    ci:
+      output_dir: ./artifacts/scripts
+      indent_width: 2
+    local:
+      duplicate_mouse_event: true
+
 playback:
+  # "Дефолтные" значения воспроизведения (база для всех playback-профилей).
+  # Если заполнены обязательные поля (например scripts),
+  # то формируется implicit-профиль с именем "playback".
   timeout_ms: 5000
   show_elapsed: false
   show_app_log: false
@@ -347,41 +378,117 @@ playback:
   scripts:
     - ./scripts/test_login.js
     - ./scripts/test_checkout.js
-    - ./scripts/test_cross_app.js
+
+  profiles:
+    smoke:
+      timeout_ms: 1500
+      scripts:
+        - ./scripts/smoke.js
+    ci:
+      timeout_ms: 15000
+      show_app_log: true
 ```
 
 ### 6.2 Описание полей
 
-| Поле | Тип | Обязательное | Описание |
-|------|-----|-------------|----------|
-| `project` | string | да | Название проекта |
-| `env` | map | нет | Переменные окружения. `${VAR}` подставляются из системных env |
-| `apps` | map | да | Тестируемые приложения. Ключ = идентификатор в скриптах |
-| `apps.{id}.mapping` | string | да | Путь к маппинг-файлу (YAML) |
-| `apps.{id}.args` | list | нет | Аргументы командной строки приложения |
-| `apps.{id}.env` | map | нет | Дополнительные env-переменные для приложения |
-| `apps.{id}.profiles` | map | да | Платформенные профили (linux/macos/windows/android) |
-| `apps.{id}.profiles.{platform}.path` | string | да* | Путь к исполняемому файлу (*для desktop) |
-| `apps.{id}.profiles.{platform}.apk` | string | да* | Путь к APK (*для android) |
-| `apps.{id}.profiles.{platform}.architecture` | string | нет | Архитектура Android (arm64-v8a, x86_64) |
-| `apps.{id}.profiles.{platform}.device` | string | нет | Серийный номер Android-устройства |
-| `apps.{id}.profiles.{platform}.qt_libs` | string | нет | Путь к Qt-библиотекам для Android |
-| `apps.{id}.profiles.{platform}.working_dir` | string | нет | Рабочая директория |
-| `record.*` | — | нет | Настройки записи (все имеют значения по умолчанию) |
-| `playback.*` | — | нет | Настройки воспроизведения |
-| `playback.scripts` | list | да** | Список скриптов (**обязателен при воспроизведении) |
+#### Верхний уровень
 
-### 6.3 Валидация (Rust, qtiva_config)
+| Поле      | Тип                | Обязательное | Описание                                            |
+| --------- | ------------------ | ------------ | --------------------------------------------------- |
+| `project` | string             | да           | Название проекта (после trim не должно быть пустым) |
+| `env`     | map<string,string> | нет          | Глобальные переменные окружения (см. также `.env`)  |
+| `apps`    | map<string, App>   | да           | Словарь приложений. Ключ = `app_id`                 |
 
-При парсинге Rust выполняет:
+> Примечание про `.env`: если в директории рядом с `qtiva.yml` существует файл `.env`, его пары `KEY=VALUE` подхватываются и становятся **базовым env** для подстановок и дальнейшего мерджа.
 
-1. **Синтаксис YAML** — корректность формата
-2. **Обязательные поля** — `project`, `apps`, хотя бы один профиль
-3. **Подстановка переменных** — `${VAR}` из `env` секции и системных переменных
-4. **Проверка путей** — существование файлов приложений, маппинг-файлов, директорий
-5. **Проверка профилей** — наличие профиля для текущей платформы
-6. **Проверка приложений** — анализ бинаря: архитектура, Qt-версия, зависимости
-7. **Формирование команд запуска** — для каждого приложения формируется готовая строка запуска с учётом платформы, инъекции, переменных окружения
+#### `apps.{app_id}`
+
+| Поле       | Тип                  | Обязательное | Описание                                                  |
+| ---------- | -------------------- | ------------ | --------------------------------------------------------- |
+| `copy_of`  | string               | нет          | Наследовать конфиг от другого приложения (по `app_id`)    |
+| `mapping`  | string               | да           | Путь к маппинг-файлу (YAML)                               |
+| `args`     | list<string>         | нет          | Аргументы приложения (по умолчанию `[]`)                  |
+| `env`      | map<string,string>   | нет          | Env на уровне приложения (мерджится поверх global env)    |
+| `profiles` | map<string, Profile> | да           | Профили запуска приложения (минимум 1 профиль обязателен) |
+
+#### `apps.{app_id}.profiles.{profile_name}`
+
+`profile_name` **обязан** начинаться с платформы:
+
+* `linux`, `macos`, `windows`, `android`
+  и может иметь суффикс через `-`: `linux-debug`, `macos-arm64`, `windows-msvc`, `android-ndk25`.
+  Формы `linux-` (пустой суффикс) и `linuxx86_64` (без `-`) считаются ошибкой.
+
+Общие поля профиля:
+
+| Поле      | Тип                | Обязательное | Описание                                                                                       |
+| --------- | ------------------ | ------------ | ---------------------------------------------------------------------------------------------- |
+| `qt_libs` | string             | нет          | Путь к Qt-библиотекам (используется для Android-инъекции/анализа; допускается и для desktop)   |
+| `env`     | map<string,string> | нет          | Env на уровне профиля (мерджится поверх app env; также используется при подстановках `${VAR}`) |
+
+Desktop-поля (для `linux*`, `macos*`, `windows*`):
+
+| Поле          | Тип          | Обязательное | Описание                                                                  |
+| ------------- | ------------ | ------------ | ------------------------------------------------------------------------- |
+| `path`        | string       | да           | Путь к исполняемому файлу                                                 |
+| `working_dir` | string       | нет          | Рабочая директория процесса                                               |
+| `args`        | list<string> | нет          | Если список **непустой** — заменяет `apps.{app_id}.args`, иначе наследует |
+
+Android-поля (для `android*`):
+
+| Поле           | Тип    | Обязательное | Описание                                     |
+| -------------- | ------ | ------------ | -------------------------------------------- |
+| `apk`          | string | да           | Путь к APK                                   |
+| `architecture` | string | нет          | Архитектура (если не указано — `""`)         |
+| `device`       | string | нет          | Серийник устройства (если не указано — `""`) |
+
+> Важно: поля Android и Desktop **нельзя смешивать**. Например `working_dir` в `android` профиле — ошибка, и наоборот `apk` в `linux` профиле — ошибка.
+
+#### `record` / `playback` (архитектурное расширение)
+
+Обе секции становятся **набором профилей** с базовыми (дефолтными) значениями + overrides.
+
+Общий принцип:
+
+* `record` содержит дефолтные поля записи + `record.profiles` (map профилей-оверрайдов).
+* `playback` содержит дефолтные поля воспроизведения + `playback.profiles`.
+* Если дефолтные поля содержат обязательные значения:
+
+  * для `record` (например `output_dir`) — создаётся implicit-профиль **`record`**
+  * для `playback` (например `scripts`) — создаётся implicit-профиль **`playback`**
+* Каждый профиль из `profiles:` вычисляется как **merge(defauts, overrides)**.
+
+---
+
+### 6.3 `record.script_template`: плейсхолдеры
+
+Добавляем расширенный шаблон имени файла скрипта (и при желании — любых генерируемых артефактов записи). Синтаксис:
+
+* `{name}` — плейсхолдер
+* `{name:format}` — плейсхолдер с форматированием (минимально нужно для `index`)
+
+#### Плейсхолдеры
+
+* `{timestamp}` — текущее время (рекомендуемо фиксировать формат в коде, например `YYYYMMDD_HHMMSS` или unix-ms).
+* `{index}` — автоинкрементный номер **на основе уже существующих файлов в `output_dir`**, которые подходят под итоговый шаблон.
+Еще варианты:
+* `{date}` — дата (`YYYYMMDD`)
+* `{time}` — время (`HHMMSS`)
+* `{datetime}` — дата+время (`YYYYMMDD_HHMMSS`)
+* `{project}` — `project` из конфига
+* `{record_profile}` — имя выбранного профиля записи (из `record`-profiles)
+* `{platform}` — `linux|macos|windows` (платформа daemon)
+
+Форматирование `{index:03}`:
+* число печатается с нулями слева до ширины 3: `001`, `002`, …
+
+Рекомендуемая логика `{index}`:
+
+1. Сначала подставляются все плейсхолдеры **кроме** `{index}` (например `{date}`, `{timestamp}`, `{project}` и т.п.).
+2. Получаем строку вида: `test_20260225_{index:03}.js`.
+3. Сканируем `output_dir` и ищем файлы, которые совпадают с **prefix + number + suffix** (в примере: prefix=`test_20260225_`, suffix=`.js`).
+4. Берём максимальный найденный номер и ставим следующий (`max+1`). Если файлов нет — `1`.
+5. Если при гонке имя занято — увеличиваем индекс, пока не найдём свободное.
 
 ---
 
@@ -412,16 +519,10 @@ playback:
   # description — необязательно
 ```
 
-### 7.2 Внутренний формат (JSON, передаётся агенту)
 
-```json
-[
-  {"id": "login_button", "path": "MainWin/QQuickLoader_1/.../AviaButton"},
-  {"id": "skip_button", "path": "MainWin/QQuickLoader_1/.../AviaButton"},
-  {"id": "search_field", "path": "MainWin/MainScreen/.../QQuickTextInput"},
-  {"id": "settings_btn", "path": "MainWin/MainScreen/.../SettingsButton"}
-]
-```
+### 7.2 Внутренний формат
+
+Создается контейнер с собранными данными и передается в C++ через flapigen.
 
 ### 7.3 Валидация (Rust, qtiva_mapping)
 
@@ -454,6 +555,7 @@ playback:
 ### 8.1 Глобальный объект `qtiva`
 
 Объект `qtiva` регистрируется в QJSEngine перед выполнением скрипта. Скрипт — top-level код без обёрток.
+!!!! UPD: желательно, чтобы в скриптах не использовалось явно `qtiva.`, а чтобы обращение к функциям было сразу через наименование функций и тд (этот UPD относится ко всему разделу 8)
 
 ### 8.2 Управление приложениями
 
@@ -645,231 +747,7 @@ impl ConfigResult {
 }
 ```
 
-### 9.3 flapigen интерфейс (glue.rs.in)
-
-```rust
-use qtiva_config::{ValidatedConfig, AppProfile, LaunchCommand};
-use qtiva_mapping::{ValidatedMapping, MappingEntry};
-use crate::error::{QtivaError, ConfigResult, MappingResult};
-
-// === Ошибки ===
-foreign_class!(class QtivaError {
-    self_type QtivaError;
-    fn QtivaError::code(&self) -> u32;
-    fn QtivaError::message(&self) -> &str;
-    fn QtivaError::context(&self) -> &str;
-});
-
-// === Конфигурация ===
-foreign_class!(class ConfigResult {
-    self_type ConfigResult;
-    fn ConfigResult::is_ok(&self) -> bool;
-    fn ConfigResult::has_warnings(&self) -> bool;
-    fn ConfigResult::config(&self) -> &ValidatedConfig;
-    fn ConfigResult::error(&self) -> &QtivaError;
-    fn ConfigResult::warnings_count(&self) -> usize;
-    fn ConfigResult::warning_at(&self, index: usize) -> &str;
-});
-
-foreign_class!(class ValidatedConfig {
-    self_type ValidatedConfig;
-    fn ValidatedConfig::project_name(&self) -> &str;
-    fn ValidatedConfig::app_count(&self) -> usize;
-    fn ValidatedConfig::app_id_at(&self, index: usize) -> &str;
-    fn ValidatedConfig::launch_command_for(&self, app_id: &str) -> &str;
-    fn ValidatedConfig::mapping_path_for(&self, app_id: &str) -> &str;
-    fn ValidatedConfig::record_indent_width(&self) -> u32;
-    fn ValidatedConfig::record_output_dir(&self) -> &str;
-    fn ValidatedConfig::playback_timeout_ms(&self) -> u32;
-    fn ValidatedConfig::playback_script_count(&self) -> usize;
-    fn ValidatedConfig::playback_script_at(&self, index: usize) -> &str;
-});
-
-// === Маппинг ===
-foreign_class!(class MappingResult {
-    self_type MappingResult;
-    fn MappingResult::is_ok(&self) -> bool;
-    fn MappingResult::json_data(&self) -> &str;  // JSON строка для передачи агенту
-    fn MappingResult::error(&self) -> &QtivaError;
-    fn MappingResult::warnings_count(&self) -> usize;
-    fn MappingResult::warning_at(&self, index: usize) -> &str;
-});
-
-// === Генерация файлов (запись) ===
-foreign_class!(class ScriptGenInput {
-    self_type ScriptGenInput;
-    constructor ScriptGenInput::new() -> ScriptGenInput;
-    fn ScriptGenInput::add_action(&mut self, action_json: &str);
-    fn ScriptGenInput::set_indent_width(&mut self, width: u32);
-});
-
-foreign_class!(class FileWriteResult {
-    self_type FileWriteResult;
-    fn FileWriteResult::is_ok(&self) -> bool;
-    fn FileWriteResult::error(&self) -> &QtivaError;
-});
-
-// === Главный сервис ===
-foreign_class!(class QtivaRustService {
-    self_type QtivaRustService;
-    constructor QtivaRustService::new() -> QtivaRustService;
-
-    // Конфигурация
-    fn QtivaRustService::validate_config(&self, yaml_path: &str) -> ConfigResult;
-
-    // Маппинг
-    fn QtivaRustService::validate_mapping(&self, yaml_path: &str) -> MappingResult;
-
-    // Генерация файлов после записи
-    fn QtivaRustService::write_script(
-        &self, input: &ScriptGenInput, output_path: &str
-    ) -> FileWriteResult;
-    fn QtivaRustService::write_mapping(
-        &self, entries_json: &str, output_path: &str
-    ) -> FileWriteResult;
-
-    // Анализ бинарей
-    fn QtivaRustService::analyze_binary(&self, path: &str) -> &str;  // JSON
-
-    // APK
-    fn QtivaRustService::analyze_apk(&self, apk_path: &str) -> &str;  // JSON
-    fn QtivaRustService::repack_apk(&self, config_json: &str) -> FileWriteResult;
-});
-```
-
-### 9.4 Пример int main (C++)
-
-```cpp
-// src/main.cpp
-#include <QCoreApplication>
-#include <QLoggingCategory>
-
-#include "cpp/QtivaRustService.hpp"
-#include "cpp/ConfigResult.hpp"
-#include "cpp/QtivaError.hpp"
-#include "cpp/ValidatedConfig.hpp"
-
-Q_LOGGING_CATEGORY(lcMain, "qtiva.main")
-
-static void printUsage(const char* app) {
-    qCInfo(lcMain) << "Usage:" << app << "<config.yml> [--record | --play]";
-}
-
-int main(int argc, char* argv[])
-{
-    QCoreApplication app(argc, argv);
-
-    if (argc < 2) {
-        printUsage(argv[0]);
-        return 1;
-    }
-
-    const auto configPath = QString::fromLocal8Bit(argv[1]);
-
-    // Инициализация Rust-сервиса
-    qtiva_bridge::QtivaRustService rust;
-
-    // Валидация конфигурации
-    qCInfo(lcMain) << "Validating config:" << configPath;
-    auto result = rust.validate_config(configPath.toStdString().c_str());
-
-    if (!result.is_ok()) {
-        auto err = result.error();
-        qCCritical(lcMain) << "Config error [" << err.code() << "]:"
-                           << err.message().data();
-        if (strlen(err.context().data()) > 0) {
-            qCCritical(lcMain) << "  Context:" << err.context().data();
-        }
-        return 1;
-    }
-
-    // Вывод предупреждений
-    for (size_t i = 0; i < result.warnings_count(); ++i) {
-        qCWarning(lcMain) << "Config warning:" << result.warning_at(i).data();
-    }
-
-    // Получение валидированной конфигурации
-    auto config = result.config();
-    qCInfo(lcMain) << "Project:" << config.project_name().data();
-    qCInfo(lcMain) << "Apps:" << config.app_count();
-
-    for (size_t i = 0; i < config.app_count(); ++i) {
-        auto appId = config.app_id_at(i);
-        auto cmd = config.launch_command_for(appId.data());
-        qCInfo(lcMain) << "  App" << appId.data() << "->" << cmd.data();
-    }
-
-    // Валидация маппинг-файлов
-    for (size_t i = 0; i < config.app_count(); ++i) {
-        auto appId = config.app_id_at(i);
-        auto mappingPath = config.mapping_path_for(appId.data());
-        qCInfo(lcMain) << "Validating mapping for" << appId.data();
-
-        auto mapResult = rust.validate_mapping(mappingPath.data());
-        if (!mapResult.is_ok()) {
-            auto err = mapResult.error();
-            qCCritical(lcMain) << "Mapping error:" << err.message().data();
-            return 1;
-        }
-        qCInfo(lcMain) << "  Mapping OK, JSON size:"
-                       << strlen(mapResult.json_data().data()) << "bytes";
-    }
-
-    qCInfo(lcMain) << "All validations passed. Ready to launch.";
-
-    // Далее: запуск app-manager, script-runner, и т.д.
-    // return app.exec();
-    return 0;
-}
-```
-
-### 9.5 CMakeLists.txt (корневой)
-
-```cmake
-cmake_minimum_required(VERSION 3.16)
-project(qtiva LANGUAGES CXX)
-
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-# --- Qt ---
-find_package(Qt6 REQUIRED COMPONENTS Core Qml RemoteObjects Widgets)
-
-# --- Rust ---
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
-include(rust_cargo)
-
-set(FLAPIGEN_RESULT_DIR "${PROJECT_BINARY_DIR}")
-
-set(flapigen_DEPS
-    "${CMAKE_CURRENT_SOURCE_DIR}/rust/qtiva_bridge/src/glue.rs.in"
-    "${CMAKE_CURRENT_SOURCE_DIR}/rust/qtiva_bridge/build.rs"
-    "${CMAKE_CURRENT_SOURCE_DIR}/rust/qtiva_bridge/Cargo.toml"
-    "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
-)
-
-build_library_with_cargo_and_flapigen(
-    RUST_BUILD_CWD "${CMAKE_CURRENT_SOURCE_DIR}/rust/qtiva_bridge"
-    LIB_NAME qtiva_rust
-    HEADERS_OUT_DIR "${FLAPIGEN_RESULT_DIR}"
-    FLAPIGEN_SRCS ${flapigen_DEPS}
-)
-
-# --- Daemon ---
-add_executable(qtiva
-    src/main.cpp
-)
-
-target_link_libraries(qtiva PRIVATE
-    Qt6::Core
-    Qt6::Qml
-    Qt6::RemoteObjects
-    Qt6::Widgets
-    qtiva_rust
-)
-```
-
----
+!!!! UPD: раздел 9 устарел, текущая реализация уже отличается от изначально задуманной.
 
 ## 10. Кроссплатформенная инъекция
 
@@ -1241,15 +1119,11 @@ jobs:
 
 ### 14.3 Версионирование API
 
-- .rep-контракт (`QtivaAgent.rep`) версионируется. Все данные — JSON-строки, что позволяет расширять формат без ломающих изменений.
+- .rep-контракт (`QtivaAgent.rep`) версионируется.
 - flapigen-интерфейс: новые функции добавляются без удаления старых.
 - YAML-конфигурация: новые поля всегда опциональны с значениями по умолчанию.
 
-### 14.4 Обработка ошибок
-
-- **Rust → C++:** Все Rust-функции возвращают Result-обёртки (`ConfigResult`, `MappingResult`, `FileWriteResult`). C++ проверяет `is_ok()` и логирует через Qt Logging Categories.
-- **Rust внутри:** `debug!()` / `dbg!()` только для debug-сборок. Panic-и не допускаются в публичных функциях — все ошибки обрабатываются через `Result`.
-- **Agent:** Ошибки агента не должны крашить тестируемое приложение. Все действия обёрнуты в try/catch на уровне event filter.
+### 14.4 Обработка ошибок (устарело, ориентируемся на текущую логику)
 
 ### 14.5 Логирование
 
@@ -1270,17 +1144,6 @@ QT_LOGGING_RULES="qtiva.main.debug=true;qtiva.agent.debug=false;qtiva.injection.
 | `qtiva.recorder` | Панель записи |
 | `qtiva.agent` | Внутри агента |
 | `qtiva.agent.events` | Перехваченные события (verbose) |
-
-### 14.6 Лицензирование
-
-- Проект: GPL-3.0-or-later
-- Файл `LICENSE` в корне репозитория
-- Заголовок в каждом файле исходного кода:
-
-```
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 <Автор>
-```
 
 ---
 
@@ -1306,108 +1169,3 @@ QT_LOGGING_RULES="qtiva.main.debug=true;qtiva.agent.debug=false;qtiva.injection.
 | Q4 | Подход к тестированию QML-only приложений (без QWidget) — отличия в event filter | Фаза 4.7 |
 | Q5 | Поддержка нескольких Android-устройств одновременно | v2+ |
 | Q6 | Python-скрипты: CPython embedding vs subprocess | v2+ |
-
----
-
-## 16. Первые шаги
-
-Конкретные действия для начала реализации итерации 0.1.
-
-### 16.1 Toolchains
-
-Установить на рабочую машину (Manjaro Linux):
-
-```bash
-# Rust stable + cargo
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-rustup default stable
-
-# Qt 6.8.3 (через aqtinstall или системный пакетный менеджер)
-pip install aqtinstall
-aqt install-qt linux desktop 6.8.3 -m qtremoteobjects
-# Или: через Online Installer от Qt
-
-# CMake 3.16+
-sudo pacman -S cmake ninja
-
-# Проверка
-rustc --version    # >= 1.75
-cargo --version
-cmake --version    # >= 3.16
-qmake6 --version   # Qt 6.8.x
-```
-
-### 16.2 Структура репозитория (начальная)
-
-```
-qtiva/
-├── CMakeLists.txt
-├── Cargo.toml                  # [workspace]
-├── LICENSE                     # GPL-3.0
-├── README.md
-├── rust-toolchain.toml         # channel = "stable"
-├── cmake/
-│   └── rust_cargo.cmake        # из тестового проекта (адаптированный)
-├── src/
-│   └── main.cpp                # из раздела 9.4
-├── rust/
-│   ├── qtiva_bridge/
-│   │   ├── Cargo.toml
-│   │   ├── build.rs
-│   │   └── src/
-│   │       ├── lib.rs
-│   │       ├── glue.rs.in
-│   │       └── error.rs
-│   ├── qtiva_config/
-│   │   ├── Cargo.toml
-│   │   └── src/
-│   │       └── lib.rs
-│   └── qtiva_mapping/
-│       ├── Cargo.toml
-│       └── src/
-│           └── lib.rs
-├── agent/                      # пока пустая, для фазы 3
-│   └── CMakeLists.txt
-├── tests/
-│   └── fixtures/
-│       ├── valid_config.yml    # эталонный YAML
-│       ├── invalid_config.yml  # для тестов ошибок
-│       └── mappings/
-│           └── test_app.yaml   # эталонный маппинг
-└── .github/
-    └── workflows/
-        └── ci.yml              # из раздела 13.1
-```
-
-### 16.3 Минимальные команды сборки
-
-```bash
-# Клонируем / создаём репозиторий
-mkdir qtiva && cd qtiva
-git init
-
-# Создаём структуру (файлы из этого документа)
-# ...
-
-# Первая сборка
-cmake -B build -DCMAKE_BUILD_TYPE=Debug \
-  -DCMAKE_PREFIX_PATH=/path/to/qt/6.8.3/gcc_64
-cmake --build build --parallel
-
-# Запуск
-./build/qtiva tests/fixtures/valid_config.yml
-
-# Rust тесты (отдельно)
-cargo test --workspace
-```
-
-### 16.4 Что подготовить до первой итерации
-
-1. **Установить toolchains** (пункт 16.1)
-2. **Создать репозиторий** на GitHub с `.gitignore` для CMake + Rust + Qt
-3. **Подготовить эталонный YAML** (`tests/fixtures/valid_config.yml`) — на основе примера из раздела 6.1, с реальными путями к вашим тестовым приложениям
-4. **Подготовить эталонный маппинг** (`tests/fixtures/mappings/test_app.yaml`) — взять из существующих JSON-маппингов QtAda и конвертировать в YAML-формат
-5. **Скопировать `cmake/rust_cargo.cmake`** из тестового проекта cpp_rust_bridge
-6. **Скопировать `rust-toolchain.toml`** из тестового проекта
-
-После подготовки этих артефактов можно начинать реализацию итерации 0.1.
