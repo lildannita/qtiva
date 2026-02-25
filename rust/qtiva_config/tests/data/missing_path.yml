@@ -1,0 +1,8 @@
+project: no_path
+
+apps:
+  my_app:
+    mapping: ./test.yaml
+    profiles:
+      linux:
+        working_dir: /tmp

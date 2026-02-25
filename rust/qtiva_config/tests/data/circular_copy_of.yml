@@ -1,0 +1,16 @@
+project: circular_test
+
+apps:
+  app_a:
+    copy_of: app_b
+    mapping: ./a.yaml
+    profiles:
+      linux:
+        path: /a
+
+  app_b:
+    copy_of: app_a
+    mapping: ./b.yaml
+    profiles:
+      linux:
+        path: /b

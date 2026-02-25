@@ -1,0 +1,8 @@
+project: test
+apps:
+  my_app:
+    mapping: ./test.yaml
+    profiles:
+      linux:
+        path: /usr/bin/app
+        args: [this is not valid yaml

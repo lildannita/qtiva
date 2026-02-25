@@ -1,0 +1,9 @@
+project: bad_copy
+
+apps:
+  child_app:
+    copy_of: nonexistent_parent
+    mapping: ./test.yaml
+    profiles:
+      linux:
+        path: /usr/bin/app

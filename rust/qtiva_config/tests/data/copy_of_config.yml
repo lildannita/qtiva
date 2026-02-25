@@ -1,0 +1,26 @@
+project: copy_test
+
+env:
+  BUILD: /builds
+
+apps:
+  base_app:
+    mapping: ./mappings/base.yaml
+    args: ["--lang=en", "--verbose"]
+    env:
+      APP_MODE: "production"
+    profiles:
+      linux:
+        path: ${BUILD}/linux/app
+        working_dir: ${BUILD}/linux
+      macos:
+        path: /Applications/App.app/Contents/MacOS/app
+
+  derived_app:
+    copy_of: base_app
+    args: ["--lang=ru"]
+    profiles:
+      linux:
+        working_dir: /tmp/test
+      macos-debug:
+        path: ${BUILD}/macos/app_debug

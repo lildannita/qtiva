@@ -1,0 +1,8 @@
+project: test
+apps:
+  app1:
+    mapping: ./test.yaml
+    typo_field: oops
+    profiles:
+      linux:
+        path: /usr/bin/app

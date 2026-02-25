@@ -49,15 +49,15 @@ impl CoreError {
     }
 }
 
-impl From<qtiva_config::ConfigError> for CoreError {
-    fn from(e: qtiva_config::ConfigError) -> Self {
-        use qtiva_config::ConfigError;
-        let (err_type, abbr) = match &e {
-            ConfigError::EmptyPath => (CoreErrorType::PathNotFound, "CFG_EMPTY"),
-        };
-        CoreError::new(err_type, e.to_string(), abbr)
-    }
-}
+// impl From<qtiva_config::ConfigError> for CoreError {
+//     fn from(e: qtiva_config::ConfigError) -> Self {
+//         use qtiva_config::ConfigError;
+//         // let (err_type, abbr) = match &e {
+//         //     ConfigError::EmptyPath => (CoreErrorType::PathNotFound, "CFG_EMPTY"),
+//         // };
+//         // CoreError::new(err_type, e.to_string(), abbr)
+//     }
+// }
 
 impl From<qtiva_mapping::MappingError> for CoreError {
     fn from(e: qtiva_mapping::MappingError) -> Self {

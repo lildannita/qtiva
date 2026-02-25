@@ -1,0 +1,9 @@
+project: dotenv_test
+
+apps:
+  app1:
+    mapping: ./test.yaml
+    profiles:
+      linux:
+        path: ${DOTENV_BUILD}/linux/app
+        qt_libs: ${DOTENV_QT}/lib

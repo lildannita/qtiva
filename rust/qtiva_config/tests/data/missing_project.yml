@@ -1,0 +1,6 @@
+apps:
+  my_app:
+    mapping: ./mappings/app.yaml
+    profiles:
+      linux:
+        path: /usr/bin/app

@@ -1,0 +1,9 @@
+project: invalid_fields_test
+
+apps:
+  app1:
+    mapping: ./test.yaml
+    profiles:
+      android:
+        apk: ./app.apk
+        working_dir: /tmp
