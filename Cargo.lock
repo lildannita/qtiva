@@ -204,6 +204,9 @@ name = "qtiva_mapping"
 version = "0.0.0"
 dependencies = [
  "log",
+ "qtiva_tests",
+ "serde",
+ "serde_yaml",
  "thiserror",
 ]
 

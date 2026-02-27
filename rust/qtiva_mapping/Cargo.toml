@@ -7,3 +7,8 @@ rust-version.workspace = true
 [dependencies]
 log.workspace = true
 thiserror.workspace = true
+serde.workspace = true
+serde_yaml.workspace = true
+
+[dev-dependencies]
+qtiva_tests.workspace = true

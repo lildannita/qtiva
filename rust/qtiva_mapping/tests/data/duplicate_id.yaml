@@ -1,0 +1,7 @@
+- id: login_button
+  path: MainWin/LoginScreen/Button
+  description: "Login"
+
+- id: login_button
+  path: MainWin/LoginScreen/OtherButton
+  description: "Duplicate"

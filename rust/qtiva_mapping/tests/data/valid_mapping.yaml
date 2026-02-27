@@ -1,0 +1,14 @@
+- id: login_button
+  path: MainWin/QQuickLoader/StartScreen/QQuickStackLayout/Page/QQuickColumnLayout/Button
+  description: "Войти в профиль"
+
+- id: skip_button
+  path: MainWin/QQuickLoader/StartScreen/QQuickStackLayout/Page/QQuickColumnLayout/QQuickRowLayout/Button
+  description: "Пропустить"
+
+- id: search_field
+  path: MainWin/MainScreen/QQuickColumnLayout/SearchBar/QQuickTextInput
+  description: "Поле поиска"
+
+- id: _settings_btn
+  path: MainWin/MainScreen/QQuickRowLayout/SettingsButton
