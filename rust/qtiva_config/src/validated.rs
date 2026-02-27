@@ -216,33 +216,14 @@ mod tests {
 
     #[test]
     fn err_empty_suffix_after_dash() {
-        let err = Platform::parse("app", "linux-").unwrap_err();
-        assert!(matches!(
-            err,
-            ConfigError::EmptyProfileSuffix { ref app_id, ref profile }
-            if app_id == "app" && profile == "linux-"
-        ));
-
-        let err = Platform::parse("app", "macos-").unwrap_err();
-        assert!(matches!(
-            err,
-            ConfigError::EmptyProfileSuffix { ref app_id, ref profile }
-            if app_id == "app" && profile == "macos-"
-        ));
-
-        let err = Platform::parse("app", "windows-").unwrap_err();
-        assert!(matches!(
-            err,
-            ConfigError::EmptyProfileSuffix { ref app_id, ref profile }
-            if app_id == "app" && profile == "windows-"
-        ));
-
-        let err = Platform::parse("app", "android-").unwrap_err();
-        assert!(matches!(
-            err,
-            ConfigError::EmptyProfileSuffix { ref app_id, ref profile }
-            if app_id == "app" && profile == "android-"
-        ));
+        for name in ["linux-", "macos-", "windows-", "android-"] {
+            let err = Platform::parse("app", name).unwrap_err();
+            assert!(matches!(
+                err,
+                ConfigError::EmptyProfileSuffix { ref app_id, ref profile }
+                if app_id == "app" && profile == name
+            ));
+        }
     }
 
     #[test]
