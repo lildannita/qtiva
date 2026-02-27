@@ -1,0 +1,11 @@
+project: record_only
+
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+
+record:
+  output_dir: ./scripts

@@ -1,0 +1,18 @@
+project: timeout_formats
+
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+
+playback:
+  timeout: 1m30s
+  scripts:
+    - ./scripts/test.js
+  profiles:
+    playback-fast:
+      timeout: 500ms
+    playback-slow:
+      timeout: 2m

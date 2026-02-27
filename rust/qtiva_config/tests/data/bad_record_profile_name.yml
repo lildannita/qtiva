@@ -1,0 +1,14 @@
+project: test
+
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+
+record:
+  output_dir: ./scripts
+  profiles:
+    ci:
+      output_dir: ./ci_scripts

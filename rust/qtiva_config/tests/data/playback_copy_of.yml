@@ -1,0 +1,22 @@
+project: playback_copy_of
+
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+
+playback:
+  timeout: 5s
+  scripts:
+    - ./scripts/default.js
+  profiles:
+    playback-base:
+      timeout: 10s
+      show_app_log: true
+      scripts:
+        - ./scripts/base.js
+    playback-derived:
+      copy_of: playback-base
+      timeout: 20s

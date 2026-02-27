@@ -1,5 +1,10 @@
+use crate::{
+    constants,
+    constants::TextIndexBehavior,
+    duration::{deserialize_duration, deserialize_duration_opt},
+};
 use serde::Deserialize;
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, time::Duration};
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -8,7 +13,13 @@ pub(crate) struct RawConfig {
     #[serde(default)]
     pub env: BTreeMap<String, String>,
     pub apps: BTreeMap<String, RawApp>,
+    pub record: Option<RawRecordSection>,
+    pub playback: Option<RawPlaybackSection>,
 }
+
+// ==========================================================================
+// Apps section
+// ==========================================================================
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -42,4 +53,87 @@ pub(crate) struct RawProfile {
     pub apk: Option<String>,
     pub architecture: Option<String>,
     pub device: Option<String>,
+}
+
+// ==========================================================================
+// Record section
+// ==========================================================================
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RawRecordSection {
+    pub output_dir: Option<String>,
+    #[serde(default = "constants::default_script_template")]
+    pub script_template: String,
+    #[serde(default = "constants::default_indent_width")]
+    pub indent_width: u32,
+    #[serde(default = "constants::default_block_comment_min_count")]
+    pub block_comment_min_count: u32,
+    #[serde(default = "constants::default_duplicate_mouse_event")]
+    pub duplicate_mouse_event: bool,
+    #[serde(
+        default = "constants::default_text_index_behavior",
+        deserialize_with = "TextIndexBehavior::deserialize_text_index_behavior"
+    )]
+    pub text_index_behavior: TextIndexBehavior,
+    #[serde(default = "constants::default_generate_cycles")]
+    pub generate_cycles: bool,
+    #[serde(default = "constants::default_cycle_min_count")]
+    pub cycle_min_count: u32,
+    #[serde(default)]
+    pub profiles: BTreeMap<String, RawRecordProfile>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RawRecordProfile {
+    pub copy_of: Option<String>,
+    pub output_dir: Option<String>,
+    pub script_template: Option<String>,
+    pub indent_width: Option<u32>,
+    pub block_comment_min_count: Option<u32>,
+    pub duplicate_mouse_event: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "TextIndexBehavior::deserialize_text_index_behavior_opt"
+    )]
+    pub text_index_behavior: Option<TextIndexBehavior>,
+    pub generate_cycles: Option<bool>,
+    pub cycle_min_count: Option<u32>,
+}
+
+// ==========================================================================
+// Playback section
+// ==========================================================================
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RawPlaybackSection {
+    #[serde(
+        default = "constants::default_playback_timeout",
+        deserialize_with = "deserialize_duration"
+    )]
+    pub timeout: Duration,
+    #[serde(default = "constants::default_show_elapsed")]
+    pub show_elapsed: bool,
+    #[serde(default = "constants::default_show_app_log")]
+    pub show_app_log: bool,
+    pub screenshot_dir: Option<String>,
+    #[serde(default)]
+    pub scripts: Vec<String>,
+    #[serde(default)]
+    pub profiles: BTreeMap<String, RawPlaybackProfile>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RawPlaybackProfile {
+    pub copy_of: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_duration_opt")]
+    pub timeout: Option<Duration>,
+    pub show_elapsed: Option<bool>,
+    pub show_app_log: Option<bool>,
+    pub screenshot_dir: Option<String>,
+    #[serde(default)]
+    pub scripts: Vec<String>,
 }

@@ -1,15 +1,21 @@
 use std::collections::{BTreeMap, HashMap};
-use std::path::PathBuf;
 
 use crate::{
-    env_subst,
+    env_subst::*,
     error::ConfigError,
-    raw::{RawApp, RawConfig, RawProfile},
+    raw::{
+        RawApp, RawConfig, RawPlaybackProfile, RawPlaybackSection, RawProfile, RawRecordProfile,
+        RawRecordSection,
+    },
     validated::{
         AndroidProfile, DesktopProfile, Platform, ProfileKind, ValidatedApp, ValidatedConfig,
-        ValidatedProfile,
+        ValidatedPlaybackProfile, ValidatedProfile, ValidatedRecordProfile,
     },
 };
+
+// ==========================================================================
+// Top-level resolver
+// ==========================================================================
 
 pub(crate) fn resolve(
     raw: RawConfig,
@@ -23,211 +29,28 @@ pub(crate) fn resolve(
         return Err(ConfigError::MissingField("apps".into()));
     }
 
-    let global_env = resolve_env_section(dotenv, &raw.env, None)?;
-    let resolved_apps = resolve_copy_of(&raw.apps)?;
+    let global_env = substitute_section(dotenv, &raw.env, None)?;
+
+    let resolved_apps = resolve_copy_of_chains(CopyOfContext::App, &raw.apps)?;
     let mut apps = Vec::with_capacity(resolved_apps.len());
     for (id, raw_app) in &resolved_apps {
         apps.push(resolve_app(id, raw_app, &global_env)?);
     }
 
+    let record_profiles = resolve_record_section(raw.record.as_ref(), &global_env)?;
+    let playback_profiles = resolve_playback_section(raw.playback.as_ref(), &global_env)?;
+
     Ok(ValidatedConfig {
         project_name: project_name.into(),
         apps,
+        record_profiles,
+        playback_profiles,
     })
 }
 
-/// Resolve env section values. Values may reference earlier keys.
-fn resolve_env_section(
-    prev_level_env: &BTreeMap<String, String>,
-    raw_env: &BTreeMap<String, String>,
-    top_level_info: Option<(&str, &str)>,
-) -> Result<BTreeMap<String, String>, ConfigError> {
-    let mut resolved = prev_level_env.clone();
-    for (key, val) in raw_env {
-        let substituted = env_subst::substitute(val, &resolved, top_level_info)?;
-        resolved.insert(key.clone(), substituted);
-    }
-    Ok(resolved)
-}
-
-fn resolve_copy_of(apps: &BTreeMap<String, RawApp>) -> Result<Vec<(String, RawApp)>, ConfigError> {
-    // Cache of already resolved apps to avoid re-resolving the same `copy_of` chains
-    let mut memo: HashMap<String, RawApp> = HashMap::new();
-    // Current DFS path (used to build a readable cycle chain like `A -> B -> C -> A`)
-    let mut stack: Vec<String> = Vec::new();
-    // Fast lookup: app_id -> index in `stack` if the node is currently being resolved
-    // (this lets us detect cycles in O(1))
-    let mut in_stack: HashMap<String, usize> = HashMap::new();
-
-    fn resolve_one(
-        id: &str,
-        apps: &BTreeMap<String, RawApp>,
-        memo: &mut HashMap<String, RawApp>,
-        stack: &mut Vec<String>,
-        in_stack: &mut HashMap<String, usize>,
-    ) -> Result<RawApp, ConfigError> {
-        // If we already resolved this app earlier, return the cached result
-        if let Some(resolved) = memo.get(id) {
-            return Ok(resolved.clone());
-        }
-
-        // If `id` is already on the current DFS stack, we found a cycle
-        if let Some(&idx) = in_stack.get(id) {
-            let mut cycle = stack[idx..].to_vec();
-            cycle.push(id.to_string());
-            return Err(ConfigError::CopyOfCircularChain {
-                app_id: id.to_string(),
-                chain: cycle.join(" -> "),
-            });
-        }
-
-        // Fetch the raw app definition
-        let app = apps.get(id).ok_or_else(||
-            // TODO.later: скорее всего dead-code, т.к. в теории такой ситуации не может быть
-            ConfigError::CopyOfNotFound {
-                app_id: id.to_string(),
-                parent_id: id.to_string(),
-            })?;
-
-        // Enter this node: push it onto the stack so we can detect cycles downstream
-        in_stack.insert(id.to_string(), stack.len());
-        stack.push(id.to_string());
-
-        // Resolve parent (if any) and merge (parent as base + child overrides)
-        let resolved = if let Some(parent_id) = &app.copy_of {
-            let parent_id = parent_id.as_str();
-
-            // Parent must exist
-            if !apps.contains_key(parent_id) {
-                return Err(ConfigError::CopyOfNotFound {
-                    app_id: id.to_string(),
-                    parent_id: parent_id.to_string(),
-                });
-            }
-
-            // If parent is currently in the stack, we found a cycle
-            if let Some(&idx) = in_stack.get(parent_id) {
-                let mut cycle = stack[idx..].to_vec();
-                cycle.push(parent_id.to_string());
-                return Err(ConfigError::CopyOfCircularChain {
-                    app_id: id.to_string(),
-                    chain: cycle.join(" -> "),
-                });
-            }
-
-            // Fully resolve the parent first (including its own `copy_of` chain),
-            // then merge the child on top
-            let parent_resolved = resolve_one(parent_id, apps, memo, stack, in_stack)?;
-            merge_app(&parent_resolved, app)
-        } else {
-            // No inheritance: this app is already resolved as-is
-            app.clone()
-        };
-
-        // Memoize the resolved app and return it
-        stack.pop();
-        in_stack.remove(id);
-
-        memo.insert(id.to_string(), resolved.clone());
-        Ok(resolved)
-    }
-
-    let mut result = Vec::with_capacity(apps.len());
-    for (id, _) in apps.iter() {
-        let resolved = resolve_one(id, apps, &mut memo, &mut stack, &mut in_stack)?;
-        result.push((id.clone(), resolved));
-    }
-
-    Ok(result)
-}
-
-fn merge_app(parent: &RawApp, child: &RawApp) -> RawApp {
-    let mapping = child.mapping.clone().or_else(|| parent.mapping.clone());
-
-    // Args: child overrides if non-empty
-    let args = if child.args.is_empty() {
-        parent.args.clone()
-    } else {
-        child.args.clone()
-    };
-
-    // Env: merge, child wins on conflict
-    let mut env = parent.env.clone();
-    env.extend(child.env.clone());
-
-    // Profiles: deep merge per profile name
-    let profiles = match (&parent.profiles, &child.profiles) {
-        (Some(pp), Some(cp)) => {
-            let mut merged = pp.clone();
-            for (name, child_profile) in cp {
-                if let Some(parent_profile) = merged.get(name) {
-                    merged.insert(name.clone(), merge_profile(parent_profile, child_profile));
-                } else {
-                    merged.insert(name.clone(), child_profile.clone());
-                }
-            }
-            Some(merged)
-        }
-        (Some(p), None) => Some(p.clone()),
-        (None, Some(c)) => Some(c.clone()),
-        (None, None) => None,
-    };
-
-    RawApp {
-        copy_of: None,
-        mapping,
-        args,
-        env,
-        profiles,
-    }
-}
-
-fn merge_profile(parent: &RawProfile, child: &RawProfile) -> RawProfile {
-    // Prefer child's value if present; otherwise inherit from parent
-    // (`or_else` is lazy, so the parent's clone happens only when needed)
-    let path = child.path.clone().or_else(|| parent.path.clone());
-    let qt_libs = child.qt_libs.clone().or_else(|| parent.qt_libs.clone());
-    let working_dir = child
-        .working_dir
-        .clone()
-        .or_else(|| parent.working_dir.clone());
-
-    // Args: child overrides if non-empty; otherwise inherit
-    let args = if child.args.is_empty() {
-        parent.args.clone()
-    } else {
-        child.args.clone()
-    };
-
-    // Env: merge, child wins on conflict
-    let env = if child.env.is_empty() {
-        parent.env.clone()
-    } else if parent.env.is_empty() {
-        child.env.clone()
-    } else {
-        let mut env = parent.env.clone();
-        env.extend(child.env.clone());
-        env
-    };
-
-    let apk = child.apk.clone().or_else(|| parent.apk.clone());
-    let architecture = child
-        .architecture
-        .clone()
-        .or_else(|| parent.architecture.clone());
-    let device = child.device.clone().or_else(|| parent.device.clone());
-
-    RawProfile {
-        path,
-        qt_libs,
-        working_dir,
-        args,
-        env,
-        apk,
-        architecture,
-        device,
-    }
-}
+// ==========================================================================
+// Resolve individual app section
+// ==========================================================================
 
 fn resolve_app(
     id: &str,
@@ -236,7 +59,7 @@ fn resolve_app(
 ) -> Result<ValidatedApp, ConfigError> {
     let mapping_str = raw
         .mapping
-        .as_ref()
+        .as_deref()
         .ok_or_else(|| ConfigError::MissingAppField {
             app_id: id.into(),
             field: "mapping",
@@ -253,8 +76,8 @@ fn resolve_app(
         return Err(ConfigError::NoProfiles(id.into()));
     }
 
-    let app_env = resolve_env_section(global_env, &raw.env, None)?;
-    let mapping = PathBuf::from(env_subst::substitute(mapping_str, &app_env, None)?);
+    let app_env = substitute_section(global_env, &raw.env, None)?;
+    let mapping = substitute_path(mapping_str, &app_env, None)?;
 
     let mut profiles: BTreeMap<String, ValidatedProfile> = BTreeMap::new();
     for (name, raw_profile) in profiles_map {
@@ -311,65 +134,68 @@ fn resolve_profile(
         });
     }
 
-    let profile_env = resolve_env_section(app_env, &raw.env, Some((app_id, name)))?;
+    let top_level_info = Some((app_id, name));
+    let profile_env = substitute_section(app_env, &raw.env, top_level_info)?;
+    let qt_libs = substitute_opt_path(raw.qt_libs.as_deref(), &profile_env, top_level_info)?;
+
     let subst = |s: &str| -> Result<String, ConfigError> {
-        env_subst::substitute(s, &profile_env, Some((app_id, name)))
+        substitute_str(s, &profile_env, top_level_info)
     };
-    let subst_opt_path =
-        |opt: &Option<String>| -> Result<Option<PathBuf>, ConfigError> {
-            match opt.as_deref() {
-                Some(s) => Ok(Some(PathBuf::from(subst(s)?))),
-                None => Ok(None),
-            }
-        };
-
-    let qt_libs = subst_opt_path(&raw.qt_libs)?;
-
     let kind = if platform == Platform::Android {
         let apk_str = raw
             .apk
-            .as_ref()
+            .as_deref()
             .ok_or_else(|| ConfigError::MissingProfileField {
                 app_id: app_id.into(),
                 profile: name.into(),
                 field: "apk",
             })?;
-
         ProfileKind::Android(AndroidProfile {
-            apk: PathBuf::from(subst(apk_str)?),
+            apk: substitute_path(apk_str, &profile_env, top_level_info)?,
             architecture: raw
                 .architecture
                 .as_deref()
-                .map(|s| subst(s))
+                .map(subst)
                 .transpose()?
                 .unwrap_or_default(),
             device: raw
                 .device
                 .as_deref()
-                .map(|s| subst(s))
+                .map(subst)
                 .transpose()?
                 .unwrap_or_default(),
         })
     } else {
         let path_str = raw
             .path
-            .as_ref()
+            .as_deref()
             .ok_or_else(|| ConfigError::MissingProfileField {
                 app_id: app_id.into(),
                 profile: name.into(),
                 field: "path",
             })?;
+        let path = substitute_path(path_str, &profile_env, Some((app_id, name)))?;
+
+        let working_dir = substitute_opt_path(
+            raw.working_dir.as_deref(),
+            &profile_env,
+            Some((app_id, name)),
+        )?;
 
         // Profile args override app args; if empty - inherit.
-        let args_src: &[String] = if raw.args.is_empty() { app_args } else { &raw.args };
+        let args_src: &[String] = if raw.args.is_empty() {
+            app_args
+        } else {
+            &raw.args
+        };
         let args: Vec<String> = args_src
             .iter()
             .map(|a| subst(a))
             .collect::<Result<Vec<_>, _>>()?;
 
         ProfileKind::Desktop(DesktopProfile {
-            path: PathBuf::from(subst(path_str)?),
-            working_dir: subst_opt_path(&raw.working_dir)?,
+            path,
+            working_dir,
             args,
             env: profile_env,
         })
@@ -380,4 +206,446 @@ fn resolve_profile(
         kind,
         qt_libs,
     })
+}
+
+// ==========================================================================
+// Record section resolution
+// ==========================================================================
+
+fn resolve_record_section(
+    raw: Option<&RawRecordSection>,
+    global_env: &BTreeMap<String, String>,
+) -> Result<BTreeMap<String, ValidatedRecordProfile>, ConfigError> {
+    let Some(raw) = raw else {
+        return Ok(BTreeMap::new());
+    };
+
+    // Validate profile names: must start with "record-"
+    for name in raw.profiles.keys() {
+        validate_section_profile_name("record", name)?;
+    }
+
+    // Resolve copy_of chains for record profiles
+    let resolved_raw =
+        resolve_copy_of_chains(CopyOfContext::Section { section: "record" }, &raw.profiles)?;
+    let mut profiles: BTreeMap<String, ValidatedRecordProfile> = BTreeMap::new();
+
+    // Implicit default profile "record"
+    if let Some(output_dir) = substitute_opt_path(raw.output_dir.as_deref(), global_env, None)? {
+        profiles.insert(
+            "record".into(),
+            ValidatedRecordProfile {
+                output_dir,
+                script_template: substitute_str(&raw.script_template, global_env, None)?,
+                indent_width: raw.indent_width,
+                block_comment_min_count: raw.block_comment_min_count,
+                duplicate_mouse_event: raw.duplicate_mouse_event,
+                text_index_behavior: raw.text_index_behavior,
+                generate_cycles: raw.generate_cycles,
+                cycle_min_count: raw.cycle_min_count,
+            },
+        );
+    }
+
+    // Named profiles
+    for (name, p) in &resolved_raw {
+        let output_dir_raw = p
+            .output_dir
+            .as_deref()
+            .or(raw.output_dir.as_deref())
+            .ok_or_else(|| ConfigError::MissingSectionProfileRequiredField {
+                section: "record".into(),
+                profile: name.clone(),
+                field: "output_dir".into(),
+            })?;
+        let output_dir = substitute_path(output_dir_raw, global_env, None)?;
+
+        let script_template_raw = p
+            .script_template
+            .as_deref()
+            .unwrap_or(raw.script_template.as_str());
+        let script_template = substitute_str(script_template_raw, global_env, None)?;
+
+        profiles.insert(
+            name.clone(),
+            ValidatedRecordProfile {
+                output_dir,
+                script_template,
+                indent_width: p.indent_width.unwrap_or(raw.indent_width),
+                block_comment_min_count: p
+                    .block_comment_min_count
+                    .unwrap_or(raw.block_comment_min_count),
+                duplicate_mouse_event: p.duplicate_mouse_event.unwrap_or(raw.duplicate_mouse_event),
+                text_index_behavior: p.text_index_behavior.unwrap_or(raw.text_index_behavior),
+                generate_cycles: p.generate_cycles.unwrap_or(raw.generate_cycles),
+                cycle_min_count: p.cycle_min_count.unwrap_or(raw.cycle_min_count),
+            },
+        );
+    }
+
+    Ok(profiles)
+}
+
+// ==========================================================================
+// Playback section resolution
+// ==========================================================================
+
+fn resolve_playback_section(
+    raw: Option<&RawPlaybackSection>,
+    global_env: &BTreeMap<String, String>,
+) -> Result<BTreeMap<String, ValidatedPlaybackProfile>, ConfigError> {
+    let Some(raw) = raw else {
+        return Ok(BTreeMap::new());
+    };
+
+    // Validate profile names: must start with "playback-"
+    for name in raw.profiles.keys() {
+        validate_section_profile_name("playback", name)?;
+    }
+
+    // Resolve copy_of chains for playback profiles
+    let resolved_raw = resolve_copy_of_chains(
+        CopyOfContext::Section {
+            section: "playback",
+        },
+        &raw.profiles,
+    )?;
+    let mut profiles: BTreeMap<String, ValidatedPlaybackProfile> = BTreeMap::new();
+
+    // Implicit default profile "playback"
+    if !raw.scripts.is_empty() {
+        let screenshot_dir = substitute_opt_path(raw.screenshot_dir.as_deref(), global_env, None)?;
+        let scripts = raw
+            .scripts
+            .iter()
+            .map(|s| substitute_path(s, global_env, None))
+            .collect::<Result<Vec<_>, _>>()?;
+
+        profiles.insert(
+            "playback".into(),
+            ValidatedPlaybackProfile {
+                timeout: raw.timeout,
+                show_elapsed: raw.show_elapsed,
+                show_app_log: raw.show_app_log,
+                screenshot_dir,
+                scripts,
+            },
+        );
+    }
+
+    // Named profiles
+    for (name, rp) in &resolved_raw {
+        let scripts_src: &[String] = if rp.scripts.is_empty() {
+            &raw.scripts
+        } else {
+            &rp.scripts
+        };
+
+        if scripts_src.is_empty() {
+            return Err(ConfigError::MissingSectionProfileRequiredField {
+                section: "playback".into(),
+                profile: name.clone(),
+                field: "scripts".into(),
+            });
+        }
+
+        let screenshot_dir_raw = rp
+            .screenshot_dir
+            .as_deref()
+            .or(raw.screenshot_dir.as_deref());
+        let screenshot_dir = substitute_opt_path(screenshot_dir_raw, global_env, None)?;
+        let scripts = scripts_src
+            .iter()
+            .map(|s| substitute_path(s, global_env, None))
+            .collect::<Result<Vec<_>, _>>()?;
+
+        profiles.insert(
+            name.clone(),
+            ValidatedPlaybackProfile {
+                timeout: rp.timeout.unwrap_or(raw.timeout),
+                show_elapsed: rp.show_elapsed.unwrap_or(raw.show_elapsed),
+                show_app_log: rp.show_app_log.unwrap_or(raw.show_app_log),
+                screenshot_dir,
+                scripts,
+            },
+        );
+    }
+
+    Ok(profiles)
+}
+
+// ============================================================================
+// Section profile name validation
+// ============================================================================
+
+fn validate_section_profile_name(section: &str, name: &str) -> Result<(), ConfigError> {
+    let prefix = format!("{}-", section);
+    if !name.starts_with(&prefix) {
+        return Err(ConfigError::InvalidSectionProfileName {
+            section: section.into(),
+            profile: name.into(),
+            prefix: prefix.clone(),
+        });
+    }
+    let suffix = &name[prefix.len()..];
+    if suffix.is_empty() {
+        return Err(ConfigError::EmptySectionProfileSuffix {
+            section: section.into(),
+            profile: name.into(),
+            prefix,
+        });
+    }
+    Ok(())
+}
+
+// ============================================================================
+// Generic `copy_of` resolution
+// ============================================================================
+
+#[derive(Clone, Copy)]
+enum CopyOfContext<'a> {
+    App,
+    Section { section: &'a str },
+}
+
+impl<'a> CopyOfContext<'a> {
+    fn not_found(self, id: &str, parent: &str) -> ConfigError {
+        match self {
+            CopyOfContext::App => ConfigError::CopyOfNotFound {
+                app_id: id.to_string(),
+                parent_id: parent.to_string(),
+            },
+            CopyOfContext::Section { section } => ConfigError::SectionCopyOfNotFound {
+                section: section.to_string(),
+                profile: id.to_string(),
+                parent: parent.to_string(),
+            },
+        }
+    }
+
+    fn circular(self, id: &str, chain: String) -> ConfigError {
+        match self {
+            CopyOfContext::App => ConfigError::CopyOfCircularChain {
+                app_id: id.to_string(),
+                chain,
+            },
+            CopyOfContext::Section { section } => ConfigError::SectionCopyOfCircularChain {
+                section: section.to_string(),
+                profile: id.to_string(),
+                chain,
+            },
+        }
+    }
+}
+
+macro_rules! inherit_opt {
+    ($child:expr, $parent:expr) => {
+        $child.or($parent)
+    };
+}
+
+macro_rules! inherit_opt_cloned {
+    ($child:expr, $parent:expr) => {
+        $child.clone().or_else(|| $parent.clone())
+    };
+}
+
+macro_rules! inherit_vec {
+    ($child:expr, $parent:expr) => {
+        if $child.is_empty() {
+            $parent.clone()
+        } else {
+            $child.clone()
+        }
+    };
+}
+
+macro_rules! merged_env {
+    ($child:expr, $parent:expr) => {{
+        let mut env = $parent.clone();
+        env.extend($child.clone());
+        env
+    }};
+}
+
+trait CopyOfMerge: Clone {
+    fn copy_of(&self) -> Option<&str>;
+    fn merge_over(&self, parent: &Self) -> Self;
+}
+
+impl CopyOfMerge for RawApp {
+    fn copy_of(&self) -> Option<&str> {
+        self.copy_of.as_deref()
+    }
+
+    fn merge_over(&self, parent: &Self) -> Self {
+        // Profiles: deep merge per profile name
+        let profiles = match (&parent.profiles, &self.profiles) {
+            (Some(pp), Some(cp)) => {
+                let mut merged = pp.clone();
+                for (name, child_profile) in cp {
+                    if let Some(parent_profile) = merged.get(name) {
+                        let merged_profile = RawProfile {
+                            path: inherit_opt_cloned!(child_profile.path, parent_profile.path),
+                            qt_libs: inherit_opt_cloned!(
+                                child_profile.qt_libs,
+                                parent_profile.qt_libs
+                            ),
+                            env: merged_env!(child_profile.env, parent_profile.env),
+                            working_dir: inherit_opt_cloned!(
+                                child_profile.working_dir,
+                                parent_profile.working_dir
+                            ),
+                            args: inherit_vec!(child_profile.args, parent_profile.args),
+                            apk: inherit_opt_cloned!(child_profile.apk, parent_profile.apk),
+                            architecture: inherit_opt_cloned!(
+                                child_profile.architecture,
+                                parent_profile.architecture
+                            ),
+                            device: inherit_opt_cloned!(
+                                child_profile.device,
+                                parent_profile.device
+                            ),
+                        };
+                        merged.insert(name.clone(), merged_profile);
+                    } else {
+                        merged.insert(name.clone(), child_profile.clone());
+                    }
+                }
+                Some(merged)
+            }
+            (Some(p), None) => Some(p.clone()),
+            (None, Some(c)) => Some(c.clone()),
+            (None, None) => None,
+        };
+
+        RawApp {
+            copy_of: None,
+            mapping: inherit_opt_cloned!(self.mapping, parent.mapping),
+            args: inherit_vec!(self.args, parent.args),
+            env: merged_env!(self.env, parent.env),
+            profiles,
+        }
+    }
+}
+
+impl CopyOfMerge for RawRecordProfile {
+    fn copy_of(&self) -> Option<&str> {
+        self.copy_of.as_deref()
+    }
+
+    fn merge_over(&self, parent: &Self) -> Self {
+        RawRecordProfile {
+            copy_of: None,
+            output_dir: inherit_opt_cloned!(self.output_dir, parent.output_dir),
+            script_template: inherit_opt_cloned!(self.script_template, parent.script_template),
+            indent_width: inherit_opt!(self.indent_width, parent.indent_width),
+            block_comment_min_count: inherit_opt!(
+                self.block_comment_min_count,
+                parent.block_comment_min_count
+            ),
+            duplicate_mouse_event: inherit_opt!(
+                self.duplicate_mouse_event,
+                parent.duplicate_mouse_event
+            ),
+            text_index_behavior: inherit_opt!(self.text_index_behavior, parent.text_index_behavior),
+            generate_cycles: inherit_opt!(self.generate_cycles, parent.generate_cycles),
+            cycle_min_count: inherit_opt!(self.cycle_min_count, parent.cycle_min_count),
+        }
+    }
+}
+
+impl CopyOfMerge for RawPlaybackProfile {
+    fn copy_of(&self) -> Option<&str> {
+        self.copy_of.as_deref()
+    }
+
+    fn merge_over(&self, parent: &Self) -> Self {
+        RawPlaybackProfile {
+            copy_of: None,
+            timeout: inherit_opt!(self.timeout, parent.timeout),
+            show_elapsed: inherit_opt!(self.show_elapsed, parent.show_elapsed),
+            show_app_log: inherit_opt!(self.show_app_log, parent.show_app_log),
+            screenshot_dir: inherit_opt_cloned!(self.screenshot_dir, parent.screenshot_dir),
+            scripts: inherit_vec!(self.scripts, parent.scripts),
+        }
+    }
+}
+
+fn resolve_copy_of_chains<T: CopyOfMerge>(
+    ctx: CopyOfContext<'_>,
+    items: &BTreeMap<String, T>,
+) -> Result<Vec<(String, T)>, ConfigError> {
+    // Cache of already resolved items to avoid re-resolving the same `copy_of` chains
+    let mut memo: HashMap<String, T> = HashMap::new();
+    // Current DFS path (used to build a readable cycle chain like `A -> B -> C -> A`)
+    let mut stack: Vec<String> = Vec::new();
+    // Fast lookup: app_id -> index in `stack` if the node is currently being resolved
+    // (this lets us detect cycles in O(1))
+    let mut in_stack: HashMap<String, usize> = HashMap::new();
+
+    fn resolve_one<T: CopyOfMerge>(
+        ctx: CopyOfContext<'_>,
+        id: &str,
+        items: &BTreeMap<String, T>,
+        memo: &mut HashMap<String, T>,
+        stack: &mut Vec<String>,
+        in_stack: &mut HashMap<String, usize>,
+    ) -> Result<T, ConfigError> {
+        // If we already resolved this item earlier, return the cached result
+        if let Some(resolved) = memo.get(id) {
+            return Ok(resolved.clone());
+        }
+
+        // If `id` is already on the current DFS stack, we found a cycle
+        if let Some(&idx) = in_stack.get(id) {
+            let mut cycle = stack[idx..].to_vec();
+            cycle.push(id.to_string());
+            return Err(ctx.circular(id, cycle.join(" -> ")));
+        }
+
+        // Fetch the raw item definition
+        let item = items.get(id).ok_or_else(|| ctx.not_found(id, id))?;
+
+        // Enter this node: push it onto the stack so we can detect cycles downstream
+        in_stack.insert(id.to_string(), stack.len());
+        stack.push(id.to_string());
+
+        // Resolve parent (if any) and merge (parent as base + child overrides)
+        let resolved = if let Some(parent_id) = item.copy_of() {
+            // Parent must exist
+            if !items.contains_key(parent_id) {
+                return Err(ctx.not_found(id, parent_id));
+            }
+
+            // If parent is currently in the stack, we found a cycle
+            if let Some(&idx) = in_stack.get(parent_id) {
+                let mut cycle = stack[idx..].to_vec();
+                cycle.push(parent_id.to_string());
+                return Err(ctx.circular(id, cycle.join(" -> ")));
+            }
+
+            // Fully resolve the parent first (including its own `copy_of` chain),
+            // then merge the child on top
+            let parent_resolved = resolve_one(ctx, parent_id, items, memo, stack, in_stack)?;
+            item.merge_over(&parent_resolved)
+        } else {
+            // No inheritance: this app is already resolved as-is
+            item.clone()
+        };
+
+        // Memoize the resolved app and return it
+        stack.pop();
+        in_stack.remove(id);
+        memo.insert(id.to_string(), resolved.clone());
+
+        Ok(resolved)
+    }
+
+    let mut result = Vec::with_capacity(items.len());
+    for id in items.keys() {
+        let resolved = resolve_one(ctx, id, items, &mut memo, &mut stack, &mut in_stack)?;
+        result.push((id.clone(), resolved));
+    }
+    Ok(result)
 }

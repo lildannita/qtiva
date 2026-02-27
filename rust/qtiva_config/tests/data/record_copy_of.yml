@@ -1,0 +1,18 @@
+project: test
+
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+
+record:
+  output_dir: ./scripts
+  profiles:
+    record-base:
+      output_dir: ./base_scripts
+      indent_width: 2
+    record-derived:
+      copy_of: record-base
+      duplicate_mouse_event: true

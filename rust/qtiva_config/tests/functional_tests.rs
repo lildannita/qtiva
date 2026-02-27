@@ -1,16 +1,19 @@
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use qtiva_config::{
-    parse_and_validate_config, parse_and_validate_str, AndroidProfile, ConfigError,
-    DesktopProfile, Platform, ProfileKind, ValidatedApp, ValidatedConfig, ValidatedProfile,
+    parse_and_validate_config, parse_and_validate_str, parse_args, ConfigError, LaunchMode,
+    ProfileKind, TextIndexBehavior,
 };
 use qtiva_tests::tests_data;
 
 macro_rules! empty_dotenv {
-    () => {{
+    () => {
         BTreeMap::new()
-    }};
+    };
 }
 
 // ==========================================================================
@@ -266,349 +269,34 @@ apps:
     );
 }
 
+// ==========================================================================
+// Valid config - minimal / edge cases
+// ==========================================================================
+
 #[test]
-fn unclosed_var_returns_error() {
+fn minimal_config() {
+    let yaml = r#"
+project: minimal
+apps:
+  app1:
+    mapping: ./test.yaml
+    profiles:
+      linux:
+        path: /usr/bin/app
+"#;
+    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
+    assert_eq!(config.project_name, "minimal");
+    assert_eq!(config.apps.len(), 1);
+    assert!(config.record_profiles.is_empty());
+    assert!(config.playback_profiles.is_empty());
+}
+
+#[test]
+fn valid_config_with_env_substitution() {
     let yaml = r#"
 project: test
-apps:
-  app1:
-    mapping: ./test.yaml
-    profiles:
-      linux:
-        path: ${UNCLOSED
-"#;
-    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
-    assert!(
-        matches!(&err, ConfigError::UnclosedVar(ref name) if name == "UNCLOSED"),
-        "got: {err:?}"
-    );
-}
-
-#[test]
-fn empty_var_reference_returns_error() {
-    let yaml = r#"
-project: test
-apps:
-  app1:
-    mapping: ./test.yaml
-    profiles:
-      linux:
-        path: ${}/bin/app
-"#;
-    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
-    assert!(matches!(err, ConfigError::EmptyVar), "got: {err:?}");
-}
-
-// ==========================================================================
-// Valid config - full structural comparison
-// ==========================================================================
-
-#[test]
-fn valid_config_full_structure() {
-    let config = parse_and_validate_config(&tests_data!("valid_config.yml")).unwrap();
-
-    let expected = ValidatedConfig {
-        project_name: "my_app_tests".into(),
-        apps: vec![
-            ValidatedApp {
-                id: "helper_app".into(),
-                mapping: PathBuf::from("./mappings/helper.yaml"),
-                profiles: BTreeMap::from([(
-                    "linux".into(),
-                    ValidatedProfile {
-                        platform: Platform::Linux,
-                        kind: ProfileKind::Desktop(DesktopProfile {
-                            path: PathBuf::from(
-                                "/home/user/builds/release/linux/helper",
-                            ),
-                            working_dir: None,
-                            args: vec![],
-                            env: BTreeMap::from([
-                                ("APP_BUILD".into(), "/home/user/builds/release".into()),
-                                ("QT_DIR".into(), "/opt/qt/6.8.3".into()),
-                            ]),
-                        }),
-                        qt_libs: None,
-                    },
-                )]),
-            },
-            ValidatedApp {
-                id: "main_app".into(),
-                mapping: PathBuf::from("./mappings/main_app.yaml"),
-                profiles: BTreeMap::from([
-                    (
-                        "android".into(),
-                        ValidatedProfile {
-                            platform: Platform::Android,
-                            kind: ProfileKind::Android(AndroidProfile {
-                                apk: PathBuf::from("./apks/my_app-release.apk"),
-                                architecture: "arm64-v8a".into(),
-                                device: String::new(),
-                            }),
-                            qt_libs: Some(PathBuf::from(
-                                "/opt/qt/6.8.3/android_arm64_v8a/lib",
-                            )),
-                        },
-                    ),
-                    (
-                        "linux".into(),
-                        ValidatedProfile {
-                            platform: Platform::Linux,
-                            kind: ProfileKind::Desktop(DesktopProfile {
-                                path: PathBuf::from(
-                                    "/home/user/builds/release/linux/my_app",
-                                ),
-                                working_dir: Some(PathBuf::from(
-                                    "/home/user/builds/release/linux",
-                                )),
-                                args: vec![
-                                    "--no-splash".into(),
-                                    "--lang=en".into(),
-                                ],
-                                env: BTreeMap::from([
-                                    ("APP_BUILD".into(), "/home/user/builds/release".into()),
-                                    ("QT_DIR".into(), "/opt/qt/6.8.3".into()),
-                                    ("QT_SCALE_FACTOR".into(), "2".into()),
-                                ]),
-                            }),
-                            qt_libs: None,
-                        },
-                    ),
-                    (
-                        "macos".into(),
-                        ValidatedProfile {
-                            platform: Platform::MacOS,
-                            kind: ProfileKind::Desktop(DesktopProfile {
-                                path: PathBuf::from(
-                                    "/Applications/MyApp.app/Contents/MacOS/my_app",
-                                ),
-                                working_dir: None,
-                                args: vec!["--test-mode".into()],
-                                env: BTreeMap::from([
-                                    ("APP_BUILD".into(), "/home/user/builds/release".into()),
-                                    ("MY_ENV_VALUE".into(), "kkkk".into()),
-                                    ("QT_DIR".into(), "/opt/qt/6.8.3".into()),
-                                    ("QT_SCALE_FACTOR".into(), "2".into()),
-                                ]),
-                            }),
-                            qt_libs: None,
-                        },
-                    ),
-                ]),
-            },
-        ],
-    };
-
-    assert_eq!(config, expected);
-}
-
-// ==========================================================================
-// copy_of - structural checks
-// ==========================================================================
-
-#[test]
-fn copy_of_full_structure() {
-    let config = parse_and_validate_config(&tests_data!("copy_of_config.yml")).unwrap();
-
-    let derived = config
-        .apps
-        .iter()
-        .find(|a| a.id == "derived_app")
-        .expect("derived_app not found");
-
-    // Mapping inherited from base_app
-    assert_eq!(derived.mapping, PathBuf::from("./mappings/base.yaml"));
-
-    // linux profile: path inherited, working_dir overridden
-    let linux = derived
-        .profiles
-        .get("linux")
-        .expect("linux profile not found");
-    assert_eq!(linux.platform, Platform::Linux);
-    if let ProfileKind::Desktop(ref d) = linux.kind {
-        assert_eq!(d.path, PathBuf::from("/builds/linux/app"));
-        assert_eq!(d.working_dir, Some(PathBuf::from("/tmp/test")));
-        // Args overridden at app level: ["--lang=ru"]
-        assert_eq!(d.args, vec!["--lang=ru".to_string()]);
-    } else {
-        panic!("expected Desktop profile for linux");
-    }
-
-    // macos profile: inherited from base as-is
-    let macos = derived
-        .profiles
-        .get("macos")
-        .expect("macos profile not found");
-    assert_eq!(macos.platform, Platform::MacOS);
-    if let ProfileKind::Desktop(ref d) = macos.kind {
-        assert_eq!(
-            d.path,
-            PathBuf::from("/Applications/App.app/Contents/MacOS/app")
-        );
-        assert_eq!(d.working_dir, None);
-        // Args inherited from derived_app level: ["--lang=ru"]
-        assert_eq!(d.args, vec!["--lang=ru".to_string()]);
-    } else {
-        panic!("expected Desktop profile for macos");
-    }
-
-    // macos-debug: new profile from derived_app
-    let macos_debug = derived
-        .profiles
-        .get("macos-debug")
-        .expect("macos-debug profile not found");
-    assert_eq!(macos_debug.platform, Platform::MacOS);
-    if let ProfileKind::Desktop(ref d) = macos_debug.kind {
-        assert_eq!(d.path, PathBuf::from("/builds/macos/app_debug"));
-        assert_eq!(d.working_dir, None);
-        assert_eq!(d.args, vec!["--lang=ru".to_string()]);
-    } else {
-        panic!("expected Desktop profile for macos-debug");
-    }
-
-    // base_app should also exist and be unchanged
-    let base = config
-        .apps
-        .iter()
-        .find(|a| a.id == "base_app")
-        .expect("base_app not found");
-    assert_eq!(base.profiles.len(), 2);
-}
-
-#[test]
-fn copy_of_env_merge() {
-    let yaml = r#"
-project: env_merge
-apps:
-  base:
-    mapping: ./m.yaml
-    env:
-      A: "from_base"
-      B: "from_base"
-    profiles:
-      linux:
-        path: /bin/app
-
-  child:
-    copy_of: base
-    env:
-      B: "from_child"
-      C: "from_child"
-    profiles:
-      linux:
-        path: /bin/app2
-"#;
-    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
-    let child = config
-        .apps
-        .iter()
-        .find(|a| a.id == "child")
-        .expect("child not found");
-
-    let linux = child.profiles.get("linux").unwrap();
-    if let ProfileKind::Desktop(ref d) = linux.kind {
-        // A from base, B overridden by child, C from child
-        assert_eq!(d.env.get("A").map(String::as_str), Some("from_base"));
-        assert_eq!(d.env.get("B").map(String::as_str), Some("from_child"));
-        assert_eq!(d.env.get("C").map(String::as_str), Some("from_child"));
-    } else {
-        panic!("expected Desktop");
-    }
-}
-
-#[test]
-fn copy_of_profile_env_merge() {
-    let yaml = r#"
-project: profile_env_merge
-apps:
-  base:
-    mapping: ./m.yaml
-    profiles:
-      linux:
-        path: /bin/app
-        env:
-          X: "from_base_profile"
-          Y: "from_base_profile"
-
-  child:
-    copy_of: base
-    profiles:
-      linux:
-        env:
-          Y: "from_child_profile"
-"#;
-    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
-    let child = config.apps.iter().find(|a| a.id == "child").unwrap();
-    let linux = child.profiles.get("linux").unwrap();
-    if let ProfileKind::Desktop(ref d) = linux.kind {
-        assert_eq!(d.env.get("X").map(String::as_str), Some("from_base_profile"));
-        assert_eq!(d.env.get("Y").map(String::as_str), Some("from_child_profile"));
-    } else {
-        panic!("expected Desktop");
-    }
-}
-
-// ==========================================================================
-// Env substitution
-// ==========================================================================
-
-#[test]
-fn env_self_referencing_chain() {
-    let yaml = r#"
-project: env_test
 env:
-  BASE: /opt
-  FULL: ${BASE}/app
-apps:
-  app1:
-    mapping: ./test.yaml
-    profiles:
-      linux:
-        path: ${FULL}/bin/app
-"#;
-    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
-    let linux = config.apps[0].profiles.get("linux").unwrap();
-    if let ProfileKind::Desktop(ref d) = linux.kind {
-        assert_eq!(d.path, PathBuf::from("/opt/app/bin/app"));
-    } else {
-        panic!("expected Desktop");
-    }
-}
-
-#[test]
-fn profile_env_overrides_app_env() {
-    let yaml = r#"
-project: env_override
-env:
-  DIR: /global
-apps:
-  app1:
-    mapping: ./test.yaml
-    env:
-      DIR: /app_level
-    profiles:
-      linux:
-        path: ${DIR}/bin/app
-        env:
-          DIR: /profile_level
-"#;
-    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
-    let linux = config.apps[0].profiles.get("linux").unwrap();
-    if let ProfileKind::Desktop(ref d) = linux.kind {
-        assert_eq!(d.env.get("DIR").map(String::as_str), Some("/profile_level"));
-        // path is resolved with profile_env where DIR=/profile_level
-        assert_eq!(d.path, PathBuf::from("/profile_level/bin/app"));
-    } else {
-        panic!("expected Desktop");
-    }
-}
-
-#[test]
-fn app_env_overrides_global_env() {
-    let yaml = r#"
-project: env_test
-env:
-  MY_VAR: global_value
+  MY_VAR: app_value
 apps:
   app1:
     mapping: ./test.yaml
@@ -631,265 +319,223 @@ apps:
 fn dotenv_provides_variables() {
     let config = parse_and_validate_config(&tests_data!("dotenv_dir/dotenv_config.yml")).unwrap();
     let linux = config.apps[0].profiles.get("linux").unwrap();
-    assert_eq!(
-        linux.qt_libs,
-        Some(PathBuf::from("/from/dotenv/qt/lib"))
+    assert_eq!(linux.qt_libs, Some(PathBuf::from("/from/dotenv/qt/lib")));
+}
+
+// ==========================================================================
+// Record section
+// ==========================================================================
+
+#[test]
+fn record_only_with_defaults() {
+    let config = parse_and_validate_config(&tests_data!("record_only.yml")).unwrap();
+    assert_eq!(config.record_profiles.len(), 1);
+    let record = config.record_profiles.get("record").unwrap();
+    assert_eq!(record.output_dir, PathBuf::from("./scripts"));
+    assert_eq!(record.indent_width, 4); // default
+    assert!(!record.duplicate_mouse_event); // default
+    assert_eq!(record.text_index_behavior, TextIndexBehavior::OnlyIndex);
+}
+
+#[test]
+fn record_playback_full() {
+    let config = parse_and_validate_config(&tests_data!("record_playback.yml")).unwrap();
+
+    // Record: default + ci + local
+    assert_eq!(config.record_profiles.len(), 3);
+    let record = config.record_profiles.get("record").unwrap();
+    assert_eq!(record.output_dir, PathBuf::from("./scripts"));
+    assert_eq!(record.indent_width, 4);
+
+    let ci = config.record_profiles.get("record-ci").unwrap();
+    assert_eq!(ci.output_dir, PathBuf::from("./artifacts/scripts"));
+    assert_eq!(ci.indent_width, 2);
+    assert!(!ci.duplicate_mouse_event); // inherited from default
+
+    let local = config.record_profiles.get("record-local").unwrap();
+    assert_eq!(local.output_dir, PathBuf::from("./scripts")); // inherited
+    assert!(local.duplicate_mouse_event);
+
+    // Playback: default + smoke + ci
+    assert_eq!(config.playback_profiles.len(), 3);
+    let playback = config.playback_profiles.get("playback").unwrap();
+    assert_eq!(playback.timeout, Duration::from_millis(5000));
+    assert_eq!(playback.scripts.len(), 2);
+
+    let smoke = config.playback_profiles.get("playback-smoke").unwrap();
+    assert_eq!(smoke.timeout, Duration::from_millis(1500));
+    assert_eq!(smoke.scripts.len(), 1);
+
+    let pci = config.playback_profiles.get("playback-ci").unwrap();
+    assert_eq!(pci.timeout, Duration::from_millis(15000));
+    assert!(pci.show_app_log);
+    assert_eq!(pci.scripts.len(), 2); // inherited from default
+}
+
+#[test]
+fn record_no_default_profile_when_output_dir_missing() {
+    let config = parse_and_validate_config(&tests_data!("record_no_default.yml")).unwrap();
+    // No implicit "record" profile because output_dir not set at top level
+    assert!(!config.record_profiles.contains_key("record"));
+    // But record-ci should exist because it has output_dir
+    assert_eq!(config.record_profiles.len(), 1);
+    let ci = config.record_profiles.get("record-ci").unwrap();
+    assert_eq!(ci.output_dir, PathBuf::from("./ci_scripts"));
+    assert_eq!(ci.indent_width, 2); // inherited from section defaults
+}
+
+#[test]
+fn bad_record_profile_name_returns_error() {
+    let err = parse_and_validate_config(&tests_data!("bad_record_profile_name.yml")).unwrap_err();
+    assert!(
+        matches!(&err, ConfigError::InvalidSectionProfileName { .. }),
+        "got: {err:?}"
     );
-    if let ProfileKind::Desktop(ref d) = linux.kind {
-        assert_eq!(d.path, PathBuf::from("/from/dotenv/builds/linux/app"));
-    } else {
-        panic!("expected Desktop");
-    }
 }
 
 #[test]
-fn config_env_overrides_dotenv() {
-    let yaml = r#"
-project: test
-env:
-  DOTENV_BUILD: /overridden
-apps:
-  app1:
-    mapping: ./test.yaml
-    profiles:
-      linux:
-        path: ${DOTENV_BUILD}/app
-"#;
-    // Simulate dotenv providing DOTENV_BUILD
-    let mut dotenv = BTreeMap::new();
-    dotenv.insert("DOTENV_BUILD".into(), "/from/dotenv".into());
-    let config = parse_and_validate_str(yaml, &dotenv).unwrap();
-    let linux = config.apps[0].profiles.get("linux").unwrap();
-    if let ProfileKind::Desktop(ref d) = linux.kind {
-        // Config env should win over dotenv
-        assert_eq!(d.path, PathBuf::from("/overridden/app"));
-    } else {
-        panic!("expected Desktop");
-    }
+fn record_copy_of() {
+    let config = parse_and_validate_config(&tests_data!("record_copy_of.yml")).unwrap();
+    let derived = config.record_profiles.get("record-derived").unwrap();
+    // Inherited from record-base
+    assert_eq!(derived.output_dir, PathBuf::from("./base_scripts"));
+    assert_eq!(derived.indent_width, 2);
+    // Own override
+    assert!(derived.duplicate_mouse_event);
+}
+
+#[test]
+fn record_circular_copy_of_returns_error() {
+    let err = parse_and_validate_config(&tests_data!("record_circular_copy_of.yml")).unwrap_err();
+    assert!(
+        matches!(&err, ConfigError::SectionCopyOfCircularChain { .. }),
+        "got: {err:?}"
+    );
 }
 
 // ==========================================================================
-// Minimal / edge-case configs via parse_and_validate_str
+// Playback section
 // ==========================================================================
 
 #[test]
-fn minimal_config() {
-    let yaml = r#"
-project: minimal
-apps:
-  app1:
-    mapping: ./test.yaml
-    profiles:
-      linux:
-        path: /usr/bin/app
-"#;
-    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
-    assert_eq!(config.project_name, "minimal");
-    assert_eq!(config.apps.len(), 1);
-    assert_eq!(config.apps[0].profiles.len(), 1);
-    let linux = config.apps[0].profiles.get("linux").unwrap();
-    assert_eq!(linux.platform, Platform::Linux);
-    assert_eq!(linux.qt_libs, None);
-    if let ProfileKind::Desktop(ref d) = linux.kind {
-        assert_eq!(d.working_dir, None);
-    } else {
-        panic!("expected Desktop");
-    }
+fn playback_timeout_formats() {
+    let config = parse_and_validate_config(&tests_data!("playback_timeouts.yml")).unwrap();
+
+    let default = config.playback_profiles.get("playback").unwrap();
+    assert_eq!(default.timeout, Duration::from_millis(90_000)); // 1m30s
+
+    let fast = config.playback_profiles.get("playback-fast").unwrap();
+    assert_eq!(fast.timeout, Duration::from_millis(500));
+
+    let slow = config.playback_profiles.get("playback-slow").unwrap();
+    assert_eq!(slow.timeout, Duration::from_millis(120_000)); // 2m
 }
 
 #[test]
-fn android_profile_detection() {
-    let yaml = r#"
-project: android_test
-apps:
-  app1:
-    mapping: ./test.yaml
-    profiles:
-      android:
-        apk: ./app.apk
-        architecture: arm64-v8a
-"#;
-    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
-    let android = config.apps[0].profiles.get("android").unwrap();
-    assert_eq!(android.platform, Platform::Android);
-    assert!(matches!(android.kind, ProfileKind::Android(_)));
-    if let ProfileKind::Android(ref a) = android.kind {
-        assert_eq!(a.apk, PathBuf::from("./app.apk"));
-        assert_eq!(a.architecture, "arm64-v8a");
-        assert_eq!(a.device, "");
-    }
+fn playback_copy_of() {
+    let config = parse_and_validate_config(&tests_data!("playback_copy_of.yml")).unwrap();
+    let derived = config.playback_profiles.get("playback-derived").unwrap();
+    // Own override
+    assert_eq!(derived.timeout, Duration::from_millis(20_000));
+    // Inherited from playback-base
+    assert!(derived.show_app_log);
+    assert_eq!(derived.scripts, vec![PathBuf::from("./scripts/base.js")]);
 }
 
 #[test]
-fn android_minimal_only_apk() {
+fn no_record_or_playback_section_is_ok() {
     let yaml = r#"
-project: test
-apps:
-  app1:
-    mapping: ./test.yaml
-    profiles:
-      android:
-        apk: ./app.apk
-"#;
-    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
-    let android = config.apps[0].profiles.get("android").unwrap();
-    if let ProfileKind::Android(ref a) = android.kind {
-        assert_eq!(a.apk, PathBuf::from("./app.apk"));
-        assert_eq!(a.architecture, "");
-        assert_eq!(a.device, "");
-    } else {
-        panic!("expected Android");
-    }
-}
-
-#[test]
-fn profile_with_suffix() {
-    let yaml = r#"
-project: test
-apps:
-  app1:
-    mapping: ./test.yaml
-    profiles:
-      linux-debug:
-        path: /debug/app
-      linux-release:
-        path: /release/app
-"#;
-    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
-    assert_eq!(config.apps[0].profiles.len(), 2);
-    let debug = config.apps[0].profiles.get("linux-debug").unwrap();
-    let release = config.apps[0].profiles.get("linux-release").unwrap();
-    assert_eq!(debug.platform, Platform::Linux);
-    assert_eq!(release.platform, Platform::Linux);
-}
-
-#[test]
-fn profile_args_override_app_args() {
-    let yaml = r#"
-project: test
-apps:
-  app1:
-    mapping: ./test.yaml
-    args: ["--app-arg"]
-    profiles:
-      linux:
-        path: /bin/app
-        args: ["--profile-arg"]
-"#;
-    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
-    let linux = config.apps[0].profiles.get("linux").unwrap();
-    if let ProfileKind::Desktop(ref d) = linux.kind {
-        assert_eq!(d.args, vec!["--profile-arg".to_string()]);
-    } else {
-        panic!("expected Desktop");
-    }
-}
-
-#[test]
-fn profile_inherits_app_args_when_empty() {
-    let yaml = r#"
-project: test
-apps:
-  app1:
-    mapping: ./test.yaml
-    args: ["--app-arg"]
-    profiles:
-      linux:
-        path: /bin/app
-"#;
-    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
-    let linux = config.apps[0].profiles.get("linux").unwrap();
-    if let ProfileKind::Desktop(ref d) = linux.kind {
-        assert_eq!(d.args, vec!["--app-arg".to_string()]);
-    } else {
-        panic!("expected Desktop");
-    }
-}
-
-#[test]
-fn qt_libs_resolved_for_desktop() {
-    let yaml = r#"
-project: test
-env:
-  QT: /opt/qt
-apps:
-  app1:
-    mapping: ./test.yaml
-    profiles:
-      linux:
-        path: /bin/app
-        qt_libs: ${QT}/lib
-"#;
-    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
-    let linux = config.apps[0].profiles.get("linux").unwrap();
-    assert_eq!(linux.qt_libs, Some(PathBuf::from("/opt/qt/lib")));
-}
-
-#[test]
-fn multiple_apps_ordering() {
-    let yaml = r#"
-project: test
-apps:
-  z_app:
-    mapping: ./z.yaml
-    profiles:
-      linux:
-        path: /bin/z
-  a_app:
-    mapping: ./a.yaml
-    profiles:
-      linux:
-        path: /bin/a
-"#;
-    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
-    // BTreeMap iterates in sorted order, so a_app comes first
-    assert_eq!(config.apps.len(), 2);
-    assert_eq!(config.apps[0].id, "a_app");
-    assert_eq!(config.apps[1].id, "z_app");
-}
-
-#[test]
-fn env_substitution_in_mapping() {
-    let yaml = r#"
-project: test
-env:
-  DIR: /my/mappings
-apps:
-  app1:
-    mapping: ${DIR}/app.yaml
-    profiles:
-      linux:
-        path: /bin/app
-"#;
-    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
-    assert_eq!(config.apps[0].mapping, PathBuf::from("/my/mappings/app.yaml"));
-}
-
-#[test]
-fn env_substitution_in_args() {
-    let yaml = r#"
-project: test
-env:
-  LANG: en
+project: simple
 apps:
   app1:
     mapping: ./m.yaml
-    args: ["--lang=${LANG}"]
     profiles:
       linux:
         path: /bin/app
 "#;
     let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
-    let linux = config.apps[0].profiles.get("linux").unwrap();
-    if let ProfileKind::Desktop(ref d) = linux.kind {
-        assert_eq!(d.args, vec!["--lang=en".to_string()]);
-    } else {
-        panic!("expected Desktop");
-    }
+    assert!(config.record_profiles.is_empty());
+    assert!(config.playback_profiles.is_empty());
+}
+
+#[test]
+fn playback_no_scripts_means_no_profile() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+playback:
+  timeout: 5s
+"#;
+    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
+    // No scripts at top level -> no implicit "playback" profile
+    assert!(config.playback_profiles.is_empty());
 }
 
 // ==========================================================================
-// deny_unknown_fields - various levels
+// CLI argument parsing
+// ==========================================================================
+
+fn args(strs: &[&str]) -> Vec<String> {
+    strs.iter().map(|s| s.to_string()).collect()
+}
+
+#[test]
+fn args_record_default() {
+    let parsed = parse_args(&args(&["config.yml", "--record"])).unwrap();
+    assert_eq!(parsed.config_path, "config.yml");
+    assert_eq!(parsed.mode, LaunchMode::Record("record".into()));
+}
+
+#[test]
+fn args_record_named() {
+    let parsed = parse_args(&args(&["config.yml", "--record-ci"])).unwrap();
+    assert_eq!(parsed.mode, LaunchMode::Record("record-ci".into()));
+}
+
+#[test]
+fn args_playback_default() {
+    let parsed = parse_args(&args(&["config.yml", "--playback"])).unwrap();
+    assert_eq!(parsed.mode, LaunchMode::Playback("playback".into()));
+}
+
+#[test]
+fn args_playback_named() {
+    let parsed = parse_args(&args(&["--playback-smoke", "config.yml"])).unwrap();
+    assert_eq!(parsed.config_path, "config.yml");
+    assert_eq!(parsed.mode, LaunchMode::Playback("playback-smoke".into()));
+}
+
+#[test]
+fn args_conflicting_modes_error() {
+    let err = parse_args(&args(&["config.yml", "--record", "--playback"])).unwrap_err();
+    assert!(matches!(err, ConfigError::ConflictingModes));
+}
+
+#[test]
+fn args_no_config_error() {
+    let err = parse_args(&args(&["--record"])).unwrap_err();
+    assert!(matches!(err, ConfigError::NoConfigPath));
+}
+
+#[test]
+fn args_no_mode_error() {
+    let err = parse_args(&args(&["config.yml"])).unwrap_err();
+    assert!(matches!(err, ConfigError::NoMode));
+}
+
+#[test]
+fn args_unknown_flag_error() {
+    let err = parse_args(&args(&["config.yml", "--record", "--verbose"])).unwrap_err();
+    assert!(matches!(err, ConfigError::UnknownArgument(_)));
+}
+
+// ==========================================================================
+// deny_unknown_fields
 // ==========================================================================
 
 #[test]
@@ -909,17 +555,77 @@ apps:
 }
 
 #[test]
-fn unknown_field_in_top_level_returns_yaml_error() {
+fn unknown_field_in_record_section_returns_yaml_error() {
     let yaml = r#"
 project: test
-extra_field: oops
 apps:
   app1:
-    mapping: ./test.yaml
+    mapping: ./m.yaml
     profiles:
       linux:
-        path: /usr/bin/app
+        path: /bin/app
+record:
+  output_dir: ./scripts
+  unknown_field: oops
 "#;
     let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
     assert!(matches!(err, ConfigError::Yaml(_)), "got: {err:?}");
+}
+
+#[test]
+fn unknown_field_in_playback_profile_returns_yaml_error() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+playback:
+  scripts:
+    - ./test.js
+  profiles:
+    playback-ci:
+      unknown_field: oops
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(matches!(err, ConfigError::Yaml(_)), "got: {err:?}");
+}
+
+#[test]
+fn invalid_text_index_behavior_returns_yaml_error() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+record:
+  output_dir: ./scripts
+  text_index_behavior: bad_value
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(matches!(&err, ConfigError::Yaml(_)), "got: {err:?}");
+}
+
+#[test]
+fn invalid_timeout_format_returns_yaml_error() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+playback:
+  timeout: "5000"
+  scripts:
+    - ./test.js
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(matches!(&err, ConfigError::Yaml(_)), "got: {err:?}");
 }

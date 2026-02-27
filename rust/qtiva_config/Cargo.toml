@@ -10,6 +10,9 @@ thiserror.workspace = true
 serde.workspace = true
 serde_yaml.workspace = true
 dotenvy.workspace = true
+jiff.workspace = true
+
+qtiva_mapping.workspace = true
 
 [dev-dependencies]
 qtiva_tests.workspace = true

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, path::PathBuf};
 
 use crate::ConfigError;
 
@@ -6,7 +6,7 @@ use crate::ConfigError;
 /// Lookup order:
 /// 1. `env_map` (from the `env:` section of the config)
 /// 2. System environment variables
-pub(crate) fn substitute(
+fn substitute(
     input: &str,
     env_map: &BTreeMap<String, String>,
     top_level_info: Option<(&str, &str)>,
@@ -58,6 +58,46 @@ pub(crate) fn substitute(
     }
 
     Ok(result)
+}
+
+pub(crate) fn substitute_str(
+    raw: &str,
+    env: &BTreeMap<String, String>,
+    top_level_info: Option<(&str, &str)>,
+) -> Result<String, ConfigError> {
+    substitute(raw, env, top_level_info)
+}
+
+pub(crate) fn substitute_path(
+    raw: &str,
+    env: &BTreeMap<String, String>,
+    top_level_info: Option<(&str, &str)>,
+) -> Result<PathBuf, ConfigError> {
+    Ok(PathBuf::from(substitute_str(raw, env, top_level_info)?))
+}
+
+pub(crate) fn substitute_opt_path(
+    raw: Option<&str>,
+    env: &BTreeMap<String, String>,
+    top_level_info: Option<(&str, &str)>,
+) -> Result<Option<PathBuf>, ConfigError> {
+    match raw {
+        Some(s) => Ok(Some(substitute_path(s, env, top_level_info)?)),
+        None => Ok(None),
+    }
+}
+
+pub(crate) fn substitute_section(
+    prev_level_env: &BTreeMap<String, String>,
+    raw_env: &BTreeMap<String, String>,
+    top_level_info: Option<(&str, &str)>,
+) -> Result<BTreeMap<String, String>, ConfigError> {
+    let mut resolved = prev_level_env.clone();
+    for (key, val) in raw_env {
+        let substituted = substitute(val, &resolved, top_level_info)?;
+        resolved.insert(key.clone(), substituted);
+    }
+    Ok(resolved)
 }
 
 #[cfg(test)]

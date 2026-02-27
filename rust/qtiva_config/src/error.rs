@@ -2,6 +2,7 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum ConfigError {
+    // === General ===
     #[error("Config path is empty")]
     EmptyPath,
 
@@ -26,6 +27,17 @@ pub enum ConfigError {
     #[error("Missing required field: {0}")]
     MissingField(String),
 
+    #[error("Invalid value for field '{field}': '{value}' (expected: {expected})")]
+    InvalidFieldValue {
+        field: String,
+        value: String,
+        expected: String,
+    },
+
+    #[error("Invalid duration '{value}': {reason}")]
+    InvalidDuration { value: String, reason: &'static str },
+
+    // === Apps ===
     #[error("App '{app_id}': missing required field '{field}'")]
     MissingAppField { app_id: String, field: &'static str },
 
@@ -65,4 +77,60 @@ pub enum ConfigError {
         platform: String,
         fields: String,
     },
+
+    // === Record/Playback profiles ===
+    #[error("{section} profile '{profile}': must start with '{prefix}'")]
+    InvalidSectionProfileName {
+        section: String,
+        profile: String,
+        prefix: String,
+    },
+
+    #[error("{section} profile '{profile}': empty suffix after '{prefix}'")]
+    EmptySectionProfileSuffix {
+        section: String,
+        profile: String,
+        prefix: String,
+    },
+
+    #[error("{section} profile '{profile}': missing required field '{field}'")]
+    MissingSectionProfileRequiredField {
+        section: String,
+        profile: String,
+        field: String,
+    },
+
+    #[error("{section} profile '{profile}': copy_of references non-existent profile '{parent}'")]
+    SectionCopyOfNotFound {
+        section: String,
+        profile: String,
+        parent: String,
+    },
+
+    #[error("{section} profile '{profile}': circular copy_of chain: {chain}")]
+    SectionCopyOfCircularChain {
+        section: String,
+        profile: String,
+        chain: String,
+    },
+
+    // === CLI arguments ===
+    #[error("Usage: qtiva <config_path> --record[-<name>] | --playback[-<name>]")]
+    Usage,
+
+    #[error("Cannot specify both --record and --playback")]
+    ConflictingModes,
+
+    #[error("No config path provided")]
+    NoConfigPath,
+
+    #[error("No mode specified (--record or --playback)")]
+    NoMode,
+
+    #[error("Unknown argument: {0}")]
+    UnknownArgument(String),
+
+    // === Mapping ===
+    #[error("Mapping error: {0}")]
+    Mapping(#[from] qtiva_mapping::MappingError),
 }

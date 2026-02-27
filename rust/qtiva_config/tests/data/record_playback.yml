@@ -1,0 +1,44 @@
+project: full_test
+
+env:
+  APP_BUILD: /home/user/builds/release
+
+apps:
+  main_app:
+    mapping: ./mappings/main_app.yaml
+    profiles:
+      linux:
+        path: ${APP_BUILD}/linux/my_app
+
+record:
+  output_dir: ./scripts
+  script_template: "test_{date}_{index:03}.js"
+  indent_width: 4
+  block_comment_min_count: 0
+  duplicate_mouse_event: false
+  text_index_behavior: only_index
+  generate_cycles: false
+  cycle_min_count: 3
+  profiles:
+    record-ci:
+      output_dir: ./artifacts/scripts
+      indent_width: 2
+    record-local:
+      duplicate_mouse_event: true
+
+playback:
+  timeout: 5s
+  show_elapsed: false
+  show_app_log: false
+  screenshot_dir: ./screenshots
+  scripts:
+    - ./scripts/test_login.js
+    - ./scripts/test_checkout.js
+  profiles:
+    playback-smoke:
+      timeout: 1500ms
+      scripts:
+        - ./scripts/smoke.js
+    playback-ci:
+      timeout: 15s
+      show_app_log: true

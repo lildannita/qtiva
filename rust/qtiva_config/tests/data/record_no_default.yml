@@ -1,0 +1,14 @@
+project: record_no_default
+
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+
+record:
+  indent_width: 2
+  profiles:
+    record-ci:
+      output_dir: ./ci_scripts

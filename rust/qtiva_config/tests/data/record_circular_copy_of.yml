@@ -1,0 +1,18 @@
+project: test
+
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+
+record:
+  output_dir: ./scripts
+  profiles:
+    record-a:
+      copy_of: record-b
+      output_dir: ./a
+    record-b:
+      copy_of: record-a
+      output_dir: ./b
