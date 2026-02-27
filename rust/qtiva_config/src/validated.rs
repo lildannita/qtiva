@@ -184,8 +184,14 @@ mod tests {
     fn ok_profiles() {
         assert_eq!(Platform::parse("app", "linux").unwrap(), Platform::Linux);
         assert_eq!(Platform::parse("app", "macos").unwrap(), Platform::MacOS);
-        assert_eq!(Platform::parse("app", "windows").unwrap(), Platform::Windows);
-        assert_eq!(Platform::parse("app", "android").unwrap(), Platform::Android);
+        assert_eq!(
+            Platform::parse("app", "windows").unwrap(),
+            Platform::Windows
+        );
+        assert_eq!(
+            Platform::parse("app", "android").unwrap(),
+            Platform::Android
+        );
     }
 
     #[test]

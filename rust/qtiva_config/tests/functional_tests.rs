@@ -213,8 +213,7 @@ apps:
 
 #[test]
 fn invalid_profile_fields_returns_error() {
-    let err =
-        parse_and_validate_config(&tests_data!("invalid_profile_fields.yml")).unwrap_err();
+    let err = parse_and_validate_config(&tests_data!("invalid_profile_fields.yml")).unwrap_err();
     assert!(
         matches!(
             &err,

@@ -70,7 +70,9 @@ pub enum ConfigError {
     #[error("App '{app_id}': circular copy_of chain: {chain}")]
     CopyOfCircularChain { app_id: String, chain: String },
 
-    #[error("App '{app_id}', profile '{profile}': invalid fields for platform '{platform}': {fields}")]
+    #[error(
+        "App '{app_id}', profile '{profile}': invalid fields for platform '{platform}': {fields}"
+    )]
     InvalidProfileFields {
         app_id: String,
         profile: String,

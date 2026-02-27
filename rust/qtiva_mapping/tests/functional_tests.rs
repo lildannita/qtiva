@@ -1,8 +1,9 @@
 use std::path::Path;
 
-use qtiva_mapping::{parse_and_validate_mapping, parse_and_validate_mapping_str, MappingError, MappingEntry};
+use qtiva_mapping::{
+    parse_and_validate_mapping, parse_and_validate_mapping_str, MappingEntry, MappingError,
+};
 use qtiva_tests::tests_data;
-
 
 // ==========================================================================
 // API basics
@@ -45,7 +46,8 @@ fn valid_mapping_full_structure() {
     let e0 = MappingEntry::new(
         "login_button".into(),
         "MainWin/QQuickLoader/StartScreen/QQuickStackLayout/Page/QQuickColumnLayout/Button".into(),
-        Some("Войти в профиль".into()));
+        Some("Войти в профиль".into()),
+    );
     assert_eq!(entries[0], e0);
 
     let e1 = MappingEntry::new(
@@ -85,16 +87,10 @@ fn parse_str_valid() {
     let entries = parse_and_validate_mapping_str(yaml, "test.yaml").unwrap();
     assert_eq!(entries.len(), 2);
 
-    let e0 = MappingEntry::new(
-        "btn_a".into(),
-        "Win/BtnA".into(),
-        Some("Button A".into()));
+    let e0 = MappingEntry::new("btn_a".into(), "Win/BtnA".into(), Some("Button A".into()));
     assert_eq!(entries[0], e0);
 
-    let e1 = MappingEntry::new(
-        "btn_b".into(),
-        "Win/BtnB".into(),
-        None);
+    let e1 = MappingEntry::new("btn_b".into(), "Win/BtnB".into(), None);
     assert_eq!(entries[1], e1);
 }
 
@@ -254,7 +250,10 @@ fn id_128_chars_is_ok() {
     let yaml = format!("- id: {}\n  path: Win/Btn\n", long_id);
     let entries = parse_and_validate_mapping_str(&yaml, "test.yaml").unwrap();
     assert_eq!(entries.len(), 1);
-    assert_eq!(entries[0], MappingEntry::new(long_id, "Win/Btn".into(), None));
+    assert_eq!(
+        entries[0],
+        MappingEntry::new(long_id, "Win/Btn".into(), None)
+    );
 }
 
 #[test]
@@ -286,5 +285,8 @@ fn single_segment_path_is_valid() {
   path: MainWindow
 "#;
     let entries = parse_and_validate_mapping_str(yaml, "test.yaml").unwrap();
-    assert_eq!(entries[0], MappingEntry::new("root_widget".into(), "MainWindow".into(), None));
+    assert_eq!(
+        entries[0],
+        MappingEntry::new("root_widget".into(), "MainWindow".into(), None)
+    );
 }

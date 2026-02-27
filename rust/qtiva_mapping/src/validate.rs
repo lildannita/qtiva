@@ -1,5 +1,5 @@
-use std::collections::HashMap;
 use crate::{error::MappingError, raw::RawMappingEntry};
+use std::collections::HashMap;
 
 /// Maximum allowed length for a mapping id.
 const MAX_ID_LEN: usize = 128;
@@ -14,7 +14,11 @@ pub struct MappingEntry {
 
 impl MappingEntry {
     pub fn new(id: String, path: String, description: Option<String>) -> Self {
-        MappingEntry { id, path, description }
+        MappingEntry {
+            id,
+            path,
+            description,
+        }
     }
 }
 
