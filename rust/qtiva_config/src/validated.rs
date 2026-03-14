@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Duration;
+use strum::{AsRefStr, EnumIter, IntoEnumIterator};
 
 use crate::{constants::TextIndexBehavior, ConfigError};
 
@@ -27,52 +28,41 @@ pub struct ParsedArgs {
 // ==========================================================================
 
 /// Known target platform.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter, AsRefStr)]
 pub enum Platform {
+    #[strum(serialize = "linux")]
     Linux,
+    #[strum(serialize = "macos")]
     MacOS,
+    #[strum(serialize = "windows")]
     Windows,
+    #[strum(serialize = "android")]
     Android,
 }
 
 impl Platform {
-    fn parse_one(
-        app_id: &str,
-        profile: &str,
-        prefix: &str,
-        platform: Self,
-    ) -> Option<Result<Self, ConfigError>> {
-        if profile == prefix {
-            return Some(Ok(platform));
-        }
-        if profile.starts_with(prefix) {
-            let rest = &profile[prefix.len()..];
-            if !rest.starts_with('-') {
-                return None;
-            }
-            if rest.len() == 1 {
-                return Some(Err(ConfigError::EmptyProfileSuffix {
-                    app_id: app_id.into(),
-                    profile: profile.into(),
-                }));
-            }
-            return Some(Ok(platform));
-        }
-        None
-    }
-
     pub(crate) fn parse(app_id: &str, profile: &str) -> Result<Self, ConfigError> {
-        const PLATFORMS: [(&str, Platform); 4] = [
-            ("linux", Platform::Linux),
-            ("macos", Platform::MacOS),
-            ("windows", Platform::Windows),
-            ("android", Platform::Android),
-        ];
-        for (prefix, platform) in PLATFORMS {
-            if let Some(r) = Self::parse_one(app_id, profile, prefix, platform) {
-                return r;
+        for platform in Platform::iter() {
+            let prefix = platform.as_ref();
+
+            if profile == prefix {
+                return Ok(platform);
+            }
+
+            if let Some(rest) = profile.strip_prefix(prefix) {
+                if !rest.starts_with('-') {
+                    continue;
+                }
+                if rest == "-" {
+                    return Err(ConfigError::EmptyProfileSuffix {
+                        app_id: app_id.into(),
+                        profile: profile.into(),
+                    });
+                }
+                return Ok(platform);
             }
         }
+
         Err(ConfigError::UnknownProfilePlatform {
             app_id: app_id.into(),
             profile: profile.into(),
