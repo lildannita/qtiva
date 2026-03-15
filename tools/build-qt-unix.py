@@ -439,6 +439,7 @@ def build_qt5_android(
         "-android-ndk", str(android_ndk),
         "-android-sdk", str(android_sdk),
         "-android-ndk-host", ndk_host,
+        "-android-abis", ",".join(QT_CONFIGURE_ANDROID_ABIS),
     ]
     log(f"Configuring Qt5 android ({name}) NDK_HOST={ndk_host}")
     run(cmd, cwd=build_dir, env=env)
