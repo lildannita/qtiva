@@ -130,6 +130,10 @@ QT_CONFIGURE_ANDROID_ARGS: Final[Tuple[str, ...]] = (
     "--disable-rpath",
     "-no-dbus",
 )
+QT_CONFIGURE_ANDROID_ABIS: Final[Tuple[str, ...]] = (
+    "arm64-v8a",
+    "x86_64",
+)
 # TODO: for Windows use `-no-feature-schannel`
 
 # Qt 5.15
@@ -339,34 +343,41 @@ def build_qt6_android(
     java_home: Path,
     clean_build_dir: bool,
 ) -> None:
+    # Keep the original prefix for patch lookup, since patches are shared and not ABI-specific
     apply_patches(src, prefix)
-
-    name = prefix.name
-    env = make_android_env(android_sdk, android_ndk, java_home)
-    log_android_env(env, name)
-
     configure = find_configure(src)
-    build_dir.mkdir(parents=True, exist_ok=True)
 
-    cmd = [
-        str(configure),
-        "-prefix", str(prefix),
-        "-qt-host-path", str(host_prefix),
-        "-android-sdk", str(android_sdk),
-        "-android-ndk", str(android_ndk),
-        *QT6_CONFIGURE_ANDROID_ARGS,
-    ]
-    log(f"Configuring Qt6 android ({name})")
-    run(cmd, cwd=build_dir, env=env)
+    # Qt 6 Android requires a separate build/install directory per ABI
+    for android_abi in QT_CONFIGURE_ANDROID_ABIS:
+        abi_prefix = Path(f"{prefix}-{android_abi}")
+        abi_build_dir = Path(f"{build_dir}-{android_abi}")
 
-    log(f"Building Qt6 android ({name})")
-    run(["cmake", "--build", ".", "--parallel", str(JOBS)], cwd=build_dir, env=env)
+        name = abi_prefix.name
+        env = make_android_env(android_sdk, android_ndk, java_home)
+        log_android_env(env, name)
 
-    log(f"Installing Qt6 android ({name})")
-    run(["cmake", "--install", "."], cwd=build_dir, env=env)
+        abi_build_dir.mkdir(parents=True, exist_ok=True)
 
-    reset_all_submodules(src)
-    clean_build_directory(build_dir, clean_build_dir)
+        cmd = [
+            str(configure),
+            "-prefix", str(abi_prefix),
+            "-qt-host-path", str(host_prefix),
+            "-android-sdk", str(android_sdk),
+            "-android-ndk", str(android_ndk),
+            "-android-abis", android_abi,
+            *QT6_CONFIGURE_ANDROID_ARGS,
+        ]
+        log(f"Configuring Qt6 android ({name})")
+        run(cmd, cwd=abi_build_dir, env=env)
+
+        log(f"Building Qt6 android ({name})")
+        run(["cmake", "--build", ".", "--parallel", str(JOBS)], cwd=abi_build_dir, env=env)
+
+        log(f"Installing Qt6 android ({name})")
+        run(["cmake", "--install", "."], cwd=abi_build_dir, env=env)
+
+        reset_all_submodules(src)
+        clean_build_directory(abi_build_dir, clean_build_dir)
 
 
 def build_qt5_desktop(
@@ -427,7 +438,7 @@ def build_qt5_android(
         *QT5_CONFIGURE_ANDROID_ARGS,
         "-android-ndk", str(android_ndk),
         "-android-sdk", str(android_sdk),
-        "-android-ndk-host", ndk_host
+        "-android-ndk-host", ndk_host,
     ]
     log(f"Configuring Qt5 android ({name}) NDK_HOST={ndk_host}")
     run(cmd, cwd=build_dir, env=env)
