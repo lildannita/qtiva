@@ -4,13 +4,40 @@
 from __future__ import annotations
 
 import argparse
-import os
-import shlex
 import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, Final, List, Optional, Tuple
+from typing import Final, List, Optional, Tuple
+
+# Make `buildlib` importable.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from buildlib.log import set_tag, log, warn, die
+from buildlib.platform import is_linux, is_macos, which, find_make, JOBS
+from buildlib.process import run
+from buildlib.xcode import (
+    XCODE_FULL_DEVELOPER_DIR,
+    xcode_get_current_developer_dir,
+    xcode_is_full_xcode,
+    xcode_full_xcode_exists,
+    xcode_switch_to,
+    xcode_restore,
+)
+from buildlib.android import (
+    android_ndk_host_tag,
+    resolve_android_sdk,
+    resolve_android_ndk,
+    make_android_env,
+    log_android_env,
+)
+from buildlib.java import (
+    JAVA_VERSION_QT5,
+    JAVA_VERSION_QT6,
+    find_java_home,
+)
+
+set_tag("qtbuild")
 
 # --- Git ----------------------------------------------------------------------
 QT_SUPER_REPO_HTTPS_URL: Final[str] = "https://invent.kde.org/qt/qt/qt5.git"
@@ -152,373 +179,8 @@ BASE_DIR: Final[Path] = Path(__file__).resolve().parent
 QT_PATCHES_DIR: Final[Path] = BASE_DIR / "qt-patches"
 PATCH_FILE_EXTS: Final[Tuple[str, ...]] = (".patch", ".diff")
 
-# --- Java version requirements ------------------------------------------------
-JAVA_VERSION_QT5: Final[int] = 11
-JAVA_VERSION_QT6: Final[int] = 17
-
-# --- Well-known JAVA_HOME locations -------------------------------------------
-# Homebrew on macOS
-MACOS_JDK_PATHS: Final[Dict[int, Tuple[str, ...]]] = {
-    11: (
-        "/opt/homebrew/opt/openjdk@11/libexec/openjdk.jdk/Contents/Home",  # ARM
-        "/usr/local/opt/openjdk@11/libexec/openjdk.jdk/Contents/Home",    # Intel
-    ),
-    17: (
-        "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home",
-        "/usr/local/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home",
-    ),
-}
-# Typical Linux locations
-LINUX_JDK_PATHS: Final[Dict[int, Tuple[str, ...]]] = {
-    11: (
-        "/usr/lib/jvm/java-11-openjdk-amd64",
-        "/usr/lib/jvm/java-11-openjdk",
-        "/usr/lib/jvm/java-11",
-    ),
-    17: (
-        "/usr/lib/jvm/java-17-openjdk-amd64",
-        "/usr/lib/jvm/java-17-openjdk",
-        "/usr/lib/jvm/java-17",
-    ),
-}
-
 # --- Required tools -----------------------------------------------------------
 REQUIRED_TOOLS: Tuple[str, ...] = ("git", "perl", "cmake", "ninja")
-JOBS = os.cpu_count() or 1
-
-# --- macOS Xcode developer directory ------------------------------------------
-XCODE_FULL_DEVELOPER_DIR: Final[str] = "/Applications/Xcode.app/Contents/Developer"
-XCODE_CLT_DEVELOPER_DIR: Final[str] = "/Library/Developer/CommandLineTools"
-
-# =============================================================================
-# Logging
-# =============================================================================
-
-def info(msg: str) -> None:
-    print(msg, file=sys.stderr)
-
-def log(msg: str) -> None:
-    info(f"[LOG (qtbuild)] {msg}")
-
-def warn(msg: str) -> None:
-    info(f"[WARN (qtbuild)] {msg}")
-
-def die(msg: str, code: int = 1) -> None:
-    info(f"[ERROR (qtbuild)] {msg}")
-    raise SystemExit(code)
-
-# =============================================================================
-# System helpers
-# =============================================================================
-
-def which(cmd: str) -> Optional[str]:
-    from shutil import which as _which
-    return _which(cmd)
-
-
-def run(
-    cmd: List[str],
-    cwd: Optional[Path] = None,
-    env: Optional[Dict[str, str]] = None,
-    check: bool = True,
-) -> subprocess.CompletedProcess:
-    cmd_str = shlex.join(cmd)
-    log(f"$ {cmd_str}")
-    try:
-        return subprocess.run(cmd, cwd=str(cwd) if cwd else None, env=env, check=check, text=True)
-    except subprocess.CalledProcessError as e:
-        die(f"Command failed (exit={e.returncode}): {cmd_str}")
-    except FileNotFoundError:
-        die(f"Executable not found: {cmd[0]}")
-
-
-def capture(
-    cmd: List[str],
-    cwd: Optional[Path] = None,
-    env: Optional[Dict[str, str]] = None,
-    check: bool = True,
-) -> str:
-    cmd_str = shlex.join(cmd)
-    log(f"$ {cmd_str}")
-    try:
-        p = subprocess.run(
-            cmd,
-            cwd=str(cwd) if cwd else None,
-            env=env,
-            check=check,
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
-        return p.stdout
-    except subprocess.CalledProcessError as e:
-        die(f"Command failed: {cmd_str}\n{e.stderr.strip()}")
-    except FileNotFoundError:
-        die(f"Executable not found: {cmd[0]}")
-
-
-# =============================================================================
-# Platform helpers
-# =============================================================================
-
-def is_linux() -> bool:
-    return sys.platform.startswith("linux")
-
-def is_macos() -> bool:
-    return sys.platform == "darwin"
-
-def find_make() -> str:
-    for candidate in ("make", "gmake"):
-        p = which(candidate)
-        if p:
-            return p
-    die("Neither make nor gmake found in PATH.")
-    return "make"
-
-
-# =============================================================================
-# macOS Xcode developer directory management
-# =============================================================================
-
-def xcode_get_current_developer_dir() -> Optional[str]:
-    if not is_macos():
-        return None
-    try:
-        p = subprocess.run(
-            ["xcode-select", "-p"],
-            capture_output=True, text=True, check=True,
-        )
-        return p.stdout.strip()
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return None
-
-
-def xcode_is_full_xcode(developer_dir: Optional[str]) -> bool:
-    if developer_dir is None:
-        return False
-    # Full Xcode: /Applications/Xcode.app/Contents/Developer (or similar .app path)
-    return developer_dir.endswith("/Contents/Developer") and "/Xcode" in developer_dir
-
-
-def xcode_full_xcode_exists() -> bool:
-    return Path(XCODE_FULL_DEVELOPER_DIR).is_dir()
-
-
-def xcode_switch_to(developer_dir: str) -> None:
-    log(f"Switching Xcode developer directory to: {developer_dir}")
-    try:
-        subprocess.run(
-            ["sudo", "xcode-select", "--switch", developer_dir],
-            check=True,
-        )
-    except subprocess.CalledProcessError as e:
-        die(
-            f"Failed to switch Xcode developer directory to {developer_dir} "
-            f"(exit={e.returncode}).  Make sure you have sudo privileges."
-        )
-
-
-def xcode_restore(original_dir: Optional[str]) -> None:
-    if not is_macos() or original_dir is None:
-        return
-
-    current = xcode_get_current_developer_dir()
-    if current == original_dir:
-        return  # nothing to restore
-
-    log(f"Restoring original Xcode developer directory: {original_dir}")
-    xcode_switch_to(original_dir)
-
-
-# =============================================================================
-# Environment setup (Android SDK/NDK, JAVA_HOME, PATH)
-# =============================================================================
-
-def android_ndk_host_tag(ndk_path: Path) -> str:
-    prebuilt_base = ndk_path / "toolchains" / "llvm" / "prebuilt"
-    if not prebuilt_base.is_dir():
-        die(f"{prebuilt_base} must be an existing directory")
-
-    for candidate in prebuilt_base.iterdir():
-        if candidate.is_dir() and (
-            (is_linux() and candidate.name.startswith("linux")) or
-            (is_macos() and candidate.name.startswith("darwin"))
-        ):
-            return candidate.name
-    die(f"{prebuilt_base} must contain a directory with a suitable NDK host tag")
-
-    return "unknown"  # unreachable
-
-def resolve_android_sdk(cli_value: Optional[Path]) -> Path:
-    if cli_value is not None:
-        return cli_value.resolve()
-    for var in ("ANDROID_HOME", "ANDROID_SDK", "ANDROID_SDK_ROOT"):
-        val = os.environ.get(var, "").strip()
-        if val:
-            log(f"Using {var}={val}")
-            return Path(val).resolve()
-    die(
-        "Android SDK path is not set. "
-        "Use --android-sdk or set ANDROID_HOME / ANDROID_SDK / ANDROID_SDK_ROOT."
-    )
-    return Path()  # unreachable
-
-
-def resolve_android_ndk(cli_value: Optional[Path]) -> Path:
-    if cli_value is not None:
-        return cli_value.resolve()
-    val = os.environ.get("ANDROID_NDK", "").strip()
-    if val:
-        log(f"Using ANDROID_NDK={val}")
-        return Path(val).resolve()
-    die("Android NDK path is not set. Use --android-ndk or set ANDROID_NDK.")
-    return Path()  # unreachable
-
-
-def find_java_home(version: int, cli_value: Optional[Path] = None) -> Path:
-    """Find JAVA_HOME for a given major version.
-
-    Priority:
-      1. CLI --java-home-11 / --java-home-17
-      2. macOS: /usr/libexec/java_home -v <version> (if available)
-      3. Well-known Homebrew / Linux paths
-      4. Existing JAVA_HOME env variable (if it matches the required version)
-    """
-    # 1. Explicit CLI
-    if cli_value is not None:
-        p = cli_value.resolve()
-        if not (p / "bin" / "java").exists():
-            die(f"--java-home-{version} points to {p} but bin/java not found there.")
-        return p
-
-    # 2. macOS java_home helper
-    if is_macos():
-        try:
-            out = subprocess.run(
-                ["/usr/libexec/java_home", "-v", str(version)],
-                capture_output=True, text=True, check=True,
-            )
-            p = Path(out.stdout.strip())
-            if p.exists() and (p / "bin" / "java").exists():
-                log(f"java_home utility found JDK {version}: {p}")
-                return p
-        except (subprocess.CalledProcessError, FileNotFoundError):
-            pass
-
-    # 3. Well-known paths
-    candidates: Tuple[str, ...] = ()
-    if is_macos():
-        candidates = MACOS_JDK_PATHS.get(version, ())
-    elif is_linux():
-        candidates = LINUX_JDK_PATHS.get(version, ())
-
-    for c in candidates:
-        p = Path(c)
-        if p.exists() and (p / "bin" / "java").exists():
-            log(f"Found JDK {version} at well-known path: {p}")
-            return p
-
-    # 4. Fallback: current JAVA_HOME if it has the right version
-    current = os.environ.get("JAVA_HOME", "").strip()
-    if current:
-        p = Path(current).resolve()
-        java_bin = p / "bin" / "java"
-        if java_bin.exists():
-            try:
-                out = subprocess.run(
-                    [str(java_bin), "-version"],
-                    capture_output=True, text=True, check=True,
-                )
-                ver_line = out.stderr.splitlines()[0] if out.stderr else ""
-                if f'"{version}.' in ver_line or f'"{version}"' in ver_line:
-                    log(f"Existing JAVA_HOME matches version {version}: {p}")
-                    return p
-            except (subprocess.CalledProcessError, FileNotFoundError, IndexError):
-                pass
-
-    die(
-        f"Could not find Java (OpenJDK) {version}. "
-        f"Install it and set --java-home-{version} or ensure it is discoverable."
-    )
-    return Path()
-
-def make_android_env(
-    android_sdk: Path,
-    android_ndk: Path,
-    java_home: Path,
-) -> Dict[str, str]:
-    if not android_sdk.is_dir():
-        die(f"Android SDK directory does not exist: {android_sdk}")
-    if not android_ndk.is_dir():
-        die(f"Android NDK directory does not exist: {android_ndk}")
-
-    env = dict(os.environ)  # fresh snapshot every time
-
-    # --- SDK / NDK variables --------------------------------------------------
-    for var in ("ANDROID_HOME", "ANDROID_SDK", "ANDROID_SDK_ROOT"):
-        env[var] = str(android_sdk)
-    env["ANDROID_NDK"] = str(android_ndk)
-
-    # --- JAVA_HOME ------------------------------------------------------------
-    env["JAVA_HOME"] = str(java_home)
-
-    # --- PATH -----------------------------------------------------------------
-    extra_dirs: List[str] = []
-
-    jbin = java_home / "bin"
-    if jbin.is_dir():
-        extra_dirs.append(str(jbin))
-    else:
-        die(f"Java binaries do not exist: {jbin}")
-
-    cmdline = android_sdk / "cmdline-tools" / "latest" / "bin"
-    if cmdline.is_dir():
-        extra_dirs.append(str(cmdline))
-    else:
-        warn(f"Android cmdline-tools not found: {cmdline}")
-
-    ptools = android_sdk / "platform-tools"
-    if ptools.is_dir():
-        extra_dirs.append(str(ptools))
-    else:
-        warn(f"Android platform-tools not found: {ptools}")
-
-    host_tag = android_ndk_host_tag(android_ndk)
-    toolchain_bin = android_ndk / "toolchains" / "llvm" / "prebuilt" / host_tag / "bin"
-    if toolchain_bin.is_dir():
-        extra_dirs.append(str(toolchain_bin))
-    else:
-        die(f"NDK toolchain bin not found: {toolchain_bin}")
-
-    original_path = os.environ.get("PATH", "")
-    env["PATH"] = os.pathsep.join([*extra_dirs, original_path])
-
-    return env
-
-
-def log_android_env(env: Dict[str, str], build_name: str) -> None:
-    separator = "=" * 72
-    info(f"\n{separator}")
-    info(f"  Android build environment: {build_name}")
-    info(separator)
-
-    for var in ("ANDROID_HOME", "ANDROID_SDK", "ANDROID_SDK_ROOT",
-                "ANDROID_NDK", "JAVA_HOME"):
-        val = env.get(var, "[not set]")
-        info(f"  {var:<24} = {val}")
-
-    info("\n  PATH (effective order):")
-    for i, entry in enumerate(env.get("PATH", "").split(os.pathsep), 1):
-        # Only show the first entries (our additions) + one "..." for the rest
-        if i <= 6:
-            marker = ">>> " if i <= 4 else "    "
-            info(f"    {marker}{entry}")
-        elif i == 7:
-            remaining = len(env.get("PATH", "").split(os.pathsep)) - 6
-            info(f"        ... ({remaining} more entries from original PATH)")
-            break
-
-    info(f"{separator}\n")
 
 
 # =============================================================================

@@ -13,3 +13,6 @@ CMakeLists.txt.user
 # OS
 .DS_Store
 Thumbs.db
+
+# Explicitly saving
+!tools/buildlib
