@@ -52,6 +52,16 @@ def resolve_android_ndk(cli_value: Optional[Path]) -> Path:
     return Path()  # unreachable
 
 
+def detect_ndk_version(android_ndk: Path) -> str:
+    props = android_ndk / "source.properties"
+    if props.is_file():
+        for line in props.read_text().splitlines():
+            if line.startswith("Pkg.Revision"):
+                return line.split("=")[1].strip()
+    # Fallback: try to extract from path  (e.g. .../ndk/25.2.9519653)
+    return android_ndk.name
+
+
 def make_android_env(
     android_sdk: Path,
     android_ndk: Path,

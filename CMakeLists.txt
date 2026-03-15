@@ -35,20 +35,27 @@ set(QTIVA_FLAPIGEN_DEPS
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"
 )
 
-build_library_with_cargo_and_flapigen(
-    RUST_BUILD_CWD "${QTIVA_FLAPIGEN_BRIDGE_DIR}"
-    LIB_NAME qtiva_rust
-    HEADERS_OUT_DIR "${QTIVA_FLAPIGEN_RESULT_DIR}"
-    FLAPIGEN_SRCS ${QTIVA_FLAPIGEN_DEPS}
-)
+# TODO: uncomment when rust code will be ready
+# build_library_with_cargo_and_flapigen(
+#     RUST_BUILD_CWD "${QTIVA_FLAPIGEN_BRIDGE_DIR}"
+#     LIB_NAME qtiva_rust
+#     HEADERS_OUT_DIR "${QTIVA_FLAPIGEN_RESULT_DIR}"
+#     FLAPIGEN_SRCS ${QTIVA_FLAPIGEN_DEPS}
+# )
 
-add_executable(qtiva
-    src/utils/result.hpp
-    src/CoreError.cpp
-    src/main.cpp
-)
+# add_executable(qtiva
+#     src/utils/result.hpp
+#     src/CoreError.cpp
+#     src/main.cpp
+# )
 
-target_link_libraries(qtiva PRIVATE
-    Qt6::Core
-    qtiva_rust
-)
+# target_link_libraries(qtiva PRIVATE
+#     Qt6::Core
+#     qtiva_rust
+# )
+
+# --- Test applications ---
+option(QTIVA_BUILD_TEST_APPS "Build test applications for all available Qt installations" OFF)
+if(QTIVA_BUILD_TEST_APPS)
+    include(test_apps)
+endif()

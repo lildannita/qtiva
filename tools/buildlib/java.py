@@ -14,6 +14,7 @@ from buildlib.platform import is_linux, is_macos
 # --- Java version requirements ------------------------------------------------
 JAVA_VERSION_QT5: Final[int] = 11
 JAVA_VERSION_QT6: Final[int] = 17
+JAVA_VERSION_FOR_APPS: Final[int] = 17
 
 # --- Well-known JAVA_HOME locations -------------------------------------------
 # Homebrew on macOS
