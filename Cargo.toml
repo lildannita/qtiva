@@ -2,7 +2,7 @@
 members = [
     "rust/qtiva_config",
     "rust/qtiva_mapping",
-    "rust/qtiva_bridge",
+    # "rust/qtiva_bridge",
     "rust/qtiva_tests",
 ]
 resolver = "2"
