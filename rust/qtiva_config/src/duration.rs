@@ -62,6 +62,7 @@ mod tests {
             Duration::from_millis(5000)
         );
         assert_eq!(parse_duration("5s").unwrap(), Duration::from_secs(5));
+        assert_eq!(parse_duration("5sec").unwrap(), Duration::from_secs(5));
         assert_eq!(parse_duration("2m").unwrap(), Duration::from_mins(2));
 
         assert_eq!(
@@ -120,7 +121,6 @@ mod tests {
         // invalid friendly duration
         assert_invalid("5", "5", "invalid friendly duration");
         assert_invalid("ms", "ms", "invalid friendly duration");
-        assert_invalid("5sec", "5sec", "invalid friendly duration");
         assert_invalid("-5s", "-5s", "invalid friendly duration");
         assert_invalid("1m-2s", "1m-2s", "invalid friendly duration");
         assert_invalid("1m30", "1m30", "invalid friendly duration");
