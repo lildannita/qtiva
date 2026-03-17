@@ -57,5 +57,6 @@ set(QTIVA_FLAPIGEN_DEPS
 # --- Test applications ---
 option(QTIVA_BUILD_TEST_APPS "Build test applications for all available Qt installations" OFF)
 if(QTIVA_BUILD_TEST_APPS)
+    include(multibuild_args)
     include(test_apps)
 endif()

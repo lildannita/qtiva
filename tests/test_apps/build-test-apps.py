@@ -22,7 +22,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, Final, List, Optional, Tuple
+from typing import Final, Optional, Tuple
 
 # ---------------------------------------------------------------------------
 # Add tools/ to sys.path so that `buildlib` is importable
@@ -31,8 +31,9 @@ _SCRIPT_DIR = Path(__file__).resolve().parent
 _TOOLS_DIR = _SCRIPT_DIR.parent.parent / "tools"
 sys.path.insert(0, str(_TOOLS_DIR))
 
+from buildlib.cmake import cmake_configure, cmake_build
 from buildlib.log import set_tag, log, warn, die
-from buildlib.platform import detect_host, which, check_required_tools, find_generator
+from buildlib.platform import detect_host, check_required_tools, find_generator
 from buildlib.process import run
 from buildlib.android import (
     resolve_android_sdk,
@@ -64,34 +65,6 @@ QT5_VERSION_MAJOR: Final[int] = 5
 # =============================================================================
 # Build functions
 # =============================================================================
-
-def cmake_configure(
-    source_dir: Path,
-    build_dir: Path,
-    extra_args: List[str],
-    qt6_install: Optional[Path],
-    generator: Optional[str] = None,
-    env: Optional[Dict[str, str]] = None,
-) -> None:
-    cmake = "cmake"
-    if qt6_install:
-        qt_cmake = qt6_install / "bin" / "qt-cmake"
-        if not qt_cmake.is_file():
-            die(f"qt-cmake (Qt6) not found: {qt_cmake}")
-            return None  # unreachable
-        cmake = str(qt_cmake)
-
-    cmd = [cmake, "-S", str(source_dir), "-B", str(build_dir)]
-    if generator:
-        cmd += ["-G", generator]
-    cmd += extra_args
-    run(cmd, env=env)
-
-
-def cmake_build(build_dir: Path, env: Optional[Dict[str, str]] = None) -> None:
-    # Use a single job to avoid parallel Android packaging/Gradle conflicts
-    run(["cmake", "--build", str(build_dir), "--parallel", "1"], env=env)
-
 
 def is_built(build_dir: Path) -> bool:
     bin_dir = build_dir / "bin"
