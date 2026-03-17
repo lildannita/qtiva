@@ -22,7 +22,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Final, Optional, Tuple
+from typing import Optional
 
 # ---------------------------------------------------------------------------
 # Add tools/ to sys.path so that `buildlib` is importable
@@ -31,6 +31,14 @@ _SCRIPT_DIR = Path(__file__).resolve().parent
 _TOOLS_DIR = _SCRIPT_DIR.parent.parent / "tools"
 sys.path.insert(0, str(_TOOLS_DIR))
 
+from buildlib.constants import (
+    REQUIRED_TOOLS,
+    ANDROID_ABIS,
+    ANDROID_NATIVE_API_LEVEL,
+    ANDROID_NDK_VERSION,
+    QT6_VERSION_MAJOR,
+    QT5_VERSION_MAJOR,
+)
 from buildlib.cmake import cmake_configure, cmake_build
 from buildlib.log import set_tag, log, warn, die
 from buildlib.platform import detect_host, check_required_tools, find_generator
@@ -46,21 +54,6 @@ from buildlib.java import JAVA_VERSION_FOR_APPS, find_java_home
 from buildlib.qt import find_qt_installations, qt_major_from_version
 
 set_tag("test_apps")
-
-# =============================================================================
-# Constants
-# =============================================================================
-
-REQUIRED_TOOLS: Final[Tuple[str, ...]] = ("cmake",)
-
-ANDROID_ABIS: Final[Tuple[str, ...]] = ("arm64-v8a", "x86_64")
-
-# These must match the values in CMakePresets.json
-ANDROID_NATIVE_API_LEVEL: Final[str] = "24"
-ANDROID_NDK_VERSION: Final[str] = "25.2.9519653"
-
-QT6_VERSION_MAJOR: Final[int] = 6
-QT5_VERSION_MAJOR: Final[int] = 5
 
 # =============================================================================
 # Build functions
