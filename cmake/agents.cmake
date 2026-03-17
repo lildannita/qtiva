@@ -1,5 +1,3 @@
-set(QTIVA_QT_INSTALLS_DIR "" CACHE PATH "Root directory containing Qt installations")
-
 # Resolve agents output dir: builds/../agents => builds/agents
 # (assumes CMAKE_BINARY_DIR is something like builds/desktop)
 get_filename_component(_BUILDS_ROOT "${CMAKE_BINARY_DIR}" DIRECTORY)
@@ -32,6 +30,14 @@ file(GLOB_RECURSE _AGENT_SOURCES
     "${_AGENT_SRC_DIR}/CMakeLists.txt"
 )
 
+# Agent build type: inherit from the main build, default to RelWithDebInfo
+if(CMAKE_BUILD_TYPE)
+    set(_AGENT_BUILD_TYPE "${CMAKE_BUILD_TYPE}")
+else()
+    set(_AGENT_BUILD_TYPE "RelWithDebInfo")
+endif()
+message(STATUS "Agent build type: ${_AGENT_BUILD_TYPE}")
+
 # Custom command: invoke the Python build script
 add_custom_command(
     OUTPUT "${_AGENTS_STAMP}"
@@ -39,6 +45,7 @@ add_custom_command(
         "${_AGENT_SRC_DIR}/build-agents.py"
         --output-dir "${QTIVA_AGENTS_BUILD_DIR}"
         --source-dir "${_AGENT_SRC_DIR}"
+        --build-type "${_AGENT_BUILD_TYPE}"
         ${MULTIBUILD_ARGS}
     COMMAND ${CMAKE_COMMAND} -E touch "${_AGENTS_STAMP}"
     DEPENDS ${_AGENT_SOURCES}

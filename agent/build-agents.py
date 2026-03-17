@@ -21,10 +21,8 @@ from __future__ import annotations
 
 import argparse
 import shutil
-import subprocess
 import sys
 from pathlib import Path
-from typing import Optional
 
 # ---------------------------------------------------------------------------
 # Add tools/ to sys.path so that `buildlib` is importable
@@ -33,139 +31,26 @@ _SCRIPT_DIR = Path(__file__).resolve().parent
 _TOOLS_DIR = _SCRIPT_DIR.parent / "tools"
 sys.path.insert(0, str(_TOOLS_DIR))
 
-from buildlib.constants import (
-    REQUIRED_TOOLS,
-    ANDROID_ABIS,
-    ANDROID_NATIVE_API_LEVEL,
-    ANDROID_NDK_VERSION,
-    QT6_VERSION_MAJOR,
-    QT5_VERSION_MAJOR,
-)
-from buildlib.log import set_tag, log, warn, die
+from buildlib.constants import REQUIRED_TOOLS
+from buildlib.log import set_tag, log, die
 from buildlib.platform import detect_host, check_required_tools, find_generator
-from buildlib.cmake import cmake_configure, cmake_build, qt_cmake_arg
-from buildlib.android import (
-    resolve_android_sdk,
-    resolve_android_ndk,
-    detect_ndk_version,
-    make_android_env,
-    log_android_env,
-)
-from buildlib.java import JAVA_VERSION_FOR_APPS, find_java_home
-from buildlib.qt import find_qt_installations, qt_major_from_version
+from buildlib.qt import find_qt_installations
+from buildlib.multibuild import add_common_args, resolve_android_env, run_build_loop
 
 set_tag("agents")
 
 # =============================================================================
-# Build functions
+# Agent-specific helpers
 # =============================================================================
 
 def is_built(build_dir: Path) -> bool:
     lib_dir = build_dir / "lib"
     if not lib_dir.is_dir():
         return False
-    # Check for any shared library
     for ext in ("*.so", "*.dylib", "*.dll"):
         if list(lib_dir.glob(ext)):
             return True
     return False
-
-
-def build_desktop(
-    source_dir: Path,
-    output_dir: Path,
-    qt_install: Path,
-    qt_version: str,
-    host_platform: str,
-    host_arch: str,
-    generator: Optional[str],
-    force: bool = False,
-) -> Optional[Path]:
-    qt_major = qt_major_from_version(qt_version)
-    platform_tag = f"{host_platform}-{host_arch}"
-    build_dir = output_dir / f"qt-{qt_version}" / platform_tag
-    qt_cmake_arg_str = qt_cmake_arg(qt_install, qt_major)
-
-    if not force and is_built(build_dir):
-        log(f"Skip (already built): qt-{qt_version}/{platform_tag}")
-        return build_dir
-
-    log(f"Desktop: Qt {qt_version} | {platform_tag}")
-    args = [
-        "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
-        qt_cmake_arg_str,
-    ]
-    cmake_configure(
-        source_dir=source_dir,
-        build_dir=build_dir,
-        extra_args=args,
-        qt6_install=qt_install if qt_major == QT6_VERSION_MAJOR else None,
-        generator=generator,
-    )
-    cmake_build(build_dir)
-
-    return build_dir
-
-
-def build_android(
-    source_dir: Path,
-    output_dir: Path,
-    qt_install: Path,
-    qt_version: str,
-    android_abi: str,
-    android_ndk: Path,
-    android_sdk: Path,
-    java_home: Path,
-    ndk_version: str,
-    generator: Optional[str],
-    force: bool = False,
-) -> Optional[Path]:
-    qt_major = qt_major_from_version(qt_version)
-    platform_tag = f"android-{android_abi}"
-    build_dir = output_dir / f"qt-{qt_version}" / platform_tag
-    qt_cmake_arg_str = qt_cmake_arg(qt_install, qt_major)
-
-    if not force and is_built(build_dir):
-        log(f"Skip (already built): qt-{qt_version}/{platform_tag}")
-        return build_dir
-
-    log(f"Android: Qt {qt_version} | {platform_tag}")
-
-    # Prepare environment for cmake
-    env = make_android_env(android_sdk, android_ndk, java_home)
-    log_android_env(env, f"qt-{qt_version}/{platform_tag}")
-
-    args = [
-        f"-DANDROID_ABI={android_abi}",
-        f"-DANDROID_NATIVE_API_LEVEL={ANDROID_NATIVE_API_LEVEL}",
-        "-DANDROID_STL=c++_shared",
-        "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
-        qt_cmake_arg_str,
-    ]
-
-    if qt_major == QT6_VERSION_MAJOR:
-        args += [
-            f"-DANDROID_SDK_ROOT={android_sdk}",
-            f"-DANDROID_NDK_ROOT={android_ndk}",
-        ]
-        cmake_configure(source_dir, build_dir, args, qt_install, generator, env=env)
-    elif qt_major == QT5_VERSION_MAJOR:
-        toolchain = android_ndk / "build" / "cmake" / "android.toolchain.cmake"
-        if not toolchain.is_file():
-            die(f"NDK toolchain not found: {toolchain}")
-            return None  # unreachable
-        args += [
-            f"-DANDROID_NDK_VERSION={ndk_version}",
-            f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
-            f"-DCMAKE_FIND_ROOT_PATH={qt_install}", # required by CMake for Qt-5.15-Android
-        ]
-        cmake_configure(source_dir, build_dir, args, None, generator, env=env)
-    else:
-        die(f"Unknown Qt major version: {qt_major}")
-
-    cmake_build(build_dir, env=env)
-
-    return build_dir
 
 
 def collect_agents(build_dir: Path, lib_dir: Path) -> None:
@@ -193,59 +78,23 @@ def main() -> None:
         prog="build-agents.py",
         description="Build qtiva agent libraries for all Qt versions and platforms.",
     )
+    add_common_args(parser)
     parser.add_argument(
-        "--qt-installs-dir",
-        type=Path,
-        required=True,
-        help="Root directory containing Qt installations (Qt-5.15.18, Qt-6.8.3, etc.).",
+        "--build-type",
+        default="RelWithDebInfo",
+        choices=["RelWithDebInfo", "Release", "Debug", "MinSizeRel"],
+        help="CMake build type (default: RelWithDebInfo).",
     )
-    parser.add_argument(
-        "--output-dir",
-        type=Path,
-        required=True,
-        help="Output directory for all builds.",
-    )
-    parser.add_argument(
-        "--source-dir",
-        type=Path,
-        default=_SCRIPT_DIR,
-        help="Path to agent source directory (default: directory of this script).",
-    )
-    parser.add_argument(
-        "--android-sdk",
-        type=Path,
-        default=None,
-        help="Android SDK path (or env ANDROID_HOME [or ANDROID_SDK/ANDROID_SDK_ROOT]).",
-    )
-    parser.add_argument(
-        "--android-ndk",
-        type=Path,
-        default=None,
-        help="Android NDK path (or env ANDROID_NDK).",
-    )
-    parser.add_argument(
-        "--java-home",
-        type=Path,
-        default=None,
-        help="JAVA_HOME for OpenJDK 17",
-    )
-    parser.add_argument("--skip-desktop", action="store_true", help="Skip desktop builds")
-    parser.add_argument("--skip-android", action="store_true", help="Skip Android builds")
-    parser.add_argument("--force", action="store_true", help="Rebuild even if already built")
 
     args = parser.parse_args()
 
-    source_dir = args.source_dir.resolve()
+    source_dir = (args.source_dir or _SCRIPT_DIR).resolve()
     output_dir = args.output_dir.resolve()
 
     if not source_dir.is_dir():
         die(f"Source directory does not exist: {source_dir}")
 
     output_dir.mkdir(parents=True, exist_ok=True)
-
-    # Final collected libraries go here
-    lib_dir = output_dir / "lib"
-    lib_dir.mkdir(parents=True, exist_ok=True)
 
     check_required_tools(REQUIRED_TOOLS)
 
@@ -259,103 +108,34 @@ def main() -> None:
     if not qt_installs:
         die(f"No Qt installations found in: {args.qt_installs_dir}")
 
-    # --- Android SDK/NDK/Java -------------------------------------------------
-    android_sdk: Optional[Path] = None
-    android_ndk: Optional[Path] = None
-    java_home: Optional[Path] = None
-    ndk_version = ANDROID_NDK_VERSION
+    skip_android, android_env = resolve_android_env(
+        args.skip_android, qt_installs, args.android_sdk, args.android_ndk, args.java_home,
+    )
 
-    if not args.skip_android:
-        has_android_qt = any("android" in installs for installs in qt_installs.values())
-        if not has_android_qt:
-            log("No Qt Android installations found - skipping Android builds")
-            args.skip_android = True
+    # Final collected libraries go here
+    lib_dir = output_dir / "lib"
+    lib_dir.mkdir(parents=True, exist_ok=True)
 
-    if not args.skip_android:
-        try:
-            android_sdk = resolve_android_sdk(args.android_sdk)
-        except SystemExit:
-            warn("Android SDK not found - skipping Android builds")
-            args.skip_android = True
+    def on_built(build_dir: Path, qt_version: str, platform_tag: str) -> None:
+        collect_agents(build_dir, lib_dir)
 
-    if not args.skip_android:
-        try:
-            android_ndk = resolve_android_ndk(args.android_ndk)
-        except SystemExit:
-            warn("Android NDK not found - skipping Android builds")
-            args.skip_android = True
+    run_build_loop(
+        source_dir=source_dir,
+        output_dir=output_dir,
+        qt_installs=qt_installs,
+        android_env=android_env,
+        host_platform=host_platform,
+        host_arch=host_arch,
+        generator=generator,
+        cmake_build_type=args.build_type,
+        force=args.force,
+        skip_desktop=args.skip_desktop,
+        skip_android=skip_android,
+        is_built_fn=is_built,
+        on_desktop_built=on_built,
+        on_android_built=on_built,
+    )
 
-    if not args.skip_android and android_ndk:
-        ndk_version = detect_ndk_version(android_ndk)
-        log(f"Android SDK: {android_sdk}")
-        log(f"Android NDK: {android_ndk} (version {ndk_version})")
-
-        try:
-            java_home = find_java_home(JAVA_VERSION_FOR_APPS, args.java_home)
-            log(f"Java home: {java_home}")
-        except SystemExit:
-            warn("Java 17 not found - skipping Android builds")
-            args.skip_android = True
-
-    # --- Build loop -----------------------------------------------------------
-    for qt_version, installs in sorted(qt_installs.items()):
-        # Desktop build
-        if not args.skip_desktop:
-            desktop_install = installs.get("desktop")
-            if not desktop_install:
-                warn(f"No desktop install for Qt {qt_version} - skipping")
-            else:
-                try:
-                    bd = build_desktop(
-                        source_dir=source_dir,
-                        output_dir=output_dir,
-                        qt_install=desktop_install,
-                        qt_version=qt_version,
-                        host_platform=host_platform,
-                        host_arch=host_arch,
-                        generator=generator,
-                        force=args.force,
-                    )
-                    if bd:
-                        collect_agents(bd, lib_dir)
-                except subprocess.CalledProcessError as e:
-                    warn(f"Desktop build failed for Qt {qt_version}: {e}")
-
-        # Android builds
-        qt_major = qt_major_from_version(qt_version)
-        if not args.skip_android:
-            for abi in ANDROID_ABIS:
-                if qt_major == QT6_VERSION_MAJOR:
-                    android_install = installs.get(f"android-{abi}")
-                elif qt_major == QT5_VERSION_MAJOR:
-                    android_install = installs.get("android")
-                else:
-                    die(f"Unknown Qt major version: {qt_major}")
-
-                if not android_install:
-                    warn(f"No Android install for Qt {qt_version} / {abi} - skipping")
-                    continue
-
-                try:
-                    bd = build_android(
-                        source_dir=source_dir,
-                        output_dir=output_dir,
-                        qt_install=android_install,
-                        qt_version=qt_version,
-                        android_abi=abi,
-                        android_ndk=android_ndk,
-                        android_sdk=android_sdk,
-                        java_home=java_home,
-                        ndk_version=ndk_version,
-                        generator=generator,
-                        force=args.force,
-                    )
-                    if bd:
-                        collect_agents(bd, lib_dir)
-                except subprocess.CalledProcessError as e:
-                    warn(f"Android build failed for Qt {qt_version} / {abi}: {e}")
-
-    log("Done.")
     log(f"Agent libraries in: {lib_dir}")
 
 
