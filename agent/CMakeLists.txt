@@ -1,0 +1,117 @@
+cmake_minimum_required(VERSION 3.21 FATAL_ERROR)
+
+project(qtiva_agent LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# By default hiding all symbols
+set(CMAKE_C_VISIBILITY_PRESET hidden)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN true)
+
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
+foreach(CFG IN ITEMS DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
+    string(TOUPPER ${CFG} CFG_UP)
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_${CFG_UP} "${CMAKE_BINARY_DIR}/lib")
+endforeach()
+
+# Qt built from source - no MaintenanceTool available
+set(QT_CREATOR_SKIP_MAINTENANCE_TOOL_PROVIDER ON)
+
+find_package(Qt6 QUIET CONFIG
+    PATHS "${CMAKE_PREFIX_PATH}"
+    NO_DEFAULT_PATH
+    COMPONENTS Core
+)
+if(NOT Qt6_FOUND)
+    find_package(Qt5 5.15 QUIET CONFIG
+        PATHS "${CMAKE_PREFIX_PATH}"
+        NO_DEFAULT_PATH
+        COMPONENTS Core
+    )
+endif()
+
+if(Qt6_FOUND)
+    set(QT_VERSION_MAJOR 6)
+    message(STATUS "Found Qt 6 (${Qt6_VERSION})")
+    find_package(Qt6 REQUIRED CONFIG
+        PATHS "${CMAKE_PREFIX_PATH}"
+        NO_DEFAULT_PATH
+        COMPONENTS Core Widgets Quick
+    )
+    set(_QT_VERSION "${Qt6_VERSION}")
+elseif(Qt5_FOUND)
+    set(QT_VERSION_MAJOR 5)
+    message(STATUS "Found Qt 5 (${Qt5_VERSION})")
+    find_package(Qt5 5.15 REQUIRED CONFIG
+        PATHS "${CMAKE_PREFIX_PATH}"
+        NO_DEFAULT_PATH
+        COMPONENTS Core Widgets Quick
+    )
+    set(_QT_VERSION "${Qt5_VERSION}")
+else()
+    message(FATAL_ERROR "Qt not found")
+endif()
+
+# Platform
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(_PLATFORM "linux")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    set(_PLATFORM "macos")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+    set(_PLATFORM "windows")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Android")
+    set(_PLATFORM "android")
+else()
+    message(FATAL_ERROR "Unsupported platform: ${CMAKE_SYSTEM_NAME}")
+endif()
+
+# Architecture
+if(_PLATFORM STREQUAL "android")
+    if(NOT ANDROID_ABI)
+        message(FATAL_ERROR "ANDROID_ABI is not set for Android build")
+    endif()
+    set(_ARCH "${ANDROID_ABI}")
+else()
+    # Desktop: normalize CMAKE_SYSTEM_PROCESSOR
+    set(_RAW_ARCH "${CMAKE_SYSTEM_PROCESSOR}")
+    string(TOLOWER "${_RAW_ARCH}" _RAW_ARCH_LOWER)
+    if(_RAW_ARCH_LOWER MATCHES "^(x86_64|amd64)$")
+        set(_ARCH "x86_64")
+    elseif(_RAW_ARCH_LOWER MATCHES "^(aarch64|arm64)$")
+        set(_ARCH "arm64")
+    else()
+        set(_ARCH "${_RAW_ARCH_LOWER}")
+    endif()
+endif()
+
+# Qt version tag: qt{major}{minor}
+string(REGEX MATCH "^([0-9]+)\\.([0-9]+)" _QT_VER_MATCH "${_QT_VERSION}")
+set(_QT_TAG "qt${CMAKE_MATCH_1}${CMAKE_MATCH_2}")
+
+set(_LIB_SUFFIX "${_PLATFORM}-${_ARCH}-${_QT_TAG}")
+message(STATUS "Agent library suffix: ${_LIB_SUFFIX}")
+
+
+# Agent shared library
+add_library(qtiva_agent SHARED
+    probe/hooks.cpp
+)
+
+target_link_libraries(qtiva_agent PRIVATE
+    Qt${QT_VERSION_MAJOR}::Core
+    Qt${QT_VERSION_MAJOR}::CorePrivate # needed for <private/qhooks_p.h>
+    Qt${QT_VERSION_MAJOR}::Widgets
+    Qt${QT_VERSION_MAJOR}::Quick
+)
+
+# Output: [lib]qtiva-agent-{platform}-{arch}-qt{major}{minor}.{ext}
+set_target_properties(qtiva_agent PROPERTIES
+    OUTPUT_NAME "qtiva-agent-${_LIB_SUFFIX}"
+)
+# Qt5 Android appends _<ABI> to SUFFIX - override it
+if(_PLATFORM STREQUAL "android" AND QT_VERSION_MAJOR EQUAL 5)
+    set_target_properties(qtiva_agent PROPERTIES SUFFIX ".so")
+endif()
