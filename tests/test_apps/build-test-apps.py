@@ -69,10 +69,19 @@ def cmake_configure(
     source_dir: Path,
     build_dir: Path,
     extra_args: List[str],
+    qt6_install: Optional[Path],
     generator: Optional[str] = None,
     env: Optional[Dict[str, str]] = None,
 ) -> None:
-    cmd = ["cmake", "-S", str(source_dir), "-B", str(build_dir)]
+    cmake = "cmake"
+    if qt6_install:
+        qt_cmake = qt6_install / "bin" / "qt-cmake"
+        if not qt_cmake.is_file():
+            die(f"qt-cmake (Qt6) not found: {qt_cmake}")
+            return None  # unreachable
+        cmake = str(qt_cmake)
+
+    cmd = [cmake, "-S", str(source_dir), "-B", str(build_dir)]
     if generator:
         cmd += ["-G", generator]
     cmd += extra_args
@@ -120,21 +129,15 @@ def build_desktop(
     ]
 
     if qt_major == QT6_VERSION_MAJOR:
-        qt6_toolchain = qt_install / "lib" / "cmake" / "Qt6" / "qt.toolchain.cmake"
-        if not qt6_toolchain.is_file():
-            warn(f"Qt6 toolchain not found: {qt6_toolchain}")
-            return None
-        args += [
-            f"-DCMAKE_TOOLCHAIN_FILE={qt6_toolchain}"
-        ]
+        cmake_configure(source_dir, build_dir, args, qt_install, generator)
     elif qt_major == QT5_VERSION_MAJOR:
         args += [
             f"-DCMAKE_PREFIX_PATH={qt_install}",
         ]
+        cmake_configure(source_dir, build_dir, args, None, generator)
     else:
         die(f"Unknown Qt major version: {qt_major}")
 
-    cmake_configure(source_dir, build_dir, args, generator)
     cmake_build(build_dir)
     return build_dir
 
@@ -162,41 +165,38 @@ def build_android(
 
     log(f"Android: Qt {qt_version} | {platform_tag}")
 
-    toolchain = android_ndk / "build" / "cmake" / "android.toolchain.cmake"
-    if not toolchain.is_file():
-        warn(f"NDK toolchain not found: {toolchain} - skipping {platform_tag}")
-        return None
-
     # Prepare environment for cmake + subsequent Gradle (androiddeployqt)
     env = make_android_env(android_sdk, android_ndk, java_home)
     log_android_env(env, f"qt-{qt_version}/{platform_tag}")
 
     args = [
         f"-DANDROID_ABI={android_abi}",
-        f"-DANDROID_NDK_VERSION={ndk_version}",
         f"-DANDROID_NATIVE_API_LEVEL={ANDROID_NATIVE_API_LEVEL}",
         "-DANDROID_STL=c++_shared",
-        "-DAPK_BUILD_TYPE=debug",
         "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
-        f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
     ]
 
     if qt_major == QT6_VERSION_MAJOR:
-        qt6_toolchain = qt_install / "lib" / "cmake" / "Qt6" / "qt.toolchain.cmake"
-        if not qt6_toolchain.is_file():
-            warn(f"Qt6 toolchain not found: {qt6_toolchain}")
-            return None
         args += [
-            f"-DCMAKE_TOOLCHAIN_FILE={qt6_toolchain}"
+            f"-DANDROID_SDK_ROOT={android_sdk}",
+            f"-DANDROID_NDK_ROOT={android_ndk}",
         ]
+        cmake_configure(source_dir, build_dir, args, qt_install, generator, env=env)
     elif qt_major == QT5_VERSION_MAJOR:
+        toolchain = android_ndk / "build" / "cmake" / "android.toolchain.cmake"
+        if not toolchain.is_file():
+            die(f"NDK toolchain not found: {toolchain}")
+            return None # unreachable
         args += [
+            f"-DANDROID_NDK_VERSION={ndk_version}",
+            f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
             f"-DCMAKE_FIND_ROOT_PATH={qt_install}",
+            "-DAPK_BUILD_TYPE=debug",
         ]
+        cmake_configure(source_dir, build_dir, args, None, generator, env=env)
     else:
         die(f"Unknown Qt major version: {qt_major}")
 
-    cmake_configure(source_dir, build_dir, args, generator, env=env)
     cmake_build(build_dir, env=env)
     return build_dir
 
