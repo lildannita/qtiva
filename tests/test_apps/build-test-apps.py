@@ -71,7 +71,7 @@ def is_built(build_dir: Path) -> bool:
     if bin_dir.is_dir() and any(bin_dir.iterdir()):
         return True
     # For Android: check if any APK exists
-    apk_dir = build_dir / "bin"
+    apk_dir = build_dir / "apk"
     if apk_dir.is_dir() and apk_dir.rglob("*.apk"):
         return True
     return False
