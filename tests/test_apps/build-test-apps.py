@@ -39,10 +39,9 @@ from buildlib.constants import (
     QT6_VERSION_MAJOR,
     QT5_VERSION_MAJOR,
 )
-from buildlib.cmake import cmake_configure, cmake_build
+from buildlib.cmake import cmake_configure, cmake_build, qt_cmake_arg
 from buildlib.log import set_tag, log, warn, die
 from buildlib.platform import detect_host, check_required_tools, find_generator
-from buildlib.process import run
 from buildlib.android import (
     resolve_android_sdk,
     resolve_android_ndk,
@@ -83,28 +82,26 @@ def build_desktop(
     qt_major = qt_major_from_version(qt_version)
     platform_tag = f"{host_platform}-{host_arch}"
     build_dir = output_dir / f"qt-{qt_version}" / platform_tag
+    qt_cmake_arg_str = qt_cmake_arg(qt_install, qt_major)
 
     if not force and is_built(build_dir):
         log(f"Skip (already built): qt-{qt_version}/{platform_tag}")
         return build_dir
 
     log(f"Desktop: Qt {qt_version} | {platform_tag}")
-
     args = [
         "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
+        qt_cmake_arg_str,
     ]
-
-    if qt_major == QT6_VERSION_MAJOR:
-        cmake_configure(source_dir, build_dir, args, qt_install, generator)
-    elif qt_major == QT5_VERSION_MAJOR:
-        args += [
-            f"-DCMAKE_PREFIX_PATH={qt_install}",
-        ]
-        cmake_configure(source_dir, build_dir, args, None, generator)
-    else:
-        die(f"Unknown Qt major version: {qt_major}")
-
+    cmake_configure(
+        source_dir=source_dir,
+        build_dir=build_dir,
+        extra_args=args,
+        qt6_install=qt_install if qt_major == QT6_VERSION_MAJOR else None,
+        generator=generator,
+    )
     cmake_build(build_dir)
+
     return build_dir
 
 
@@ -124,6 +121,7 @@ def build_android(
     qt_major = qt_major_from_version(qt_version)
     platform_tag = f"android-{android_abi}"
     build_dir = output_dir / f"qt-{qt_version}" / platform_tag
+    qt_cmake_arg_str = qt_cmake_arg(qt_install, qt_major)
 
     if not force and is_built(build_dir):
         log(f"Skip (already built): qt-{qt_version}/{platform_tag}")
@@ -140,6 +138,7 @@ def build_android(
         f"-DANDROID_NATIVE_API_LEVEL={ANDROID_NATIVE_API_LEVEL}",
         "-DANDROID_STL=c++_shared",
         "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
+        qt_cmake_arg_str,
     ]
 
     if qt_major == QT6_VERSION_MAJOR:
@@ -156,7 +155,7 @@ def build_android(
         args += [
             f"-DANDROID_NDK_VERSION={ndk_version}",
             f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
-            f"-DCMAKE_FIND_ROOT_PATH={qt_install}",
+            f"-DCMAKE_FIND_ROOT_PATH={qt_install}", # required by CMake for Qt-5.15-Android
             "-DAPK_BUILD_TYPE=debug",
         ]
         cmake_configure(source_dir, build_dir, args, None, generator, env=env)
@@ -164,6 +163,7 @@ def build_android(
         die(f"Unknown Qt major version: {qt_major}")
 
     cmake_build(build_dir, env=env)
+
     return build_dir
 
 

@@ -5,8 +5,32 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from buildlib.constants import (QT5_VERSION_MAJOR, QT6_VERSION_MAJOR)
 from buildlib.log import die
 from buildlib.process import run
+
+
+def qt_cmake_dir(qt_install: Path, qt_major: int) -> Path:
+    if qt_major != QT6_VERSION_MAJOR and qt_major != QT5_VERSION_MAJOR:
+        die(f"Unknown Qt major version: {qt_major}")
+        return # unreachable
+
+    qt_cmake_dir = qt_install / "lib" / "cmake" / f"Qt{qt_major}"
+
+    qt_cmake_candidates = (
+        qt_cmake_dir / f"qt{qt_major}-config.cmake",
+        qt_cmake_dir / f"Qt{qt_major}Config.cmake"
+    )
+    if not any(p.is_file() for p in qt_cmake_candidates):
+        die(f"Qt CMake config not found in {qt_cmake_dir}")
+        return # unreachable
+
+    return qt_cmake_dir
+
+
+def qt_cmake_arg(qt_install: Path, qt_major: int) -> str:
+    qt_cmake_dir_path = str(qt_cmake_dir(qt_install, qt_major))
+    return f"-DQt{qt_major}_DIR={qt_cmake_dir_path}"
 
 
 def cmake_configure(

@@ -23,19 +23,35 @@ endforeach()
 # Qt built from source - no MaintenanceTool available
 set(QT_CREATOR_SKIP_MAINTENANCE_TOOL_PROVIDER ON)
 
-find_package(Qt6 COMPONENTS Core QUIET)
+find_package(Qt6 QUIET CONFIG
+    PATHS "${CMAKE_PREFIX_PATH}"
+    NO_DEFAULT_PATH
+    COMPONENTS Core
+)
 if(NOT Qt6_FOUND)
-    find_package(Qt5 5.15 COMPONENTS Core QUIET)
+    find_package(Qt5 5.15 QUIET CONFIG
+        PATHS "${CMAKE_PREFIX_PATH}"
+        NO_DEFAULT_PATH
+        COMPONENTS Core
+    )
 endif()
 
 if(Qt6_FOUND)
     set(QT_VERSION_MAJOR 6)
     message(STATUS "Found Qt 6 (${Qt6_VERSION})")
-    find_package(Qt6 REQUIRED COMPONENTS Core Widgets Quick)
+    find_package(Qt6 REQUIRED CONFIG
+        PATHS "${CMAKE_PREFIX_PATH}"
+        NO_DEFAULT_PATH
+        COMPONENTS Core Widgets Quick
+    )
 elseif(Qt5_FOUND)
     set(QT_VERSION_MAJOR 5)
     message(STATUS "Found Qt 5 (${Qt5_VERSION})")
-    find_package(Qt5 5.15 REQUIRED COMPONENTS Core Widgets Quick)
+    find_package(Qt5 5.15 REQUIRED CONFIG
+        PATHS "${CMAKE_PREFIX_PATH}"
+        NO_DEFAULT_PATH
+        COMPONENTS Core Widgets Quick
+    )
 
     # For Qt5 Android builds: use QtAndroidCMake from 3rdparty
     if(ANDROID)
