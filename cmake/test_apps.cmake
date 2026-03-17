@@ -1,11 +1,6 @@
-# Resolve test_apps output dir: builds/../test_apps => builds/test_apps
-# (assumes CMAKE_BINARY_DIR is something like builds/desktop)
-get_filename_component(_BUILDS_ROOT "${CMAKE_BINARY_DIR}" DIRECTORY)
-set(QTIVA_TEST_APPS_BUILD_DIR "${_BUILDS_ROOT}/test_apps"
+# Test apps build output: {CMAKE_BINARY_DIR}/test_apps
+set(QTIVA_TEST_APPS_BUILD_DIR "${CMAKE_BINARY_DIR}/test_apps"
     CACHE PATH "Output directory for test app builds")
-get_filename_component(QTIVA_TEST_APPS_BUILD_DIR
-    "${QTIVA_TEST_APPS_BUILD_DIR}" ABSOLUTE)
-unset(_BUILDS_ROOT)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 

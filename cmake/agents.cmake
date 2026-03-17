@@ -1,11 +1,6 @@
-# Resolve agents output dir: builds/../agents => builds/agents
-# (assumes CMAKE_BINARY_DIR is something like builds/desktop)
-get_filename_component(_BUILDS_ROOT "${CMAKE_BINARY_DIR}" DIRECTORY)
-set(QTIVA_AGENTS_BUILD_DIR "${_BUILDS_ROOT}/agents"
+# Agents build output: {CMAKE_BINARY_DIR}/agents
+set(QTIVA_AGENTS_BUILD_DIR "${CMAKE_BINARY_DIR}/agents"
     CACHE PATH "Output directory for agent builds")
-get_filename_component(QTIVA_AGENTS_BUILD_DIR
-    "${QTIVA_AGENTS_BUILD_DIR}" ABSOLUTE)
-unset(_BUILDS_ROOT)
 
 set(QTIVA_AGENTS_LIB_DIR "${QTIVA_AGENTS_BUILD_DIR}/lib")
 
