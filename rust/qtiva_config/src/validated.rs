@@ -1,9 +1,8 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Duration;
-use strum::{AsRefStr, EnumIter, IntoEnumIterator};
 
-use crate::{constants::TextIndexBehavior, ConfigError};
+use crate::constants::{Platform, TextIndexBehavior};
 
 // ==========================================================================
 // CLI types
@@ -21,53 +20,6 @@ pub enum LaunchMode {
 pub struct ParsedArgs {
     pub config_path: String,
     pub mode: LaunchMode,
-}
-
-// ==========================================================================
-// Platform (TODO: перенести в constants)
-// ==========================================================================
-
-/// Known target platform.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter, AsRefStr)]
-pub enum Platform {
-    #[strum(serialize = "linux")]
-    Linux,
-    #[strum(serialize = "macos")]
-    MacOS,
-    #[strum(serialize = "windows")]
-    Windows,
-    #[strum(serialize = "android")]
-    Android,
-}
-
-impl Platform {
-    pub(crate) fn parse(app_id: &str, profile: &str) -> Result<Self, ConfigError> {
-        for platform in Platform::iter() {
-            let prefix = platform.as_ref();
-
-            if profile == prefix {
-                return Ok(platform);
-            }
-
-            if let Some(rest) = profile.strip_prefix(prefix) {
-                if !rest.starts_with('-') {
-                    continue;
-                }
-                if rest == "-" {
-                    return Err(ConfigError::EmptyProfileSuffix {
-                        app_id: app_id.into(),
-                        profile: profile.into(),
-                    });
-                }
-                return Ok(platform);
-            }
-        }
-
-        Err(ConfigError::UnknownProfilePlatform {
-            app_id: app_id.into(),
-            profile: profile.into(),
-        })
-    }
 }
 
 // ==========================================================================
@@ -169,6 +121,7 @@ pub struct ProjectContext {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ConfigError;
 
     #[test]
     fn ok_profiles() {

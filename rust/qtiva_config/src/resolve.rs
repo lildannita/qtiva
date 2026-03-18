@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::{
+    constants::Platform,
     env_subst::*,
     error::ConfigError,
     raw::{
@@ -8,7 +9,7 @@ use crate::{
         RawRecordSection,
     },
     validated::{
-        AndroidProfile, DesktopProfile, Platform, ProfileKind, ValidatedApp, ValidatedConfig,
+        AndroidProfile, DesktopProfile, ProfileKind, ValidatedApp, ValidatedConfig,
         ValidatedPlaybackProfile, ValidatedProfile, ValidatedRecordProfile,
     },
 };

@@ -1,5 +1,6 @@
 use serde::{de::Error as _, Deserialize, Deserializer};
 use std::time::Duration;
+use strum::{AsRefStr, EnumIter, IntoEnumIterator};
 
 use crate::ConfigError;
 
@@ -85,6 +86,49 @@ impl TextIndexBehavior {
         let opt = Option::<String>::deserialize(de)?;
         opt.map(|s| Self::parse(&s).map_err(D::Error::custom))
             .transpose()
+    }
+}
+
+/// Known target platform.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter, AsRefStr)]
+pub enum Platform {
+    #[strum(serialize = "linux")]
+    Linux,
+    #[strum(serialize = "macos")]
+    MacOS,
+    #[strum(serialize = "windows")]
+    Windows,
+    #[strum(serialize = "android")]
+    Android,
+}
+
+impl Platform {
+    pub(crate) fn parse(app_id: &str, profile: &str) -> Result<Self, ConfigError> {
+        for platform in Platform::iter() {
+            let prefix = platform.as_ref();
+
+            if profile == prefix {
+                return Ok(platform);
+            }
+
+            if let Some(rest) = profile.strip_prefix(prefix) {
+                if !rest.starts_with('-') {
+                    continue;
+                }
+                if rest == "-" {
+                    return Err(ConfigError::EmptyProfileSuffix {
+                        app_id: app_id.into(),
+                        profile: profile.into(),
+                    });
+                }
+                return Ok(platform);
+            }
+        }
+
+        Err(ConfigError::UnknownProfilePlatform {
+            app_id: app_id.into(),
+            profile: profile.into(),
+        })
     }
 }
 
