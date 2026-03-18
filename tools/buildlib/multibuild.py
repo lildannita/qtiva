@@ -98,6 +98,12 @@ def add_common_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--skip-desktop", action="store_true", help="Skip desktop builds")
     parser.add_argument("--skip-android", action="store_true", help="Skip Android builds")
     parser.add_argument("--force", action="store_true", help="Rebuild even if already built")
+    parser.add_argument(
+        "--quiet",
+        action="store_true",
+        default=False,
+        help="Run commands in quiet mode",
+    )
 
 
 # =============================================================================

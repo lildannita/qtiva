@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from buildlib.constants import REQUIRED_TOOLS
 from buildlib.log import set_tag, log, die
 from buildlib.platform import detect_host, check_required_tools, find_generator
+from buildlib.process import set_quiet
 from buildlib.qt import find_qt_installations
 from buildlib.multibuild import add_common_args, resolve_android_env, run_build_loop
 
@@ -82,6 +83,8 @@ def main() -> None:
     add_common_args(parser)
 
     args = parser.parse_args()
+
+    set_quiet(args.quiet)
 
     source_dir = args.source_dir.resolve()
     output_dir = args.output_dir.resolve()
