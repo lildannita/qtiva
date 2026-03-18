@@ -24,12 +24,8 @@ import shutil
 import sys
 from pathlib import Path
 
-# ---------------------------------------------------------------------------
-# Add tools/ to sys.path so that `buildlib` is importable
-# ---------------------------------------------------------------------------
-_SCRIPT_DIR = Path(__file__).resolve().parent
-_TOOLS_DIR = _SCRIPT_DIR.parent / "tools"
-sys.path.insert(0, str(_TOOLS_DIR))
+# Make `buildlib` importable.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from buildlib.constants import REQUIRED_TOOLS
 from buildlib.log import set_tag, log, die
@@ -88,7 +84,7 @@ def main() -> None:
 
     args = parser.parse_args()
 
-    source_dir = (args.source_dir or _SCRIPT_DIR).resolve()
+    source_dir = args.source_dir.resolve()
     output_dir = args.output_dir.resolve()
 
     if not source_dir.is_dir():

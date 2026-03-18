@@ -24,10 +24,10 @@ file(GLOB_RECURSE _TEST_APPS_SOURCES
 add_custom_command(
     OUTPUT "${_TEST_APPS_STAMP}"
     COMMAND ${Python3_EXECUTABLE}
-        "${_TEST_APPS_SRC_DIR}/build-test-apps.py"
+        "${QTIVA_TOOLS_DIR}/build-test-apps.py"
         --output-dir "${QTIVA_TEST_APPS_BUILD_DIR}"
         --source-dir "${_TEST_APPS_SRC_DIR}"
-        ${MULTIBUILD_ARGS}
+        ${QTIVA_MULTIBUILD_ARGS}
     COMMAND ${CMAKE_COMMAND} -E touch "${_TEST_APPS_STAMP}"
     DEPENDS ${_TEST_APPS_SOURCES}
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"

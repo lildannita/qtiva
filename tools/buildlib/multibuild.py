@@ -74,7 +74,7 @@ def add_common_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--source-dir",
         type=Path,
-        default=None,
+        required=True,
         help="Path to source directory (default: directory of the calling script).",
     )
     parser.add_argument(

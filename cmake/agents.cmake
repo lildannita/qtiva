@@ -37,11 +37,11 @@ message(STATUS "Agent build type: ${_AGENT_BUILD_TYPE}")
 add_custom_command(
     OUTPUT "${_AGENTS_STAMP}"
     COMMAND ${Python3_EXECUTABLE}
-        "${_AGENT_SRC_DIR}/build-agents.py"
+        "${QTIVA_TOOLS_DIR}/build-agents.py"
         --output-dir "${QTIVA_AGENTS_BUILD_DIR}"
         --source-dir "${_AGENT_SRC_DIR}"
         --build-type "${_AGENT_BUILD_TYPE}"
-        ${MULTIBUILD_ARGS}
+        ${QTIVA_MULTIBUILD_ARGS}
     COMMAND ${CMAKE_COMMAND} -E touch "${_AGENTS_STAMP}"
     DEPENDS ${_AGENT_SOURCES}
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
