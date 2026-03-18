@@ -107,9 +107,8 @@ def main() -> None:
         args.skip_android, qt_installs, args.android_sdk, args.android_ndk, args.java_home,
     )
 
-    def on_android_built(build_dir: Path, qt_version: str, platform_tag: str) -> None:
-        abi = platform_tag.removeprefix("android-")
-        collect_apks(build_dir, output_dir, qt_version, abi)
+    def on_android_built(build_dir: Path, qt_version: str, platform: str, arch: str) -> None:
+        collect_apks(build_dir, output_dir, qt_version, arch)
 
     run_build_loop(
         source_dir=source_dir,

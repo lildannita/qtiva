@@ -39,8 +39,8 @@ from buildlib.qt import find_qt_installations, qt_major_from_version
 # Types
 # =============================================================================
 
-# Callback: (build_dir, qt_version, platform_tag) -> None
-PostBuildFn = Callable[[Path, str, str], None]
+# Callback: (build_dir, qt_version, platform, arch) -> None
+PostBuildFn = Callable[[Path, str, str, str], None]
 
 # Callback: (build_dir) -> bool
 IsBuiltFn = Callable[[Path], bool]
@@ -302,8 +302,7 @@ def run_build_loop(
                         force=force,
                     )
                     if bd and on_desktop_built:
-                        platform_tag = f"{host_platform}-{host_arch}"
-                        on_desktop_built(bd, qt_version, platform_tag)
+                        on_desktop_built(bd, qt_version, host_platform, host_arch)
                 except subprocess.CalledProcessError as e:
                     warn(f"Desktop build failed for Qt {qt_version}: {e}")
 
@@ -337,8 +336,7 @@ def run_build_loop(
                         force=force,
                     )
                     if bd and on_android_built:
-                        platform_tag = f"android-{abi}"
-                        on_android_built(bd, qt_version, platform_tag)
+                        on_android_built(bd, qt_version, "android", abi)
                 except subprocess.CalledProcessError as e:
                     warn(f"Android build failed for Qt {qt_version} / {abi}: {e}")
 

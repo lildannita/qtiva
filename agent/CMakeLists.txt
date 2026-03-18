@@ -107,9 +107,10 @@ target_link_libraries(qtiva_agent PRIVATE
     Qt${QT_VERSION_MAJOR}::Quick
 )
 
-# Output: [lib]qtiva-agent-{platform}-{arch}-qt{major}{minor}.{ext}
+# Output: [lib]qtiva-agent.{ext} (platform/arch/Qt version is encoded in the
+# pack directory name, not the library name)
 set_target_properties(qtiva_agent PROPERTIES
-    OUTPUT_NAME "qtiva-agent-${_LIB_SUFFIX}"
+    OUTPUT_NAME "qtiva-agent"
 )
 # Qt5 Android appends _<ABI> to SUFFIX - override it
 if(_PLATFORM STREQUAL "android" AND QT_VERSION_MAJOR EQUAL 5)
