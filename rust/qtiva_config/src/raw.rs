@@ -37,8 +37,6 @@ pub(crate) struct RawApp {
 #[serde(deny_unknown_fields)]
 pub(crate) struct RawProfile {
     pub path: Option<String>,
-    // TODO.later: нужно сделать возможным установку `qt_libs` на более верхнем уровне
-    pub qt_libs: Option<String>,
     #[serde(default)]
     pub env: BTreeMap<String, String>,
 

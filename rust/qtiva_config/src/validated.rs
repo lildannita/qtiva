@@ -55,7 +55,6 @@ pub enum ProfileKind {
 pub struct ValidatedProfile {
     pub platform: Platform,
     pub kind: ProfileKind,
-    pub qt_libs: Option<PathBuf>,
 }
 
 /// Resolved application entry.

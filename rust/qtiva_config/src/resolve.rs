@@ -137,7 +137,6 @@ fn resolve_profile(
 
     let top_level_info = Some((app_id, name));
     let profile_env = substitute_section(app_env, &raw.env, top_level_info)?;
-    let qt_libs = substitute_opt_path(raw.qt_libs.as_deref(), &profile_env, top_level_info)?;
 
     let subst = |s: &str| -> Result<String, ConfigError> {
         substitute_str(s, &profile_env, top_level_info)
@@ -202,11 +201,7 @@ fn resolve_profile(
         })
     };
 
-    Ok(ValidatedProfile {
-        platform,
-        kind,
-        qt_libs,
-    })
+    Ok(ValidatedProfile { platform, kind })
 }
 
 // ==========================================================================
@@ -488,10 +483,6 @@ impl CopyOfMerge for RawApp {
                     if let Some(parent_profile) = merged.get(name) {
                         let merged_profile = RawProfile {
                             path: inherit_opt_cloned!(child_profile.path, parent_profile.path),
-                            qt_libs: inherit_opt_cloned!(
-                                child_profile.qt_libs,
-                                parent_profile.qt_libs
-                            ),
                             env: merged_env!(child_profile.env, parent_profile.env),
                             working_dir: inherit_opt_cloned!(
                                 child_profile.working_dir,

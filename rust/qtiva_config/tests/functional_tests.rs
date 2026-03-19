@@ -317,8 +317,13 @@ apps:
 #[test]
 fn dotenv_provides_variables() {
     let config = parse_and_validate_config(&tests_data!("dotenv_dir/dotenv_config.yml")).unwrap();
-    let linux = config.apps[0].profiles.get("linux").unwrap();
-    assert_eq!(linux.qt_libs, Some(PathBuf::from("/from/dotenv/qt/lib")));
+    let profile = &config.apps[0].profiles.get("linux").unwrap().kind;
+    match profile {
+        ProfileKind::Desktop(desktop) => {
+            assert_eq!(desktop.path, PathBuf::from("/from/dotenv/builds/linux/app"));
+        }
+        _ => unreachable!(),
+    }
 }
 
 // ==========================================================================

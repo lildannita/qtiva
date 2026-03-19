@@ -6,4 +6,3 @@ apps:
     profiles:
       linux:
         path: ${DOTENV_BUILD}/linux/app
-        qt_libs: ${DOTENV_QT}/lib
