@@ -306,7 +306,13 @@ apps:
         path: ${MY_VAR}/bin
 "#;
     let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
-    let linux = config.apps[0].profiles.get("linux").unwrap();
+    let linux = config
+        .apps
+        .get("app1")
+        .unwrap()
+        .profiles
+        .get("linux")
+        .unwrap();
     if let ProfileKind::Desktop(ref d) = linux.kind {
         assert_eq!(d.path, PathBuf::from("app_value/bin"));
     } else {
@@ -317,7 +323,14 @@ apps:
 #[test]
 fn dotenv_provides_variables() {
     let config = parse_and_validate_config(&tests_data!("dotenv_dir/dotenv_config.yml")).unwrap();
-    let profile = &config.apps[0].profiles.get("linux").unwrap().kind;
+    let profile = &config
+        .apps
+        .get("app1")
+        .unwrap()
+        .profiles
+        .get("linux")
+        .unwrap()
+        .kind;
     match profile {
         ProfileKind::Desktop(desktop) => {
             assert_eq!(desktop.path, PathBuf::from("/from/dotenv/builds/linux/app"));

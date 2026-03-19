@@ -33,9 +33,9 @@ pub(crate) fn resolve(
     let global_env = substitute_section(dotenv, &raw.env, None)?;
 
     let resolved_apps = resolve_copy_of_chains(CopyOfContext::App, &raw.apps)?;
-    let mut apps = Vec::with_capacity(resolved_apps.len());
+    let mut apps = BTreeMap::new();
     for (id, raw_app) in &resolved_apps {
-        apps.push(resolve_app(id, raw_app, &global_env)?);
+        apps.insert(id.clone(), resolve_app(id, raw_app, &global_env)?);
     }
 
     let record_profiles = resolve_record_section(raw.record.as_ref(), &global_env)?;
@@ -86,11 +86,7 @@ fn resolve_app(
         profiles.insert(name.clone(), profile);
     }
 
-    Ok(ValidatedApp {
-        id: id.into(),
-        mapping,
-        profiles,
-    })
+    Ok(ValidatedApp { mapping, profiles })
 }
 
 /// Parse a platform from a profile name (e.g. "linux", "macos-debug", "android-ndk25").

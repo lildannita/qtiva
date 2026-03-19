@@ -9,7 +9,7 @@ use qtiva_common::Platform;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ValidatedConfig {
     pub project_name: String,
-    pub apps: Vec<ValidatedApp>,
+    pub apps: BTreeMap<String, ValidatedApp>,
     pub record_profiles: BTreeMap<String, ValidatedRecordProfile>,
     pub playback_profiles: BTreeMap<String, ValidatedPlaybackProfile>,
 }
@@ -52,7 +52,6 @@ pub struct ValidatedProfile {
 /// Resolved application entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ValidatedApp {
-    pub id: String,
     pub mapping: PathBuf,
     pub profiles: BTreeMap<String, ValidatedProfile>,
 }

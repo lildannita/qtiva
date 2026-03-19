@@ -30,7 +30,7 @@ impl Session {
         // Parse mappings for each app
         let mut mappings = BTreeMap::new();
         let is_playback = matches!(mode, LaunchMode::Playback(_));
-        for app in &config.apps {
+        for (app_id, app) in &config.apps {
             let mapping_path = if app.mapping.is_relative() {
                 config_dir.join(&app.mapping)
             } else {
@@ -50,7 +50,7 @@ impl Session {
             } else {
                 Vec::new()
             };
-            mappings.insert(app.id.clone(), entries);
+            mappings.insert(app_id.clone(), entries);
         }
 
         Ok(Self {
