@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use crate::constants::{Platform, TextIndexBehavior};
+use crate::constants::TextIndexBehavior;
+use qtiva_common::Platform;
 
 // ==========================================================================
 // CLI types
@@ -115,85 +116,4 @@ pub struct ProjectContext {
     pub config: ValidatedConfig,
     pub mode: LaunchMode,
     pub mappings: BTreeMap<String, Vec<qtiva_mapping::MappingEntry>>,
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::ConfigError;
-
-    #[test]
-    fn ok_profiles() {
-        assert_eq!(Platform::parse("app", "linux").unwrap(), Platform::Linux);
-        assert_eq!(Platform::parse("app", "macos").unwrap(), Platform::MacOS);
-        assert_eq!(
-            Platform::parse("app", "windows").unwrap(),
-            Platform::Windows
-        );
-        assert_eq!(
-            Platform::parse("app", "android").unwrap(),
-            Platform::Android
-        );
-    }
-
-    #[test]
-    fn ok_profiles_with_suffix() {
-        assert_eq!(
-            Platform::parse("app", "linux-x86_64").unwrap(),
-            Platform::Linux
-        );
-        assert_eq!(
-            Platform::parse("app", "macos-arm64").unwrap(),
-            Platform::MacOS
-        );
-        assert_eq!(
-            Platform::parse("app", "windows-msvc").unwrap(),
-            Platform::Windows
-        );
-        assert_eq!(
-            Platform::parse("app", "android-ndk25").unwrap(),
-            Platform::Android
-        );
-    }
-
-    #[test]
-    fn err_empty_suffix_after_dash() {
-        for name in ["linux-", "macos-", "windows-", "android-"] {
-            let err = Platform::parse("app", name).unwrap_err();
-            assert!(matches!(
-                err,
-                ConfigError::EmptyProfileSuffix { ref app_id, ref profile }
-                if app_id == "app" && profile == name
-            ));
-        }
-    }
-
-    #[test]
-    fn err_unknown_when_no_dash_separator() {
-        for name in ["linuxx86_64", "macosarm64", "windowsmsvc", "androidndk"] {
-            let err = Platform::parse("app", name).unwrap_err();
-            assert!(matches!(
-                err,
-                ConfigError::UnknownProfilePlatform { ref app_id, ref profile }
-                if app_id == "app" && profile == name
-            ));
-        }
-    }
-
-    #[test]
-    fn err_unknown_for_completely_unknown_platform() {
-        let err = Platform::parse("app", "ios").unwrap_err();
-        assert!(matches!(
-            err,
-            ConfigError::UnknownProfilePlatform { ref app_id, ref profile }
-            if app_id == "app" && profile == "ios"
-        ));
-
-        let err = Platform::parse("app", "freebsd-x86_64").unwrap_err();
-        assert!(matches!(
-            err,
-            ConfigError::UnknownProfilePlatform { ref app_id, ref profile }
-            if app_id == "app" && profile == "freebsd-x86_64"
-        ));
-    }
 }

@@ -1,7 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::{
-    constants::Platform,
     env_subst::*,
     error::ConfigError,
     raw::{
@@ -13,6 +12,7 @@ use crate::{
         ValidatedPlaybackProfile, ValidatedProfile, ValidatedRecordProfile,
     },
 };
+use qtiva_common::Platform;
 
 // ==========================================================================
 // Top-level resolver
@@ -93,6 +93,35 @@ fn resolve_app(
     })
 }
 
+/// Parse a platform from a profile name (e.g. "linux", "macos-debug", "android-ndk25").
+fn parse_platform_from_profile(app_id: &str, profile: &str) -> Result<Platform, ConfigError> {
+    for platform in Platform::all() {
+        let prefix = platform.as_ref();
+
+        if profile == prefix {
+            return Ok(platform);
+        }
+
+        if let Some(rest) = profile.strip_prefix(prefix) {
+            if !rest.starts_with('-') {
+                continue;
+            }
+            if rest == "-" {
+                return Err(ConfigError::EmptyProfileSuffix {
+                    app_id: app_id.into(),
+                    profile: profile.into(),
+                });
+            }
+            return Ok(platform);
+        }
+    }
+
+    Err(ConfigError::UnknownProfilePlatform {
+        app_id: app_id.into(),
+        profile: profile.into(),
+    })
+}
+
 fn resolve_profile(
     app_id: &str,
     name: &str,
@@ -100,7 +129,7 @@ fn resolve_profile(
     app_env: &BTreeMap<String, String>,
     app_args: &[String],
 ) -> Result<ValidatedProfile, ConfigError> {
-    let platform = Platform::parse(app_id, name)?;
+    let platform = parse_platform_from_profile(app_id, name)?;
 
     // Validate that platform-specific fields are not mixed
     let mut invalid_fields: Vec<&'static str> = Vec::new();
@@ -640,4 +669,81 @@ fn resolve_copy_of_chains<T: CopyOfMerge>(
         result.push((id.clone(), resolved));
     }
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ok_profiles() {
+        assert_eq!(
+            parse_platform_from_profile("app", "linux").unwrap(),
+            Platform::Linux
+        );
+        assert_eq!(
+            parse_platform_from_profile("app", "macos").unwrap(),
+            Platform::MacOS
+        );
+        assert_eq!(
+            parse_platform_from_profile("app", "windows").unwrap(),
+            Platform::Windows
+        );
+        assert_eq!(
+            parse_platform_from_profile("app", "android").unwrap(),
+            Platform::Android
+        );
+
+        assert_eq!(
+            parse_platform_from_profile("app", "linux-x86_64").unwrap(),
+            Platform::Linux
+        );
+        assert_eq!(
+            parse_platform_from_profile("app", "macos-arm64").unwrap(),
+            Platform::MacOS
+        );
+        assert_eq!(
+            parse_platform_from_profile("app", "windows-msvc").unwrap(),
+            Platform::Windows
+        );
+        assert_eq!(
+            parse_platform_from_profile("app", "android-ndk25").unwrap(),
+            Platform::Android
+        );
+    }
+
+    #[test]
+    fn err_profiles() {
+        for name in ["linux-", "macos-", "windows-", "android-"] {
+            let err = parse_platform_from_profile("app", name).unwrap_err();
+            assert!(matches!(
+                err,
+                ConfigError::EmptyProfileSuffix { ref app_id, ref profile }
+                if app_id == "app" && profile == name
+            ));
+        }
+
+        for name in ["linuxx86_64", "macosarm64", "windowsmsvc", "androidndk"] {
+            let err = parse_platform_from_profile("app", name).unwrap_err();
+            assert!(matches!(
+                err,
+                ConfigError::UnknownProfilePlatform { ref app_id, ref profile }
+                if app_id == "app" && profile == name
+            ));
+        }
+
+        let err = parse_platform_from_profile("app", "ios").unwrap_err();
+        assert!(matches!(
+            err,
+            ConfigError::UnknownProfilePlatform { ref app_id, ref profile }
+            if app_id == "app" && profile == "ios"
+        ));
+
+        let err = parse_platform_from_profile("app", "freebsd-x86_64").unwrap_err();
+        assert!(matches!(
+            err,
+            ConfigError::UnknownProfilePlatform { ref app_id, ref profile }
+            if app_id == "app" && profile == "freebsd-x86_64"
+        ));
+    }
 }

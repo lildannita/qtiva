@@ -97,12 +97,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "qtiva_common"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "strum",
+]
+
+[[package]]
 name = "qtiva_config"
 version = "0.0.0"
 dependencies = [
  "dotenvy",
  "jiff",
  "log",
+ "qtiva_common",
  "qtiva_mapping",
  "qtiva_tests",
  "serde",

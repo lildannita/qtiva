@@ -13,6 +13,7 @@ dotenvy.workspace = true
 jiff.workspace = true
 strum.workspace = true
 
+qtiva_common.workspace = true
 qtiva_mapping.workspace = true
 
 [dev-dependencies]

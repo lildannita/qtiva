@@ -11,7 +11,7 @@ use log::debug;
 use std::{collections::BTreeMap, path::Path};
 
 pub use args::parse_args;
-pub use constants::{Platform, TextIndexBehavior};
+pub use constants::TextIndexBehavior;
 pub use error::ConfigError;
 pub use qtiva_mapping::MappingError;
 pub use validated::{
