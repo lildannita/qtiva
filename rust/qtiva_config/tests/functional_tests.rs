@@ -4,6 +4,7 @@ use std::{
     time::Duration,
 };
 
+use qtiva_common::Platform;
 use qtiva_config::{
     parse_and_validate_config, parse_and_validate_str, ConfigError, ProfileKind, TextIndexBehavior,
 };
@@ -477,6 +478,187 @@ playback:
     let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
     // No scripts at top level -> no implicit "playback" profile
     assert!(config.playback_profiles.is_empty());
+}
+
+// ==========================================================================
+// Playback target_platform
+// ==========================================================================
+
+#[test]
+fn playback_target_platform_at_section_level() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+playback:
+  target_platform: linux
+  scripts:
+    - ./test.js
+"#;
+    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
+    let playback = config.playback_profiles.get("playback").unwrap();
+    assert_eq!(playback.target_platform, Some(Platform::Linux));
+}
+
+#[test]
+fn playback_target_platform_none_by_default() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+playback:
+  scripts:
+    - ./test.js
+"#;
+    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
+    let playback = config.playback_profiles.get("playback").unwrap();
+    assert_eq!(playback.target_platform, None);
+}
+
+#[test]
+fn playback_target_platform_profile_overrides_section() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+playback:
+  target_platform: linux
+  scripts:
+    - ./test.js
+  profiles:
+    playback-android:
+      target_platform: android
+"#;
+    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
+    let default = config.playback_profiles.get("playback").unwrap();
+    assert_eq!(default.target_platform, Some(Platform::Linux));
+    let android = config.playback_profiles.get("playback-android").unwrap();
+    assert_eq!(android.target_platform, Some(Platform::Android));
+}
+
+#[test]
+fn playback_target_platform_inherited_from_section_when_absent_in_profile() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+playback:
+  target_platform: macos
+  scripts:
+    - ./test.js
+  profiles:
+    playback-ci:
+      timeout: 10s
+"#;
+    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
+    let ci = config.playback_profiles.get("playback-ci").unwrap();
+    assert_eq!(ci.target_platform, Some(Platform::MacOS));
+}
+
+#[test]
+fn playback_target_platform_copy_of_inherits() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+playback:
+  scripts:
+    - ./test.js
+  profiles:
+    playback-base:
+      target_platform: windows
+    playback-derived:
+      copy_of: playback-base
+      timeout: 20s
+"#;
+    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
+    let derived = config.playback_profiles.get("playback-derived").unwrap();
+    assert_eq!(derived.target_platform, Some(Platform::Windows));
+}
+
+#[test]
+fn playback_target_platform_copy_of_child_overrides_parent() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+playback:
+  scripts:
+    - ./test.js
+  profiles:
+    playback-base:
+      target_platform: windows
+    playback-derived:
+      copy_of: playback-base
+      target_platform: android
+"#;
+    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
+    let derived = config.playback_profiles.get("playback-derived").unwrap();
+    assert_eq!(derived.target_platform, Some(Platform::Android));
+}
+
+#[test]
+fn playback_invalid_target_platform_returns_yaml_error() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+playback:
+  target_platform: freebsd
+  scripts:
+    - ./test.js
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(matches!(&err, ConfigError::Yaml(_)), "got: {err:?}");
+}
+
+#[test]
+fn playback_invalid_target_platform_in_profile_returns_yaml_error() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+playback:
+  scripts:
+    - ./test.js
+  profiles:
+    playback-bad:
+      target_platform: solaris
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(matches!(&err, ConfigError::Yaml(_)), "got: {err:?}");
 }
 
 // ==========================================================================

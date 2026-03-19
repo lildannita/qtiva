@@ -35,13 +35,31 @@ impl Platform {
         let s = String::deserialize(de)?;
         Self::from_str_exact(&s).ok_or_else(|| {
             let known: Vec<String> = Platform::iter().map(|p| p.as_ref().to_owned()).collect();
-
             D::Error::custom(format!(
                 "unknown platform '{}' (expected one of: {})",
                 s,
                 known.join(", ")
             ))
         })
+    }
+
+    /// Serde helper: deserialize option from an exact platform name string.
+    pub fn deserialize_opt_platform<'de, D>(de: D) -> Result<Option<Platform>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let opt = Option::<String>::deserialize(de)?;
+        match opt {
+            None => Ok(None),
+            Some(s) => Self::from_str_exact(&s).map(Some).ok_or_else(|| {
+                let known: Vec<String> = Platform::iter().map(|p| p.as_ref().to_owned()).collect();
+                D::Error::custom(format!(
+                    "unknown platform '{}' (expected one of: {})",
+                    s,
+                    known.join(", ")
+                ))
+            }),
+        }
     }
 
     /// Public iterator over all known platforms.

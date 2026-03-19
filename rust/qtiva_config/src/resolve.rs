@@ -352,6 +352,7 @@ fn resolve_playback_section(
                 timeout: raw.timeout,
                 show_elapsed: raw.show_elapsed,
                 show_app_log: raw.show_app_log,
+                target_platform: raw.target_platform,
                 screenshot_dir,
                 scripts,
             },
@@ -390,6 +391,7 @@ fn resolve_playback_section(
                 timeout: rp.timeout.unwrap_or(raw.timeout),
                 show_elapsed: rp.show_elapsed.unwrap_or(raw.show_elapsed),
                 show_app_log: rp.show_app_log.unwrap_or(raw.show_app_log),
+                target_platform: rp.target_platform.or(raw.target_platform),
                 screenshot_dir,
                 scripts,
             },
@@ -588,6 +590,7 @@ impl CopyOfMerge for RawPlaybackProfile {
             show_elapsed: inherit_opt!(self.show_elapsed, parent.show_elapsed),
             show_app_log: inherit_opt!(self.show_app_log, parent.show_app_log),
             screenshot_dir: inherit_opt_cloned!(self.screenshot_dir, parent.screenshot_dir),
+            target_platform: inherit_opt!(self.target_platform, parent.target_platform),
             scripts: inherit_vec!(self.scripts, parent.scripts),
         }
     }

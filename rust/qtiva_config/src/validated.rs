@@ -84,6 +84,7 @@ pub struct ValidatedPlaybackProfile {
     pub timeout: Duration,
     pub show_elapsed: bool,
     pub show_app_log: bool,
+    pub target_platform: Option<Platform>,
     pub screenshot_dir: Option<PathBuf>,
     pub scripts: Vec<PathBuf>,
 }

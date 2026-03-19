@@ -3,6 +3,7 @@ use crate::{
     constants::TextIndexBehavior,
     duration::{deserialize_duration, deserialize_duration_opt},
 };
+use qtiva_common::Platform;
 use serde::Deserialize;
 use std::{collections::BTreeMap, time::Duration};
 
@@ -116,6 +117,8 @@ pub(crate) struct RawPlaybackSection {
     pub show_elapsed: bool,
     #[serde(default = "constants::default_show_app_log")]
     pub show_app_log: bool,
+    #[serde(default, deserialize_with = "Platform::deserialize_opt_platform")]
+    pub target_platform: Option<Platform>,
     pub screenshot_dir: Option<String>,
     #[serde(default)]
     pub scripts: Vec<String>,
@@ -131,6 +134,8 @@ pub(crate) struct RawPlaybackProfile {
     pub timeout: Option<Duration>,
     pub show_elapsed: Option<bool>,
     pub show_app_log: Option<bool>,
+    #[serde(default, deserialize_with = "Platform::deserialize_opt_platform")]
+    pub target_platform: Option<Platform>,
     pub screenshot_dir: Option<String>,
     #[serde(default)]
     pub scripts: Vec<String>,
