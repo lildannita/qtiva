@@ -8,6 +8,7 @@ mod resolve;
 mod validated;
 
 use log::debug;
+use qtiva_common::LaunchMode;
 use std::{collections::BTreeMap, path::Path};
 
 pub use args::parse_args;
@@ -15,9 +16,8 @@ pub use constants::TextIndexBehavior;
 pub use error::ConfigError;
 pub use qtiva_mapping::MappingError;
 pub use validated::{
-    AndroidProfile, DesktopProfile, LaunchMode, ParsedArgs, ProfileKind, ProjectContext,
-    ValidatedApp, ValidatedConfig, ValidatedPlaybackProfile, ValidatedProfile,
-    ValidatedRecordProfile,
+    AndroidProfile, DesktopProfile, ParsedArgs, ProfileKind, ProjectContext, ValidatedApp,
+    ValidatedConfig, ValidatedPlaybackProfile, ValidatedProfile, ValidatedRecordProfile,
 };
 
 /// Parse and validate a YAML configuration file

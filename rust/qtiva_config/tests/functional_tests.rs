@@ -4,9 +4,10 @@ use std::{
     time::Duration,
 };
 
+use qtiva_common::LaunchMode;
 use qtiva_config::{
-    parse_and_validate_config, parse_and_validate_str, parse_args, ConfigError, LaunchMode,
-    ProfileKind, TextIndexBehavior,
+    parse_and_validate_config, parse_and_validate_str, parse_args, ConfigError, ProfileKind,
+    TextIndexBehavior,
 };
 use qtiva_tests::tests_data;
 

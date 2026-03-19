@@ -1,6 +1,13 @@
 use serde::{de::Error as _, Deserialize, Deserializer};
 use strum::{AsRefStr, EnumIter, IntoEnumIterator};
 
+/// The operational mode + profile name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LaunchMode {
+    Record(String),
+    Playback(String),
+}
+
 /// Known target platform.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter, AsRefStr)]
 pub enum Platform {

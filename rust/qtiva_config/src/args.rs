@@ -1,7 +1,5 @@
-use crate::{
-    error::ConfigError,
-    validated::{LaunchMode, ParsedArgs},
-};
+use crate::{error::ConfigError, validated::ParsedArgs};
+use qtiva_common::LaunchMode;
 
 /// Parse CLI arguments.
 ///

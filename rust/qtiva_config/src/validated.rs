@@ -3,18 +3,11 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::constants::TextIndexBehavior;
-use qtiva_common::Platform;
+use qtiva_common::{LaunchMode, Platform};
 
 // ==========================================================================
 // CLI types
 // ==========================================================================
-
-/// The operational mode parsed from CLI arguments.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum LaunchMode {
-    Record(String),
-    Playback(String),
-}
 
 /// Parsed CLI arguments: config path + launch mode.
 #[derive(Debug, Clone, PartialEq, Eq)]
