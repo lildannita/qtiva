@@ -2,9 +2,11 @@ use serde::{de::Error as _, Deserialize, Deserializer};
 use strum::{AsRefStr, EnumIter, IntoEnumIterator};
 
 /// The operational mode + profile name.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, AsRefStr)]
 pub enum LaunchMode {
+    #[strum(serialize = "record")]
     Record(String),
+    #[strum(serialize = "playback")]
     Playback(String),
 }
 
