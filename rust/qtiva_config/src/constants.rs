@@ -130,6 +130,14 @@ impl Platform {
             profile: profile.into(),
         })
     }
+
+    pub fn deserialize_platform<'de, D>(de: D) -> Result<Platform, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let s = String::deserialize(de)?;
+        Self::parse("<none>", &s).map_err(D::Error::custom)
+    }
 }
 
 #[cfg(test)]
