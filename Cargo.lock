@@ -112,7 +112,6 @@ dependencies = [
  "jiff",
  "log",
  "qtiva_common",
- "qtiva_mapping",
  "qtiva_tests",
  "serde",
  "serde_yaml",
@@ -128,6 +127,18 @@ dependencies = [
  "qtiva_tests",
  "serde",
  "serde_yaml",
+ "thiserror",
+]
+
+[[package]]
+name = "qtiva_session"
+version = "0.0.0"
+dependencies = [
+ "log",
+ "qtiva_common",
+ "qtiva_config",
+ "qtiva_mapping",
+ "serde",
  "thiserror",
 ]
 

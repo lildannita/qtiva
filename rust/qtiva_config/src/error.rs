@@ -115,24 +115,4 @@ pub enum ConfigError {
         profile: String,
         chain: String,
     },
-
-    // === CLI arguments ===
-    #[error("Usage: qtiva <config_path> --record[-<name>] | --playback[-<name>]")]
-    Usage,
-
-    #[error("Cannot specify both --record and --playback")]
-    ConflictingModes,
-
-    #[error("No config path provided")]
-    NoConfigPath,
-
-    #[error("No mode specified (--record or --playback)")]
-    NoMode,
-
-    #[error("Unknown argument: {0}")]
-    UnknownArgument(String),
-
-    // === Mapping ===
-    #[error("Mapping error: {0}")]
-    Mapping(#[from] qtiva_mapping::MappingError),
 }

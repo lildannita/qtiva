@@ -12,15 +12,15 @@ use std::path::Path;
 ///
 /// Returns a validated list of mapping entries, or an error if the file
 /// cannot be read, contains invalid YAML, or fails validation.
-pub fn parse_and_validate_mapping(yaml_path: &Path) -> Result<Vec<MappingEntry>, MappingError> {
-    if yaml_path.as_os_str().is_empty() {
+pub fn parse_and_validate_mapping(mapping_path: &Path) -> Result<Vec<MappingEntry>, MappingError> {
+    if mapping_path.as_os_str().is_empty() {
         return Err(MappingError::EmptyPath);
     }
 
-    let path_str = yaml_path.display().to_string();
+    let path_str = mapping_path.display().to_string();
     debug!("Parsing mapping: {}", path_str);
 
-    let content = std::fs::read_to_string(yaml_path).map_err(|e| MappingError::Io {
+    let content = std::fs::read_to_string(mapping_path).map_err(|e| MappingError::Io {
         path: path_str.clone(),
         source: e,
     })?;

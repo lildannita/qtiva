@@ -3,17 +3,15 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::constants::TextIndexBehavior;
-use qtiva_common::{LaunchMode, Platform};
+use qtiva_common::Platform;
 
-// ==========================================================================
-// CLI types
-// ==========================================================================
-
-/// Parsed CLI arguments: config path + launch mode.
+/// Fully resolved and validated project configuration.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ParsedArgs {
-    pub config_path: String,
-    pub mode: LaunchMode,
+pub struct ValidatedConfig {
+    pub project_name: String,
+    pub apps: Vec<ValidatedApp>,
+    pub record_profiles: BTreeMap<String, ValidatedRecordProfile>,
+    pub playback_profiles: BTreeMap<String, ValidatedPlaybackProfile>,
 }
 
 // ==========================================================================
@@ -88,25 +86,4 @@ pub struct ValidatedPlaybackProfile {
     pub show_app_log: bool,
     pub screenshot_dir: Option<PathBuf>,
     pub scripts: Vec<PathBuf>,
-}
-
-// ==========================================================================
-// Full project context
-// ==========================================================================
-
-/// Fully resolved and validated project configuration.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ValidatedConfig {
-    pub project_name: String,
-    pub apps: Vec<ValidatedApp>,
-    pub record_profiles: BTreeMap<String, ValidatedRecordProfile>,
-    pub playback_profiles: BTreeMap<String, ValidatedPlaybackProfile>,
-}
-
-/// Fully resolved project context: config + mappings + selected mode.
-#[derive(Debug, Clone)]
-pub struct ProjectContext {
-    pub config: ValidatedConfig,
-    pub mode: LaunchMode,
-    pub mappings: BTreeMap<String, Vec<qtiva_mapping::MappingEntry>>,
 }

@@ -4,6 +4,7 @@ members = [
     "rust/qtiva_config",
     "rust/qtiva_mapping",
     # "rust/qtiva_bridge",
+    "rust/qtiva_session",
     "rust/qtiva_tests",
 ]
 resolver = "2"
@@ -25,6 +26,7 @@ strum = { version = "0.28.0", default-features = false, features = ["derive"] }
 qtiva_common = { path = "rust/qtiva_common",  version = "0.0.0" }
 qtiva_config = { path = "rust/qtiva_config",  version = "0.0.0" }
 qtiva_mapping = { path = "rust/qtiva_mapping", version = "0.0.0" }
+qtiva_session = { path = "rust/qtiva_session", version = "0.0.0" }
 qtiva_tests = { path = "rust/qtiva_tests", version = "0.0.0" }
 
 [profile.dev]

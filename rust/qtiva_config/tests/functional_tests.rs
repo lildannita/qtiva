@@ -4,10 +4,8 @@ use std::{
     time::Duration,
 };
 
-use qtiva_common::LaunchMode;
 use qtiva_config::{
-    parse_and_validate_config, parse_and_validate_str, parse_args, ConfigError, ProfileKind,
-    TextIndexBehavior,
+    parse_and_validate_config, parse_and_validate_str, ConfigError, ProfileKind, TextIndexBehavior,
 };
 use qtiva_tests::tests_data;
 
@@ -479,64 +477,6 @@ playback:
     let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
     // No scripts at top level -> no implicit "playback" profile
     assert!(config.playback_profiles.is_empty());
-}
-
-// ==========================================================================
-// CLI argument parsing
-// ==========================================================================
-
-fn args(strs: &[&str]) -> Vec<String> {
-    strs.iter().map(|s| s.to_string()).collect()
-}
-
-#[test]
-fn args_record_default() {
-    let parsed = parse_args(&args(&["config.yml", "--record"])).unwrap();
-    assert_eq!(parsed.config_path, "config.yml");
-    assert_eq!(parsed.mode, LaunchMode::Record("record".into()));
-}
-
-#[test]
-fn args_record_named() {
-    let parsed = parse_args(&args(&["config.yml", "--record-ci"])).unwrap();
-    assert_eq!(parsed.mode, LaunchMode::Record("record-ci".into()));
-}
-
-#[test]
-fn args_playback_default() {
-    let parsed = parse_args(&args(&["config.yml", "--playback"])).unwrap();
-    assert_eq!(parsed.mode, LaunchMode::Playback("playback".into()));
-}
-
-#[test]
-fn args_playback_named() {
-    let parsed = parse_args(&args(&["--playback-smoke", "config.yml"])).unwrap();
-    assert_eq!(parsed.config_path, "config.yml");
-    assert_eq!(parsed.mode, LaunchMode::Playback("playback-smoke".into()));
-}
-
-#[test]
-fn args_conflicting_modes_error() {
-    let err = parse_args(&args(&["config.yml", "--record", "--playback"])).unwrap_err();
-    assert!(matches!(err, ConfigError::ConflictingModes));
-}
-
-#[test]
-fn args_no_config_error() {
-    let err = parse_args(&args(&["--record"])).unwrap_err();
-    assert!(matches!(err, ConfigError::NoConfigPath));
-}
-
-#[test]
-fn args_no_mode_error() {
-    let err = parse_args(&args(&["config.yml"])).unwrap_err();
-    assert!(matches!(err, ConfigError::NoMode));
-}
-
-#[test]
-fn args_unknown_flag_error() {
-    let err = parse_args(&args(&["config.yml", "--record", "--verbose"])).unwrap_err();
-    assert!(matches!(err, ConfigError::UnknownArgument(_)));
 }
 
 // ==========================================================================
