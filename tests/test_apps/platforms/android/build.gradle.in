@@ -58,4 +58,10 @@ android {
             ndk.debugSymbolLevel = 'SYMBOL_TABLE'
         }
     }
+
+    applicationVariants.all { variant ->
+        variant.outputs.all { output ->
+            outputFileName = "@QT_ANDROID_APP_NAME@.apk"
+        }
+    }
 }
