@@ -1,7 +1,7 @@
 use log::debug;
 use std::path::{Path, PathBuf};
 
-use crate::{error::PlatformError, manifest::PackManifest};
+use crate::{error::PackError, manifest::PackManifest};
 use qtiva_common::{Arch, Platform, QtVersion};
 
 /// Environment variable for custom packs directory.
@@ -33,13 +33,13 @@ impl PackInfo {
     }
 
     /// Load all packs from a specific directories.
-    pub fn find_all_packs() -> Result<Vec<Self>, PlatformError> {
+    pub fn find_all_packs() -> Result<Vec<Self>, PackError> {
         let packs_dirs = find_packs_dirs()?;
         let mut packs = Vec::new();
 
         for packs_dir in &packs_dirs {
             let entries =
-                std::fs::read_dir(packs_dir).map_err(|e| PlatformError::PacksDirReadFailed {
+                std::fs::read_dir(packs_dir).map_err(|e| PackError::PacksDirReadFailed {
                     path: packs_dir.into(),
                     source: e,
                 })?;
@@ -77,7 +77,7 @@ impl PackInfo {
                 .map(|p| p.display().to_string())
                 .collect::<Vec<_>>()
                 .join(", ");
-            return Err(PlatformError::NoPacksFound(joined));
+            return Err(PackError::NoPacksFound(joined));
         }
         Ok(packs)
     }
@@ -99,7 +99,7 @@ impl PackInfo {
 }
 
 /// Find the candidates of packs root directories.
-fn find_packs_dirs() -> Result<Vec<PathBuf>, PlatformError> {
+fn find_packs_dirs() -> Result<Vec<PathBuf>, PackError> {
     // 1. Environment variable - exclusive
     if let Ok(dir) = std::env::var(PACKS_DIR_ENV) {
         let path = PathBuf::from(&dir);
@@ -108,13 +108,13 @@ fn find_packs_dirs() -> Result<Vec<PathBuf>, PlatformError> {
             return Ok(vec![path]);
         }
         debug!("{PACKS_DIR_ENV} is set but not a directory: {dir}");
-        return Err(PlatformError::NoPacksDir);
+        return Err(PackError::NoPacksDir);
     }
 
     // 2. System-specific standard locations
     let system_packs_dir = system_packs_dirs();
     if system_packs_dir.is_empty() {
-        Err(PlatformError::NoPacksDir)
+        Err(PackError::NoPacksDir)
     } else {
         Ok(system_packs_dir)
     }

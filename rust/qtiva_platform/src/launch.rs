@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::error::PlatformError;
-use crate::pack::PackInfo;
 use qtiva_common::{LaunchMode, Platform};
+use qtiva_pack::PackInfo;
 
 /// A fully resolved command for launching the AUT with agent injection.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -187,8 +187,8 @@ mod tests {
 
     #[test]
     fn agent_env_vars_set() {
-        let manifest = crate::manifest::PackManifest {
-            pack: crate::manifest::PackSection {
+        let manifest = qtiva_pack::PackManifest {
+            pack: qtiva_pack::PackSection {
                 id: "linux-x86_64-qt68".into(),
                 platform: Platform::Linux,
                 arch: "x86_64".into(),

@@ -3,6 +3,7 @@ members = [
     "rust/qtiva_common",
     "rust/qtiva_config",
     "rust/qtiva_mapping",
+    "rust/qtiva_pack",
     "rust/qtiva_platform",
     # "rust/qtiva_bridge",
     "rust/qtiva_session",
@@ -29,6 +30,7 @@ toml = "1.0.7"
 qtiva_common = { path = "rust/qtiva_common",  version = "0.0.0" }
 qtiva_config = { path = "rust/qtiva_config",  version = "0.0.0" }
 qtiva_mapping = { path = "rust/qtiva_mapping", version = "0.0.0" }
+qtiva_pack = { path = "rust/qtiva_pack", version = "0.0.0" }
 qtiva_platform = { path = "rust/qtiva_platform", version = "0.0.0" }
 qtiva_session = { path = "rust/qtiva_session", version = "0.0.0" }
 qtiva_tests = { path = "rust/qtiva_tests", version = "0.0.0" }

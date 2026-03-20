@@ -12,6 +12,7 @@ toml.workspace = true
 goblin.workspace = true
 
 qtiva_common.workspace = true
+qtiva_pack.workspace = true
 
 [dev-dependencies]
 qtiva_tests.workspace = true

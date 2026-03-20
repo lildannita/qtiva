@@ -8,7 +8,8 @@ use qtiva_config::{
     ValidatedRecordProfile,
 };
 use qtiva_mapping::{MappingEntry, MappingError};
-use qtiva_platform::{BinaryInfo, LaunchCommand, LaunchParams, PackInfo};
+use qtiva_pack::PackInfo;
+use qtiva_platform::{BinaryInfo, LaunchCommand, LaunchParams};
 
 /// The selected mode profile.
 enum SessionProfile {

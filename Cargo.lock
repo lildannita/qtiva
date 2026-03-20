@@ -148,12 +148,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "qtiva_pack"
+version = "0.0.0"
+dependencies = [
+ "log",
+ "qtiva_common",
+ "serde",
+ "thiserror",
+ "toml",
+]
+
+[[package]]
 name = "qtiva_platform"
 version = "0.0.0"
 dependencies = [
  "goblin",
  "log",
  "qtiva_common",
+ "qtiva_pack",
  "qtiva_tests",
  "serde",
  "thiserror",
@@ -168,6 +180,7 @@ dependencies = [
  "qtiva_common",
  "qtiva_config",
  "qtiva_mapping",
+ "qtiva_pack",
  "qtiva_platform",
  "qtiva_tests",
  "serde",

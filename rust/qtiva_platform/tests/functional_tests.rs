@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use qtiva_common::{Arch, Platform, QtVersion};
-use qtiva_platform::{BinaryInfo, PackInfo, PackManifest, PlatformError, PACKS_DIR_ENV};
+use qtiva_pack::{PackError, PackInfo, PackManifest, PACKS_DIR_ENV};
+use qtiva_platform::{BinaryInfo, PlatformError};
 
 // ==========================================================================
 // API basics
@@ -69,7 +70,7 @@ fn invalid_manifest_returns_parse_error() {
 
     let err = PackManifest::read(&manifest_path).unwrap_err();
     assert!(
-        matches!(err, PlatformError::ManifestParseFailed { .. }),
+        matches!(err, PackError::ManifestParseFailed { .. }),
         "got: {err:?}"
     );
 
@@ -80,7 +81,7 @@ fn invalid_manifest_returns_parse_error() {
 fn missing_manifest_returns_read_error() {
     let err = PackManifest::read(Path::new("/nonexistent/manifest.toml")).unwrap_err();
     assert!(
-        matches!(err, PlatformError::ManifestReadFailed { .. }),
+        matches!(err, PackError::ManifestReadFailed { .. }),
         "got: {err:?}"
     );
 }

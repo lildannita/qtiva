@@ -12,6 +12,9 @@ pub enum SessionError {
     #[error("Platform error: {0}")]
     Platform(#[from] qtiva_platform::PlatformError),
 
+    #[error("Pack error: {0}")]
+    Pack(#[from] qtiva_pack::PackError),
+
     #[error("Failed to determine parent directory for config path '{0}'")]
     NoParentDir(String),
 

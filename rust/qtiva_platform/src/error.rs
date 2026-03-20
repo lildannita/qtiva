@@ -31,33 +31,7 @@ pub enum PlatformError {
     #[error("No Qt dependency found in '{0}'")]
     NoQtDependency(PathBuf),
 
-    // === Pack discovery ===
-    #[error(
-        "No packs directory found (set QTIVA_PACKS_DIR or install packs to a system location)"
-    )]
-    NoPacksDir,
-
-    #[error("No qtiva packs found in directories: {0}")]
-    NoPacksFound(String),
-
-    #[error("Failed to read packs directory '{path}': {source}")]
-    PacksDirReadFailed {
-        path: PathBuf,
-        source: std::io::Error,
-    },
-
-    #[error("Failed to read manifest '{path}': {source}")]
-    ManifestReadFailed {
-        path: PathBuf,
-        source: std::io::Error,
-    },
-
-    #[error("Failed to parse manifest '{path}': {source}")]
-    ManifestParseFailed {
-        path: PathBuf,
-        source: toml::de::Error,
-    },
-
+    // === Pack selection ===
     #[error("No matching pack found for {platform}-{arch}-qt{qt_major}{qt_minor} (searched in: {searched_dir})")]
     NoMatchingPack {
         platform: String,

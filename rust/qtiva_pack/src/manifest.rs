@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use std::path::Path;
 
-use crate::error::PlatformError;
+use crate::error::PackError;
 use qtiva_common::Platform;
 
 /// Parsed content of a pack's `manifest.toml`.
@@ -25,15 +25,14 @@ pub struct PackSection {
 
 impl PackManifest {
     /// Read and parse a `manifest.toml` file.
-    pub fn read(manifest_path: &Path) -> Result<Self, PlatformError> {
-        let content = std::fs::read_to_string(manifest_path).map_err(|e| {
-            PlatformError::ManifestReadFailed {
+    pub fn read(manifest_path: &Path) -> Result<Self, PackError> {
+        let content =
+            std::fs::read_to_string(manifest_path).map_err(|e| PackError::ManifestReadFailed {
                 path: manifest_path.into(),
                 source: e,
-            }
-        })?;
+            })?;
 
-        toml::from_str(&content).map_err(|e| PlatformError::ManifestParseFailed {
+        toml::from_str(&content).map_err(|e| PackError::ManifestParseFailed {
             path: manifest_path.into(),
             source: e,
         })
