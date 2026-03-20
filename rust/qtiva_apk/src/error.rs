@@ -1,0 +1,87 @@
+use std::path::PathBuf;
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum ApkError {
+    // === Analysis ===
+    #[error("APK path is empty")]
+    EmptyPath,
+
+    #[error("APK not found: {0}")]
+    ApkNotFound(PathBuf),
+
+    #[error("Failed to read APK '{path}': {source}")]
+    Io {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+
+    #[error("Failed to open APK as ZIP '{path}': {source}")]
+    ZipError {
+        path: PathBuf,
+        source: zip::result::ZipError,
+    },
+
+    #[error("No native libraries found in APK (missing lib/ directory): {0}")]
+    NoNativeLibs(PathBuf),
+
+    #[error("Failed to parse ELF from APK entry '{entry}': {reason}")]
+    ElfParseFailed { entry: String, reason: String },
+
+    #[error("No Qt dependency found in APK: {0}")]
+    NoQtDependency(PathBuf),
+
+    #[error("Failed to determine Qt minor version from APK: {0}")]
+    QtMinorNotDetected(PathBuf),
+
+    #[error("No main application .so found in APK lib/{abi}/")]
+    NoAppLib { abi: String },
+
+    #[error(
+        "Multiple ABI directories found in APK: {abis:?}. Specify 'architecture' in the config."
+    )]
+    MultipleAbis { abis: Vec<String> },
+
+    // === Repack ===
+    #[error("Required tool not found: {tool} ({hint})")]
+    ToolNotFound { tool: String, hint: String },
+
+    #[error("Android SDK not found (set ANDROID_HOME, ANDROID_SDK, or ANDROID_SDK_ROOT)")]
+    AndroidSdkNotFound,
+
+    #[error("No build-tools found in Android SDK: {sdk_path}")]
+    NoBuildTools { sdk_path: PathBuf },
+
+    #[error("Debug keystore not found at {0}")]
+    DebugKeystoreNotFound(PathBuf),
+
+    #[error("External command failed: {command} (exit code: {code})\n{stderr}")]
+    CommandFailed {
+        command: String,
+        code: i32,
+        stderr: String,
+    },
+
+    #[error("Failed to create temporary directory: {0}")]
+    TempDirFailed(std::io::Error),
+
+    #[error("No matching pack found for android-{abi}-qt{qt_major}{qt_minor}")]
+    NoMatchingPack {
+        abi: String,
+        qt_major: u32,
+        qt_minor: u32,
+    },
+
+    // === ADB ===
+    #[error("No Android devices connected")]
+    NoDevices,
+
+    #[error("Multiple devices connected, specify 'device' in config: {devices:?}")]
+    MultipleDevices { devices: Vec<String> },
+
+    #[error("ADB command failed: {command}\n{stderr}")]
+    AdbFailed { command: String, stderr: String },
+
+    #[error("Failed to parse package/activity from APK: {reason}")]
+    BadgingParseFailed { reason: String },
+}

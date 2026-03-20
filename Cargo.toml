@@ -1,5 +1,6 @@
 [workspace]
 members = [
+    "rust/qtiva_apk",
     "rust/qtiva_common",
     "rust/qtiva_config",
     "rust/qtiva_mapping",
@@ -26,7 +27,10 @@ jiff = { version = "0.2.21", default-features = false, features = ["std"] }
 strum = { version = "0.28.0", default-features = false, features = ["derive"] }
 goblin = "0.10.5"
 toml = "1.0.7"
+tempfile = "3.27.0"
+zip = "8.3.0"
 
+qtiva_apk = { path = "rust/qtiva_apk",  version = "0.0.0" }
 qtiva_common = { path = "rust/qtiva_common",  version = "0.0.0" }
 qtiva_config = { path = "rust/qtiva_config",  version = "0.0.0" }
 qtiva_mapping = { path = "rust/qtiva_mapping", version = "0.0.0" }

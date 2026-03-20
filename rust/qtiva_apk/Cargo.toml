@@ -1,0 +1,21 @@
+[package]
+name = "qtiva_apk"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+log.workspace = true
+thiserror.workspace = true
+goblin.workspace = true
+zip.workspace = true
+tempfile.workspace = true
+
+qtiva_common.workspace = true
+qtiva_pack.workspace = true
+
+[dev-dependencies]
+qtiva_tests.workspace = true
+
+[features]
+with_executables = []
