@@ -13,12 +13,25 @@ pub struct MappingEntry {
 }
 
 impl MappingEntry {
+    #[inline]
     pub fn new(id: String, path: String, description: Option<String>) -> Self {
         MappingEntry {
             id,
             path,
             description,
         }
+    }
+    #[inline]
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+    #[inline]
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+    #[inline]
+    pub fn description(&self) -> Option<&str> {
+        self.description.as_deref()
     }
 }
 
