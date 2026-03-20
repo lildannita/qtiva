@@ -1,19 +1,9 @@
 use goblin::Object;
 use log::debug;
 use std::path::Path;
-use strum::AsRefStr;
 
 use crate::error::PlatformError;
-use qtiva_common::{Platform, QtVersion};
-
-/// Detected CPU architecture.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, AsRefStr)]
-pub enum Arch {
-    #[strum(serialize = "x86_64")]
-    X86_64,
-    #[strum(serialize = "arm64")]
-    Arm64,
-}
+use qtiva_common::{Arch, Platform, QtVersion};
 
 /// Result of analyzing a desktop binary.
 #[derive(Debug, Clone, PartialEq, Eq)]

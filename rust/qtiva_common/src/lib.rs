@@ -40,6 +40,15 @@ pub enum LaunchMode {
     Playback(String),
 }
 
+/// CPU architecture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, AsRefStr)]
+pub enum Arch {
+    #[strum(serialize = "x86_64")]
+    X86_64,
+    #[strum(serialize = "arm64")]
+    Arm64,
+}
+
 /// Known target platform.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter, AsRefStr)]
 pub enum Platform {

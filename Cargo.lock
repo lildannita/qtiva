@@ -156,7 +156,6 @@ dependencies = [
  "qtiva_common",
  "qtiva_tests",
  "serde",
- "strum",
  "thiserror",
  "toml",
 ]

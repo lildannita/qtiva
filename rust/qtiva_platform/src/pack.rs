@@ -1,8 +1,8 @@
 use log::debug;
 use std::path::{Path, PathBuf};
 
-use crate::{analyze::Arch, error::PlatformError, manifest::PackManifest};
-use qtiva_common::{Platform, QtVersion};
+use crate::{error::PlatformError, manifest::PackManifest};
+use qtiva_common::{Arch, Platform, QtVersion};
 
 /// Environment variable for custom packs directory.
 pub const PACKS_DIR_ENV: &str = "QTIVA_PACKS_DIR";
