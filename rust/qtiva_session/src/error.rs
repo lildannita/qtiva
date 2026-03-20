@@ -9,6 +9,9 @@ pub enum SessionError {
     #[error("Mapping error: {0}")]
     Mapping(#[from] qtiva_mapping::MappingError),
 
+    #[error("Platform error: {0}")]
+    Platform(#[from] qtiva_platform::PlatformError),
+
     #[error("Failed to determine parent directory for config path '{0}'")]
     NoParentDir(String),
 
@@ -23,6 +26,23 @@ pub enum SessionError {
         path: PathBuf,
         source: std::io::Error,
     },
+
+    #[error("Is not a directory: '{0}'")]
+    IsNotDir(PathBuf),
+
+    // === Launch ===
+    #[error("Application '{0}' not found in configuration")]
+    AppNotFound(String),
+
+    #[error("No matching profile for app '{app_id}' on platform '{platform}' (hint: {hint:?})")]
+    ProfileResolveError {
+        app_id: String,
+        platform: String,
+        hint: Option<String>,
+    },
+
+    #[error("Run counter overflow for app '{0}'")]
+    AppRunCountOverflow(String),
 
     // === CLI arguments ===
     #[error("Usage: qtiva <config_path> --record[-<name>] | --playback[-<name>]")]

@@ -86,36 +86,27 @@ fn resolve_app(
         profiles.insert(name.clone(), profile);
     }
 
-    Ok(ValidatedApp { mapping, profiles })
+    Ok(ValidatedApp::new(mapping, profiles))
 }
 
 /// Parse a platform from a profile name (e.g. "linux", "macos-debug", "android-ndk25").
 fn parse_platform_from_profile(app_id: &str, profile: &str) -> Result<Platform, ConfigError> {
-    for platform in Platform::all() {
-        let prefix = platform.as_ref();
-
-        if profile == prefix {
-            return Ok(platform);
-        }
-
-        if let Some(rest) = profile.strip_prefix(prefix) {
-            if !rest.starts_with('-') {
-                continue;
-            }
-            if rest == "-" {
+    match Platform::from_profile(profile) {
+        Some((platform, None)) => Ok(platform),
+        Some((platform, Some(prefix))) => {
+            if prefix == "-" {
                 return Err(ConfigError::EmptyProfileSuffix {
                     app_id: app_id.into(),
                     profile: profile.into(),
                 });
             }
-            return Ok(platform);
+            Ok(platform)
         }
+        None => Err(ConfigError::UnknownProfilePlatform {
+            app_id: app_id.into(),
+            profile: profile.into(),
+        }),
     }
-
-    Err(ConfigError::UnknownProfilePlatform {
-        app_id: app_id.into(),
-        profile: profile.into(),
-    })
 }
 
 fn resolve_profile(

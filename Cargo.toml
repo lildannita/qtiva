@@ -3,6 +3,7 @@ members = [
     "rust/qtiva_common",
     "rust/qtiva_config",
     "rust/qtiva_mapping",
+    "rust/qtiva_platform",
     # "rust/qtiva_bridge",
     "rust/qtiva_session",
     "rust/qtiva_tests",
@@ -22,10 +23,13 @@ serde_yaml = "0.9.34"
 dotenvy = "0.15.7"
 jiff = { version = "0.2.21", default-features = false, features = ["std"] }
 strum = { version = "0.28.0", default-features = false, features = ["derive"] }
+goblin = "0.10.5"
+toml = "1.0.7"
 
 qtiva_common = { path = "rust/qtiva_common",  version = "0.0.0" }
 qtiva_config = { path = "rust/qtiva_config",  version = "0.0.0" }
 qtiva_mapping = { path = "rust/qtiva_mapping", version = "0.0.0" }
+qtiva_platform = { path = "rust/qtiva_platform", version = "0.0.0" }
 qtiva_session = { path = "rust/qtiva_session", version = "0.0.0" }
 qtiva_tests = { path = "rust/qtiva_tests", version = "0.0.0" }
 

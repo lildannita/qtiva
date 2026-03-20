@@ -64,9 +64,39 @@ impl Platform {
         }
     }
 
-    /// Public iterator over all known platforms.
-    pub fn all() -> impl Iterator<Item = Self> {
-        Self::iter()
+    /// Detect the host platform at compile time.
+    #[inline]
+    pub fn host() -> Self {
+        #[cfg(target_os = "linux")]
+        {
+            Platform::Linux
+        }
+        #[cfg(target_os = "macos")]
+        {
+            Platform::MacOS
+        }
+        #[cfg(target_os = "windows")]
+        {
+            Platform::Windows
+        }
+    }
+
+    pub fn from_profile(profile: &str) -> Option<(Self, Option<String>)> {
+        for platform in Self::iter() {
+            let prefix = platform.as_ref();
+
+            if profile == prefix {
+                return Some((platform, None));
+            }
+
+            if let Some(rest) = profile.strip_prefix(prefix) {
+                if !rest.starts_with('-') {
+                    continue;
+                }
+                return Some((platform, Some(rest.to_string())));
+            }
+        }
+        return None;
     }
 }
 

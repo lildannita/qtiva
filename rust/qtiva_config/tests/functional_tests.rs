@@ -310,7 +310,7 @@ apps:
         .apps
         .get("app1")
         .unwrap()
-        .profiles
+        .profiles()
         .get("linux")
         .unwrap();
     if let ProfileKind::Desktop(ref d) = linux.kind {
@@ -327,7 +327,7 @@ fn dotenv_provides_variables() {
         .apps
         .get("app1")
         .unwrap()
-        .profiles
+        .profiles()
         .get("linux")
         .unwrap()
         .kind;
