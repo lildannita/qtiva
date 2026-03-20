@@ -1,6 +1,36 @@
 use serde::{de::Error as _, Deserialize, Deserializer};
 use strum::{AsRefStr, EnumIter, IntoEnumIterator};
 
+/// Qt version extracted from binary dependencies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct QtVersion {
+    major: u32,
+    minor: u32,
+}
+
+impl QtVersion {
+    #[inline]
+    pub const fn new(major: u32, minor: u32) -> QtVersion {
+        Self { major, minor }
+    }
+
+    #[inline]
+    pub const fn major(&self) -> u32 {
+        self.major
+    }
+
+    #[inline]
+    pub const fn minor(&self) -> u32 {
+        self.minor
+    }
+}
+
+impl std::fmt::Display for QtVersion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}.{}", self.major, self.minor)
+    }
+}
+
 /// The operational mode + profile name.
 #[derive(Debug, Clone, PartialEq, Eq, AsRefStr)]
 pub enum LaunchMode {
@@ -118,5 +148,18 @@ mod tests {
         assert_eq!(Platform::from_str_exact("Linux"), None);
         assert_eq!(Platform::from_str_exact("linux-debug"), None);
         assert_eq!(Platform::from_str_exact(""), None);
+    }
+
+    #[test]
+    fn qt_version_accessors() {
+        let v = QtVersion::new(6, 8);
+        assert_eq!(v.major(), 6);
+        assert_eq!(v.minor(), 8);
+    }
+
+    #[test]
+    fn qt_version_display() {
+        assert_eq!(QtVersion::new(5, 15).to_string(), "5.15");
+        assert_eq!(QtVersion::new(6, 8).to_string(), "6.8");
     }
 }

@@ -4,7 +4,7 @@ use std::path::Path;
 use strum::AsRefStr;
 
 use crate::error::PlatformError;
-use qtiva_common::Platform;
+use qtiva_common::{Platform, QtVersion};
 
 /// Detected CPU architecture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, AsRefStr)]
@@ -13,30 +13,6 @@ pub enum Arch {
     X86_64,
     #[strum(serialize = "arm64")]
     Arm64,
-}
-
-/// Qt version extracted from binary dependencies.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct QtVersion {
-    major: u32,
-    minor: u32,
-}
-
-impl QtVersion {
-    #[inline]
-    pub const fn new(major: u32, minor: u32) -> QtVersion {
-        Self { major, minor }
-    }
-
-    #[inline]
-    pub const fn major(&self) -> u32 {
-        self.major
-    }
-
-    #[inline]
-    pub const fn minor(&self) -> u32 {
-        self.minor
-    }
 }
 
 /// Result of analyzing a desktop binary.
@@ -253,10 +229,7 @@ fn detect_qt_version_from_elf_needed(
     let core_soname = format!("libQt{}Core.so.{}", major, major);
     let minor = resolve_qt_minor_from_elf_rpaths(&core_soname, rpaths, path);
 
-    Some(QtVersion {
-        major,
-        minor: minor.unwrap_or(0),
-    })
+    Some(QtVersion::new(major, minor.unwrap_or(0)))
 }
 
 /// Extract Qt major version from ELF NEEDED entries.
@@ -350,10 +323,7 @@ fn detect_qt_version_from_macho_deps(libs: &[String], rpaths: &[String]) -> Opti
     // Try to determine minor version from rpaths
     let minor = resolve_qt_minor_from_macho_rpaths(rpaths, major);
 
-    Some(QtVersion {
-        major,
-        minor: minor.unwrap_or(0),
-    })
+    Some(QtVersion::new(major, minor.unwrap_or(0)))
 }
 
 /// Extract Qt major version from Mach-O dependency names.

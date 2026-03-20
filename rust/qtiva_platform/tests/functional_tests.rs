@@ -1,9 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use qtiva_common::Platform;
-use qtiva_platform::{
-    Arch, BinaryInfo, PackInfo, PackManifest, PlatformError, QtVersion, PACKS_DIR_ENV,
-};
+use qtiva_common::{Platform, QtVersion};
+use qtiva_platform::{Arch, BinaryInfo, PackInfo, PackManifest, PlatformError, PACKS_DIR_ENV};
 
 // ==========================================================================
 // API basics

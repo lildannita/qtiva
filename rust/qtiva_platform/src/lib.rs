@@ -4,7 +4,7 @@ mod launch;
 mod manifest;
 mod pack;
 
-pub use analyze::{Arch, BinaryInfo, QtVersion};
+pub use analyze::{Arch, BinaryInfo};
 pub use error::PlatformError;
 pub use launch::{LaunchCommand, LaunchParams};
 pub use manifest::PackManifest;
