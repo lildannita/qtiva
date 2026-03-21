@@ -2,7 +2,7 @@ use log::debug;
 use std::path::{Path, PathBuf};
 
 use crate::{error::PackError, manifest::PackManifest};
-use qtiva_common::{Arch, Platform, QtVersion};
+use qtiva_common::{Arch, Platform, QtVersion, QTIVA_AGENT_LIB_FOR_ANDROID, QTIVA_AGENT_LIB_NAME};
 
 /// Environment variable for custom packs directory.
 pub const PACKS_DIR_ENV: &str = "QTIVA_PACKS_DIR";
@@ -21,9 +21,10 @@ impl PackInfo {
     pub fn agent_lib_path(&self) -> PathBuf {
         let agent_dir = self.path.join("agent");
         match self.manifest.pack.platform {
-            Platform::Linux | Platform::Android => agent_dir.join("libqtiva-agent.so"),
-            Platform::MacOS => agent_dir.join("libqtiva-agent.dylib"),
-            Platform::Windows => agent_dir.join("qtiva-agent.dll"),
+            Platform::Linux => agent_dir.join(format!("lib{QTIVA_AGENT_LIB_NAME}.so")),
+            Platform::MacOS => agent_dir.join(format!("lib{QTIVA_AGENT_LIB_NAME}.dylib")),
+            Platform::Windows => agent_dir.join(format!("lib{QTIVA_AGENT_LIB_NAME}.dll")),
+            Platform::Android => agent_dir.join(QTIVA_AGENT_LIB_FOR_ANDROID),
         }
     }
 

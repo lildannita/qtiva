@@ -1,6 +1,11 @@
 use serde::{de::Error as _, Deserialize, Deserializer};
 use strum::{AsRefStr, EnumIter, IntoEnumIterator};
 
+/// Base library name
+pub const QTIVA_AGENT_LIB_NAME: &str = "qtiva-agent";
+/// Full Android shared library filename
+pub const QTIVA_AGENT_LIB_FOR_ANDROID: &str = "libqtiva-agent.so";
+
 /// Qt version extracted from binary dependencies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct QtVersion {
