@@ -46,12 +46,44 @@ pub enum LaunchMode {
 }
 
 /// CPU architecture.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, AsRefStr)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, AsRefStr, EnumIter)]
 pub enum Arch {
+    // Desktop + Android (shared)
     #[strum(serialize = "x86_64")]
     X86_64,
+    // Desktop only
     #[strum(serialize = "arm64")]
     Arm64,
+    // Android only
+    #[strum(serialize = "arm64-v8a")]
+    Arm64V8a,
+}
+
+impl Arch {
+    /// True if this architecture is valid for Android targets.
+    pub fn is_android(&self) -> bool {
+        matches!(self, Arch::X86_64 | Arch::Arm64V8a)
+    }
+
+    /// True if this architecture is valid for desktop targets.
+    pub fn is_desktop(&self) -> bool {
+        matches!(self, Arch::X86_64 | Arch::Arm64)
+    }
+
+    /// Parse from any arch string.
+    pub fn from_str_exact(s: &str) -> Option<Self> {
+        Arch::iter().find(|a| a.as_ref() == s)
+    }
+
+    /// Parse from an Android ABI string.
+    pub fn from_android_abi(s: &str) -> Option<Self> {
+        let arch = Self::from_str_exact(s)?;
+        if arch.is_android() {
+            Some(arch)
+        } else {
+            None
+        }
+    }
 }
 
 /// Known target platform.
@@ -175,5 +207,45 @@ mod tests {
     fn qt_version_display() {
         assert_eq!(QtVersion::new(5, 15).to_string(), "5.15");
         assert_eq!(QtVersion::new(6, 8).to_string(), "6.8");
+    }
+
+    // === Arch ===
+
+    #[test]
+    fn arch_from_str_exact() {
+        assert_eq!(Arch::from_str_exact("x86_64"), Some(Arch::X86_64));
+        assert_eq!(Arch::from_str_exact("arm64"), Some(Arch::Arm64));
+        assert_eq!(Arch::from_str_exact("arm64-v8a"), Some(Arch::Arm64V8a));
+        assert_eq!(Arch::from_str_exact("armeabi-v7a"), None);
+        assert_eq!(Arch::from_str_exact(""), None);
+    }
+
+    #[test]
+    fn arch_from_android_abi() {
+        assert_eq!(Arch::from_android_abi("arm64-v8a"), Some(Arch::Arm64V8a));
+        assert_eq!(Arch::from_android_abi("x86_64"), Some(Arch::X86_64));
+        // "arm64" is desktop-only, not a valid Android ABI
+        assert_eq!(Arch::from_android_abi("arm64"), None);
+    }
+
+    #[test]
+    fn arch_is_android() {
+        assert!(Arch::X86_64.is_android());
+        assert!(Arch::Arm64V8a.is_android());
+        assert!(!Arch::Arm64.is_android());
+    }
+
+    #[test]
+    fn arch_is_desktop() {
+        assert!(Arch::X86_64.is_desktop());
+        assert!(Arch::Arm64.is_desktop());
+        assert!(!Arch::Arm64V8a.is_desktop());
+    }
+
+    #[test]
+    fn arch_as_ref() {
+        assert_eq!(Arch::X86_64.as_ref(), "x86_64");
+        assert_eq!(Arch::Arm64.as_ref(), "arm64");
+        assert_eq!(Arch::Arm64V8a.as_ref(), "arm64-v8a");
     }
 }
