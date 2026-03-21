@@ -1,5 +1,8 @@
 use log::debug;
-use std::path::{Path, PathBuf};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+};
 
 use crate::error::ApkError;
 
@@ -115,7 +118,7 @@ impl AndroidTools {
 fn find_android_sdk() -> Result<PathBuf, ApkError> {
     // 1. Environment variables
     for var in SDK_ENV_VARS {
-        if let Ok(val) = std::env::var(var) {
+        if let Ok(val) = env::var(var) {
             let path = PathBuf::from(&val);
             if path.is_dir() {
                 debug!("Android SDK from {var}: {}", path.display());
@@ -142,7 +145,7 @@ fn sdk_standard_locations() -> Vec<PathBuf> {
 
     #[cfg(target_os = "linux")]
     {
-        if let Some(home) = std::env::var_os("HOME") {
+        if let Some(home) = env::var_os("HOME") {
             let android_dir = PathBuf::from(home).join("Android");
             locations.push(android_dir.join("sdk"));
             locations.push(android_dir.join("Sdk"));
@@ -151,7 +154,7 @@ fn sdk_standard_locations() -> Vec<PathBuf> {
 
     #[cfg(target_os = "macos")]
     {
-        if let Some(home) = std::env::var_os("HOME") {
+        if let Some(home) = env::var_os("HOME") {
             let android_dir = PathBuf::from(home).join("Library").join("Android");
             locations.push(android_dir.join("sdk"));
             locations.push(android_dir.join("Sdk"));
@@ -160,7 +163,7 @@ fn sdk_standard_locations() -> Vec<PathBuf> {
 
     #[cfg(target_os = "windows")]
     {
-        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        if let Some(local) = env::var_os("LOCALAPPDATA") {
             let android_dir = PathBuf::from(home).join("Android");
             locations.push(android_dir.join("sdk"));
             locations.push(android_dir.join("Sdk"));
@@ -183,7 +186,7 @@ fn find_best_build_tools(sdk: &Path) -> Result<PathBuf, ApkError> {
         });
     }
 
-    let entries = std::fs::read_dir(&build_tools_dir).map_err(|e| ApkError::Io {
+    let entries = fs::read_dir(&build_tools_dir).map_err(|e| ApkError::Io {
         path: build_tools_dir.clone(),
         source: e,
     })?;
@@ -276,14 +279,14 @@ fn debug_keystore_candidates() -> Vec<PathBuf> {
 
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     {
-        if let Some(home) = std::env::var_os("HOME") {
+        if let Some(home) = env::var_os("HOME") {
             candidates.push(PathBuf::from(home).join(".android").join("debug.keystore"));
         }
     }
 
     #[cfg(target_os = "windows")]
     {
-        if let Some(profile) = std::env::var_os("USERPROFILE") {
+        if let Some(profile) = env::var_os("USERPROFILE") {
             candidates.push(
                 PathBuf::from(profile)
                     .join(".android")
@@ -301,8 +304,8 @@ fn debug_keystore_candidates() -> Vec<PathBuf> {
 
 /// Simple `which`-like lookup: find an executable in PATH.
 fn which(name: &str) -> Option<PathBuf> {
-    let path_var = std::env::var_os("PATH")?;
-    for dir in std::env::split_paths(&path_var) {
+    let path_var = env::var_os("PATH")?;
+    for dir in env::split_paths(&path_var) {
         let candidate = dir.join(name);
         if candidate.is_file() {
             return Some(candidate);
