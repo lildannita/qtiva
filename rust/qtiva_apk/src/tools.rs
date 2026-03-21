@@ -9,12 +9,12 @@ const SDK_ENV_VARS: &[&str] = &["ANDROID_HOME", "ANDROID_SDK", "ANDROID_SDK_ROOT
 /// Resolved paths to all external tools required for APK repack.
 #[derive(Debug, Clone)]
 pub struct AndroidTools {
-    pub adb: PathBuf,
-    pub aapt2: PathBuf,
-    pub zipalign: PathBuf,
-    pub apksigner: PathBuf,
-    pub patchelf: PathBuf,
-    pub debug_keystore: PathBuf,
+    adb: PathBuf,
+    aapt2: PathBuf,
+    zipalign: PathBuf,
+    apksigner: PathBuf,
+    patchelf: PathBuf,
+    debug_keystore: PathBuf,
 }
 
 impl AndroidTools {
@@ -75,6 +75,31 @@ impl AndroidTools {
             patchelf,
             debug_keystore,
         })
+    }
+
+    #[inline]
+    pub fn adb(&self) -> &PathBuf {
+        &self.adb
+    }
+    #[inline]
+    pub fn aapt2(&self) -> &PathBuf {
+        &self.aapt2
+    }
+    #[inline]
+    pub fn zipalign(&self) -> &PathBuf {
+        &self.zipalign
+    }
+    #[inline]
+    pub fn apksigner(&self) -> &PathBuf {
+        &self.apksigner
+    }
+    #[inline]
+    pub fn patchelf(&self) -> &PathBuf {
+        &self.patchelf
+    }
+    #[inline]
+    pub fn debug_keystore(&self) -> &PathBuf {
+        &self.debug_keystore
     }
 }
 
