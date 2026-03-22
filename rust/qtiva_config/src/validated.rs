@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::constants::TextIndexBehavior;
@@ -72,7 +72,7 @@ impl ValidatedApp {
     }
 
     #[inline]
-    pub fn mapping(&self) -> &PathBuf {
+    pub fn mapping(&self) -> &Path {
         &self.mapping
     }
     #[inline]

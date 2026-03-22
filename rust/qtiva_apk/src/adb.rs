@@ -52,7 +52,7 @@ impl ApkBadging {
             .arg("AndroidManifest.xml")
             .output()
             .map_err(|e| ApkError::Io {
-                path: tools.aapt2().clone(),
+                path: tools.aapt2().to_path_buf(),
                 source: e,
             })?;
 
@@ -294,7 +294,7 @@ fn list_devices(tools: &AndroidTools) -> Result<Vec<String>, ApkError> {
         .arg("devices")
         .output()
         .map_err(|e| ApkError::Io {
-            path: tools.adb().clone(),
+            path: tools.adb().to_path_buf(),
             source: e,
         })?;
 

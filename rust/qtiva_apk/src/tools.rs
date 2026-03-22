@@ -81,27 +81,27 @@ impl AndroidTools {
     }
 
     #[inline]
-    pub fn adb(&self) -> &PathBuf {
+    pub fn adb(&self) -> &Path {
         &self.adb
     }
     #[inline]
-    pub fn aapt2(&self) -> &PathBuf {
+    pub fn aapt2(&self) -> &Path {
         &self.aapt2
     }
     #[inline]
-    pub fn zipalign(&self) -> &PathBuf {
+    pub fn zipalign(&self) -> &Path {
         &self.zipalign
     }
     #[inline]
-    pub fn apksigner(&self) -> &PathBuf {
+    pub fn apksigner(&self) -> &Path {
         &self.apksigner
     }
     #[inline]
-    pub fn patchelf(&self) -> &PathBuf {
+    pub fn patchelf(&self) -> &Path {
         &self.patchelf
     }
     #[inline]
-    pub fn debug_keystore(&self) -> &PathBuf {
+    pub fn debug_keystore(&self) -> &Path {
         &self.debug_keystore
     }
 }

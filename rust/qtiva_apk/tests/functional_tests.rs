@@ -213,7 +213,7 @@ fn parse_badging_qt6() {
 // Full repack pipeline
 // ==========================================================================
 
-fn do_repack_apk_smoke(apk_path: &PathBuf) {
+fn do_repack_apk_smoke(apk_path: &Path) {
     use qtiva_common::Platform;
     use qtiva_pack::PackInfo;
 
