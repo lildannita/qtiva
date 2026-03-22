@@ -537,6 +537,7 @@ version = "0.0.0"
 dependencies = [
  "log",
  "qtiva_common",
+ "qtiva_tests",
  "serde",
  "thiserror",
  "toml",
