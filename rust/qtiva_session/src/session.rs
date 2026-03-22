@@ -2,14 +2,18 @@ use log::debug;
 use std::{collections::BTreeMap, fs, path::Path};
 
 use crate::{args::ParsedArgs, error::SessionError};
-use qtiva_common::{LaunchMode, Platform};
+use qtiva_apk::{AndroidLaunchInfo, AndroidTools, ApkBadging, ApkInfo, RepackedApk};
+use qtiva_common::{Arch, LaunchMode, Platform};
 use qtiva_config::{
-    ProfileKind, ValidatedApp, ValidatedConfig, ValidatedPlaybackProfile, ValidatedProfile,
-    ValidatedRecordProfile,
+    AndroidProfile, DesktopProfile, ProfileKind, ValidatedApp, ValidatedConfig,
+    ValidatedPlaybackProfile, ValidatedProfile, ValidatedRecordProfile,
 };
 use qtiva_mapping::{MappingEntry, MappingError};
 use qtiva_pack::PackInfo;
-use qtiva_platform::{BinaryInfo, LaunchCommand, LaunchParams};
+use qtiva_platform::{BinaryInfo, LaunchCommand, LaunchParams, PlatformError};
+
+/// Base port for ADB forwarding. Each launched Android app gets a unique port.
+const ADB_BASE_PORT: u16 = 5100;
 
 /// The selected mode profile.
 enum SessionProfile {
@@ -27,10 +31,21 @@ pub struct Session {
     packs: Vec<PackInfo>,
 }
 
+/// Platform-specific launch data.
+#[derive(Debug)]
+pub enum LaunchKind {
+    Desktop(LaunchCommand),
+    Android {
+        info: AndroidLaunchInfo,
+        /// Keeps the temporary directory (with repacked APK) alive.
+        _repack: RepackedApk,
+    },
+}
+
 /// Everything C++ needs to start the AUT.
 #[derive(Debug)]
 pub struct LaunchInfo {
-    pub command: LaunchCommand,
+    pub kind: LaunchKind,
     pub mapping: Vec<MappingEntry>,
     pub ro_address: String,
     pub app_id: String,
@@ -117,49 +132,135 @@ impl Session {
         debug!("Resolved profile '{}' for app '{}'", profile_key, app_id);
 
         match &profile.kind {
-            ProfileKind::Desktop(desktop) => {
-                let info = BinaryInfo::analyze(&desktop.path)?;
-                let qt = info.qt_version().ok_or_else(|| {
-                    qtiva_platform::PlatformError::NoQtDependency(desktop.path.clone().into())
+            ProfileKind::Desktop(desktop) => self.launch_desktop(app_id, desktop, run_index),
+            ProfileKind::Android(android) => self.launch_android(app_id, android, run_index),
+        }
+    }
+
+    /// Desktop launch: analyze binary, select pack, build launch command.
+    fn launch_desktop(
+        &self,
+        app_id: &str,
+        desktop: &DesktopProfile,
+        run_index: u64,
+    ) -> Result<LaunchInfo, SessionError> {
+        let info = BinaryInfo::analyze(&desktop.path)?;
+        let qt = info
+            .qt_version()
+            .ok_or_else(|| PlatformError::NoQtDependency(desktop.path.clone().into()))?;
+
+        let pack = PackInfo::select_pack(&self.packs, info.platform(), info.arch(), qt)
+            .ok_or_else(|| PlatformError::NoMatchingPack {
+                platform: info.platform().as_ref().into(),
+                arch: info.arch().as_ref().into(),
+                qt_major: qt.major(),
+                qt_minor: qt.minor(),
+                searched_dir: "(loaded packs)".into(),
+            })?;
+
+        let ro_address = format!("local:qtiva_app_{app_id}_{run_index}");
+
+        let params = LaunchParams {
+            app: &desktop.path,
+            args: &desktop.args,
+            env: &desktop.env,
+            working_dir: desktop.working_dir.as_deref(),
+            pack,
+            ro_address: &ro_address,
+            launch_mode: &self.mode,
+            app_id,
+        };
+
+        let command = LaunchCommand::build(&params)?;
+        let mapping = self.mappings.get(app_id).cloned().unwrap_or_default();
+
+        Ok(LaunchInfo {
+            kind: LaunchKind::Desktop(command),
+            mapping,
+            ro_address,
+            app_id: app_id.into(),
+        })
+    }
+
+    /// Android launch: analyze APK, parse manifest, repack, build ADB commands.
+    fn launch_android(
+        &self,
+        app_id: &str,
+        android: &AndroidProfile,
+        run_index: u64,
+    ) -> Result<LaunchInfo, SessionError> {
+        let android_tools = AndroidTools::discover()?;
+
+        // Step 1: Parse APK manifest
+        let badging = ApkBadging::parse(&android_tools, &android.apk)?;
+
+        // Step 2: Determine ABI hint from config
+        let abi_hint = if android.architecture.is_empty() {
+            None
+        } else {
+            Some(
+                Arch::from_android_abi(&android.architecture).ok_or_else(|| {
+                    qtiva_apk::ApkError::NoAppLib {
+                        abi: android.architecture.clone(),
+                    }
+                })?,
+            )
+        };
+
+        // Step 3: Analyze APK
+        let apk_info = ApkInfo::analyze(&android.apk, abi_hint)?;
+        let abi = *apk_info
+            .architectures()
+            .first()
+            .expect("analyze guarantees at least one ABI");
+
+        // Step 4: Find matching pack
+        let pack =
+            PackInfo::select_pack(&self.packs, Platform::Android, abi, apk_info.qt_version())
+                .ok_or_else(|| qtiva_apk::ApkError::NoMatchingPack {
+                    abi: abi.as_ref().to_string(),
+                    qt_major: apk_info.qt_version().major(),
+                    qt_minor: apk_info.qt_version().minor(),
                 })?;
 
-                let pack = PackInfo::select_pack(&self.packs, info.platform(), info.arch(), qt)
-                    .ok_or_else(|| qtiva_platform::PlatformError::NoMatchingPack {
-                        platform: info.platform().as_ref().into(),
-                        arch: info.arch().as_ref().into(),
-                        qt_major: qt.major(),
-                        qt_minor: qt.minor(),
-                        searched_dir: "(loaded packs)".into(),
-                    })?;
+        // Step 5: Repack APK
+        let repack_result = RepackedApk::repack(
+            &android.apk,
+            &apk_info,
+            abi,
+            pack,
+            &android_tools,
+            badging.lib_name(),
+        )?;
 
-                let ro_address = format!("local:qtiva_app_{app_id}_{run_index}");
+        // Step 6: Resolve device
+        let device = qtiva_apk::resolve_device(&android_tools, &android.device)?;
 
-                let params = LaunchParams {
-                    app: &desktop.path,
-                    args: &desktop.args,
-                    env: &desktop.env,
-                    working_dir: desktop.working_dir.as_deref(),
-                    pack,
-                    ro_address: &ro_address,
-                    launch_mode: &self.mode,
-                    app_id,
-                };
+        // Step 7: Build ADB commands
+        let adb_port = ADB_BASE_PORT + run_index as u16;
+        let android_info = AndroidLaunchInfo::build(
+            &android_tools,
+            &device,
+            repack_result.signed_apk(),
+            &badging,
+            app_id,
+            run_index,
+            adb_port,
+            self.mode.as_ref(),
+        );
 
-                let command = LaunchCommand::build(&params)?;
+        let ro_address = android_info.ro_address().to_string();
+        let mapping = self.mappings.get(app_id).cloned().unwrap_or_default();
 
-                let mapping = self.mappings.get(app_id).cloned().unwrap_or_default();
-
-                Ok(LaunchInfo {
-                    command,
-                    mapping,
-                    ro_address,
-                    app_id: app_id.into(),
-                })
-            }
-            ProfileKind::Android(_) => Err(SessionError::Platform(
-                qtiva_platform::PlatformError::LaunchNotSupported("android".into()),
-            )),
-        }
+        Ok(LaunchInfo {
+            kind: LaunchKind::Android {
+                info: android_info,
+                _repack: repack_result,
+            },
+            mapping,
+            ro_address,
+            app_id: app_id.into(),
+        })
     }
 
     /// Determine the priority platform for profile resolution.
@@ -181,7 +282,7 @@ impl Session {
     ) -> Result<(String, &'a ValidatedProfile), SessionError> {
         let profile_key = match hint {
             // We only check is_some() here, since it indicates that the Platform was found;
-            // the actual value doesn’t matter, as invalid profile names are already filtered
+            // the actual value doesn't matter, as invalid profile names are already filtered
             // out during initial config validation.
             Some(h) if Platform::from_profile(h).is_some() => {
                 // Full profile key provided (e.g. "linux-debug", "android")

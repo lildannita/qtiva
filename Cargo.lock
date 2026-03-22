@@ -561,6 +561,7 @@ name = "qtiva_session"
 version = "0.0.0"
 dependencies = [
  "log",
+ "qtiva_apk",
  "qtiva_common",
  "qtiva_config",
  "qtiva_mapping",

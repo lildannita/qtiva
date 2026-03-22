@@ -9,6 +9,7 @@ log.workspace = true
 thiserror.workspace = true
 serde.workspace = true
 
+qtiva_apk.workspace = true
 qtiva_common.workspace = true
 qtiva_config.workspace = true
 qtiva_mapping.workspace = true
