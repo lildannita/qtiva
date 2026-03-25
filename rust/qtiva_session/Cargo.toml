@@ -18,6 +18,7 @@ qtiva_platform.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+serial_test = "3.4.0"
 
 [features]
 with_executables = []

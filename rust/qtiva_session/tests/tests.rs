@@ -1,3 +1,4 @@
+use serial_test::serial;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -432,6 +433,7 @@ fn launch_desktop_app_not_found() {
 // ==========================================================================
 
 #[test]
+#[serial]
 #[cfg_attr(not(feature = "with_apks"), ignore)]
 fn launch_android_all_versions_playback() {
     let test_apps = test_apps_dir();
@@ -475,6 +477,7 @@ fn launch_android_all_versions_playback() {
 // ==========================================================================
 
 #[test]
+#[serial]
 #[cfg_attr(not(feature = "with_apks"), ignore)]
 fn launch_android_all_versions_record() {
     let test_apps = test_apps_dir();
@@ -509,6 +512,7 @@ fn launch_android_all_versions_record() {
 // ==========================================================================
 
 #[test]
+#[serial]
 #[cfg_attr(not(feature = "with_apks"), ignore)]
 fn launch_android_multi_app() {
     let test_apps = test_apps_dir();
@@ -556,6 +560,7 @@ fn launch_android_multi_app() {
 // ==========================================================================
 
 #[test]
+#[serial]
 #[cfg_attr(not(all(feature = "with_executables", feature = "with_apks")), ignore)]
 fn launch_mixed_desktop_and_android() {
     let test_apps = test_apps_dir();
