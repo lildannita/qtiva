@@ -3,7 +3,15 @@ use std::path::Path;
 use qtiva_mapping::{
     parse_and_validate_mapping, parse_and_validate_mapping_str, MappingEntry, MappingError,
 };
-use qtiva_tests::tests_data;
+
+macro_rules! tests_data {
+    ($rel:expr) => {{
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("data")
+            .join($rel)
+    }};
+}
 
 // ==========================================================================
 // API basics

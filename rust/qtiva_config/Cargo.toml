@@ -14,6 +14,3 @@ jiff.workspace = true
 strum.workspace = true
 
 qtiva_common.workspace = true
-
-[dev-dependencies]
-qtiva_tests.workspace = true

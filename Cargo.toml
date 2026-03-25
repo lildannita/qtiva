@@ -8,7 +8,6 @@ members = [
     "rust/qtiva_platform",
     # "rust/qtiva_bridge",
     "rust/qtiva_session",
-    "rust/qtiva_tests",
 ]
 resolver = "2"
 
@@ -37,7 +36,6 @@ qtiva_mapping = { path = "rust/qtiva_mapping", version = "0.0.0" }
 qtiva_pack = { path = "rust/qtiva_pack", version = "0.0.0" }
 qtiva_platform = { path = "rust/qtiva_platform", version = "0.0.0" }
 qtiva_session = { path = "rust/qtiva_session", version = "0.0.0" }
-qtiva_tests = { path = "rust/qtiva_tests", version = "0.0.0" }
 
 [profile.dev]
 panic = "abort"

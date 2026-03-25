@@ -491,7 +491,6 @@ dependencies = [
  "log",
  "qtiva_common",
  "qtiva_pack",
- "qtiva_tests",
  "tempfile",
  "thiserror",
  "zip",
@@ -513,7 +512,6 @@ dependencies = [
  "jiff",
  "log",
  "qtiva_common",
- "qtiva_tests",
  "serde",
  "serde_yaml",
  "strum",
@@ -525,7 +523,6 @@ name = "qtiva_mapping"
 version = "0.0.0"
 dependencies = [
  "log",
- "qtiva_tests",
  "serde",
  "serde_yaml",
  "thiserror",
@@ -537,7 +534,6 @@ version = "0.0.0"
 dependencies = [
  "log",
  "qtiva_common",
- "qtiva_tests",
  "serde",
  "thiserror",
  "toml",
@@ -551,7 +547,6 @@ dependencies = [
  "log",
  "qtiva_common",
  "qtiva_pack",
- "qtiva_tests",
  "serde",
  "thiserror",
  "toml",
@@ -568,14 +563,9 @@ dependencies = [
  "qtiva_mapping",
  "qtiva_pack",
  "qtiva_platform",
- "qtiva_tests",
  "serde",
  "thiserror",
 ]
-
-[[package]]
-name = "qtiva_tests"
-version = "0.0.0"
 
 [[package]]
 name = "quote"

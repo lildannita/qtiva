@@ -8,7 +8,15 @@ use qtiva_common::Platform;
 use qtiva_config::{
     parse_and_validate_config, parse_and_validate_str, ConfigError, ProfileKind, TextIndexBehavior,
 };
-use qtiva_tests::tests_data;
+
+macro_rules! tests_data {
+    ($rel:expr) => {{
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("data")
+            .join($rel)
+    }};
+}
 
 macro_rules! empty_dotenv {
     () => {
