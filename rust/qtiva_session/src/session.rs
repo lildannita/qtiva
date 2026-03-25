@@ -602,10 +602,11 @@ mod tests {
     #[test]
     fn record_mode_resolve_profile() {
         let session = make_record_session();
-        let app = make_app(&["linux", "android"]);
+        let host = Platform::host();
+        let app = make_app(&[host.as_ref(), "android"]);
 
         // Record mode without target_platform uses host platform
         let (key, _) = session.resolve_profile("my_app", &app, None).unwrap();
-        assert_eq!(key, Platform::host().as_ref());
+        assert_eq!(key, host.as_ref());
     }
 }
