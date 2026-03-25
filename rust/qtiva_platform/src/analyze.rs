@@ -115,17 +115,18 @@ fn analyze_mach(mach: &goblin::mach::Mach, path: &Path) -> Result<BinaryInfo, Pl
     };
 
     // Handle both single-arch and fat (universal) binaries
-    let (cputype, libs, rpaths) = match mach {
+    let (cputype, libs, rpaths, dylib_versions) = match mach {
         goblin::mach::Mach::Binary(macho) => {
             let ct = macho.header.cputype();
             let libs = macho_needed_libs(macho);
             let rps = macho_rpaths(macho);
-            (ct, libs, rps)
+            let vers = collect_dylib_versions(macho);
+            (ct, libs, rps, vers)
         }
         goblin::mach::Mach::Fat(fat) => {
-            let mut preferred_arm64: Option<(u32, Vec<String>, Vec<String>)> = None;
-            let mut preferred_x86_64: Option<(u32, Vec<String>, Vec<String>)> = None;
-            let mut fallback: Option<(u32, Vec<String>, Vec<String>)> = None;
+            let mut preferred_arm64: Option<(u32, Vec<String>, Vec<String>, Vec<u32>)> = None;
+            let mut preferred_x86_64: Option<(u32, Vec<String>, Vec<String>, Vec<u32>)> = None;
+            let mut fallback: Option<(u32, Vec<String>, Vec<String>, Vec<u32>)> = None;
 
             for entry in fat.into_iter() {
                 let entry = entry.map_err(|e| PlatformError::ParseFailed {
@@ -141,8 +142,9 @@ fn analyze_mach(mach: &goblin::mach::Mach, path: &Path) -> Result<BinaryInfo, Pl
                 let ct = macho.header.cputype();
                 let libs = macho_needed_libs(&macho);
                 let rps = macho_rpaths(&macho);
+                let vers = collect_dylib_versions(&macho);
 
-                let item = (ct, libs, rps);
+                let item = (ct, libs, rps, vers);
 
                 match ct {
                     goblin::mach::cputype::CPU_TYPE_ARM64 => {
@@ -183,7 +185,7 @@ fn analyze_mach(mach: &goblin::mach::Mach, path: &Path) -> Result<BinaryInfo, Pl
     debug!("  Dylibs: {:?}", libs);
     debug!("  RPATHs: {:?}", rpaths);
 
-    let qt_version = detect_qt_version_from_macho_deps(&libs, &rpaths);
+    let qt_version = detect_qt_version_from_macho_deps(&libs, &dylib_versions, &rpaths);
     debug!("  Qt version: {:?}", qt_version);
 
     Ok(BinaryInfo {
@@ -289,40 +291,85 @@ fn extract_minor_from_elf_versioned_filename(filename: &str, soname: &str) -> Op
 // macOS: Qt version detection
 // ==========================================================================
 
-/// Detect Qt version from Mach-O dependency paths.
-fn detect_qt_version_from_macho_deps(libs: &[String], rpaths: &[String]) -> Option<QtVersion> {
-    // Look for QtCore framework or dylib in dependencies
-    // Patterns: @rpath/QtCore.framework/..., @rpath/libQt6Core.6.dylib
-    let mut major = None;
-    for lib in libs {
-        if lib.contains("QtCore.framework") {
-            // Framework path: could be Qt5 or Qt6. Detect from other deps or rpath.
-            // Qt6 frameworks: @rpath/QtCore.framework/Versions/A/QtCore
-            // Qt5 frameworks: same structure
-            // Look for Qt6 or Qt5 prefix in other deps to disambiguate
-            major = detect_qt_major_from_macho_deps(libs);
-            break;
-        }
-        if let Some(m) = extract_qt_major_from_macho_dylib(lib) {
-            major = Some(m);
-            break;
+/// Collect `current_version` from each dylib load command.
+fn collect_dylib_versions(macho: &goblin::mach::MachO) -> Vec<u32> {
+    use goblin::mach::load_command::CommandVariant;
+    let mut versions = Vec::new();
+    for lc in &macho.load_commands {
+        match &lc.command {
+            CommandVariant::LoadDylib(cmd)
+            | CommandVariant::LoadWeakDylib(cmd)
+            | CommandVariant::ReexportDylib(cmd)
+            | CommandVariant::LazyLoadDylib(cmd)
+            | CommandVariant::LoadUpwardDylib(cmd) => {
+                // `current_version` is a packed `u32`: `(major << 16) | (minor << 8) | patch`
+                versions.push(cmd.dylib.current_version);
+            }
+            _ => {}
         }
     }
-    let major = major?;
+    versions
+}
 
-    // Try to determine minor version from rpaths
+/// Unpack a Mach-O `current_version` u32 into (major, minor, patch).
+fn unpack_macho_version(packed: u32) -> (u32, u32, u32) {
+    let major = (packed >> 16) & 0xFF;
+    let minor = (packed >> 8) & 0xFF;
+    let patch = packed & 0xFF;
+    (major, minor, patch)
+}
+
+/// Check if a dylib path refers to QtCore
+fn is_qt_core_dep(lib: &str) -> bool {
+    // Framework: @rpath/QtCore.framework/Versions/A/QtCore
+    if lib.contains("QtCore.framework") {
+        return true;
+    }
+    // Dylib: @rpath/libQt6Core.6.dylib or libQt5Core.5.dylib
+    let filename = lib.rsplit('/').next().unwrap_or(lib);
+    if let Some(rest) = filename.strip_prefix("libQt") {
+        if rest.chars().next().is_some_and(|c| c.is_ascii_digit()) && rest[1..].starts_with("Core")
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// Detect Qt version from Mach-O dependency paths and their `current_version`
+fn detect_qt_version_from_macho_deps(
+    libs: &[String],
+    dylib_versions: &[u32],
+    rpaths: &[String],
+) -> Option<QtVersion> {
+    // Primary: find QtCore in libs and read its current_version.
+    // libs[0] is "self", so dylib_versions[i] corresponds to libs[i+1].
+    for (i, lib) in libs.iter().enumerate().skip(1) {
+        if is_qt_core_dep(lib) {
+            let version_idx = i - 1;
+            if let Some(&packed) = dylib_versions.get(version_idx) {
+                let (major, minor, _patch) = unpack_macho_version(packed);
+                if major == 5 || major == 6 {
+                    debug!(
+                        "  Qt version from LC_LOAD_DYLIB current_version: {}.{}",
+                        major, minor
+                    );
+                    return Some(QtVersion::new(major, minor));
+                }
+            }
+        }
+    }
+
+    // Fallback: try to detect from RPATH or dylib filename patterns.
+    let major = detect_qt_major_from_macho_deps_fallback(libs)?;
     let minor = resolve_qt_minor_from_macho_rpaths(rpaths, major);
-
     Some(QtVersion::new(major, minor.unwrap_or(0)))
 }
 
-/// Extract Qt major version from Mach-O dependency names.
-fn detect_qt_major_from_macho_deps(libs: &[String]) -> Option<u32> {
+/// Fallback: extract Qt major version from Mach-O dependency names.
+fn detect_qt_major_from_macho_deps_fallback(libs: &[String]) -> Option<u32> {
     for lib in libs {
         if let Some(m) = extract_qt_major_from_macho_dylib(lib) {
-            return Some(m);
-        }
-        if let Some(m) = extract_qt_major_from_framework_path(lib) {
             return Some(m);
         }
     }
@@ -339,17 +386,6 @@ fn extract_qt_major_from_macho_dylib(dep: &str) -> Option<u32> {
         return ch.to_digit(10);
     }
     None
-}
-
-/// Try to extract Qt major from a framework path.
-///
-/// `@rpath/QtCore.framework/Versions/5/QtCore` -> Some(5)
-/// `@rpath/QtCore.framework/Versions/6/QtCore` -> Some(6)
-/// `@rpath/QtCore.framework/Versions/A/QtCore` -> None (ambiguous)
-fn extract_qt_major_from_framework_path(dep: &str) -> Option<u32> {
-    let after_fw = dep.split(".framework/Versions/").nth(1)?;
-    let version_str = after_fw.split('/').next()?;
-    version_str.parse::<u32>().ok()
 }
 
 /// Try to resolve the Qt minor version from Mach-O RPATH entries.
@@ -449,6 +485,151 @@ mod tests {
     }
 
     #[test]
+    fn unpack_version_qt658() {
+        // Qt 6.5.8: (6 << 16) | (5 << 8) | 8 = 0x00060508
+        let packed = (6 << 16) | (5 << 8) | 8;
+        assert_eq!(unpack_macho_version(packed), (6, 5, 8));
+    }
+
+    #[test]
+    fn unpack_version_qt683() {
+        let packed = (6 << 16) | (8 << 8) | 3;
+        assert_eq!(unpack_macho_version(packed), (6, 8, 3));
+    }
+
+    #[test]
+    fn unpack_version_qt51518() {
+        let packed = (5 << 16) | (15 << 8) | 18;
+        assert_eq!(unpack_macho_version(packed), (5, 15, 18));
+    }
+
+    #[test]
+    fn unpack_version_zero() {
+        assert_eq!(unpack_macho_version(0), (0, 0, 0));
+    }
+
+    #[test]
+    fn qt_core_framework_path() {
+        assert!(is_qt_core_dep("@rpath/QtCore.framework/Versions/A/QtCore"));
+    }
+
+    #[test]
+    fn qt_core_framework_numeric_version() {
+        assert!(is_qt_core_dep("@rpath/QtCore.framework/Versions/5/QtCore"));
+    }
+
+    #[test]
+    fn qt6_core_dylib() {
+        assert!(is_qt_core_dep("@rpath/libQt6Core.6.dylib"));
+    }
+
+    #[test]
+    fn qt5_core_dylib() {
+        assert!(is_qt_core_dep("@rpath/libQt5Core.5.dylib"));
+    }
+
+    #[test]
+    fn not_qt_core() {
+        assert!(!is_qt_core_dep(
+            "@rpath/QtWidgets.framework/Versions/A/QtWidgets"
+        ));
+        assert!(!is_qt_core_dep("/usr/lib/libc++.1.dylib"));
+        assert!(!is_qt_core_dep("self"));
+    }
+
+    // === Mach-O: detect_qt_version_from_macho_deps with current_version ===
+
+    #[test]
+    fn detect_qt6_from_framework_current_version() {
+        // Simulates: libs[0]="self", libs[1]="@rpath/QtCore.framework/Versions/A/QtCore"
+        // dylib_versions[0] = packed Qt 6.5.8
+        let libs = vec![
+            "self".into(),
+            "@rpath/QtWidgets.framework/Versions/A/QtWidgets".into(),
+            "@rpath/QtGui.framework/Versions/A/QtGui".into(),
+            "@rpath/QtCore.framework/Versions/A/QtCore".into(),
+            "/usr/lib/libc++.1.dylib".into(),
+        ];
+        let versions = vec![
+            (6 << 16) | (5 << 8) | 8, // QtWidgets 6.5.8
+            (6 << 16) | (5 << 8) | 8, // QtGui 6.5.8
+            (6 << 16) | (5 << 8) | 8, // QtCore 6.5.8
+            (1 << 16) | (0 << 8) | 0, // libc++ 1.0.0
+        ];
+        let rpaths = vec!["/Users/user/qt/Qt-6.5.8/lib".into()];
+
+        let qt = detect_qt_version_from_macho_deps(&libs, &versions, &rpaths);
+        assert_eq!(qt, Some(QtVersion::new(6, 5)));
+    }
+
+    #[test]
+    fn detect_qt5_from_framework_current_version() {
+        let libs = vec![
+            "self".into(),
+            "@rpath/QtCore.framework/Versions/5/QtCore".into(),
+        ];
+        let versions = vec![
+            (5 << 16) | (15 << 8) | 18, // QtCore 5.15.18
+        ];
+        let rpaths = vec![];
+
+        let qt = detect_qt_version_from_macho_deps(&libs, &versions, &rpaths);
+        assert_eq!(qt, Some(QtVersion::new(5, 15)));
+    }
+
+    #[test]
+    fn detect_qt6_from_framework_version_a() {
+        // The key test: Versions/A is NOT a Qt version number,
+        // but current_version correctly identifies Qt 6.8.3.
+        let libs = vec![
+            "self".into(),
+            "@rpath/QtCore.framework/Versions/A/QtCore".into(),
+        ];
+        let versions = vec![
+            (6 << 16) | (8 << 8) | 3, // QtCore 6.8.3
+        ];
+        let rpaths = vec![];
+
+        let qt = detect_qt_version_from_macho_deps(&libs, &versions, &rpaths);
+        assert_eq!(qt, Some(QtVersion::new(6, 8)));
+    }
+
+    #[test]
+    fn detect_qt_from_dylib_current_version() {
+        let libs = vec!["self".into(), "@rpath/libQt6Core.6.dylib".into()];
+        let versions = vec![(6 << 16) | (8 << 8) | 3];
+        let rpaths = vec![];
+
+        let qt = detect_qt_version_from_macho_deps(&libs, &versions, &rpaths);
+        assert_eq!(qt, Some(QtVersion::new(6, 8)));
+    }
+
+    #[test]
+    fn fallback_to_rpath_when_no_current_version() {
+        // current_version is 0 (unset) — fall back to RPATH detection
+        let libs = vec!["self".into(), "@rpath/libQt6Core.6.dylib".into()];
+        let versions = vec![0u32];
+        let rpaths = vec!["/opt/Qt-6.8.3/lib".into()];
+
+        let qt = detect_qt_version_from_macho_deps(&libs, &versions, &rpaths);
+        assert_eq!(qt, Some(QtVersion::new(6, 8)));
+    }
+
+    #[test]
+    fn no_qt_deps_returns_none() {
+        let libs = vec![
+            "self".into(),
+            "/usr/lib/libc++.1.dylib".into(),
+            "/usr/lib/libSystem.B.dylib".into(),
+        ];
+        let versions = vec![(1 << 16) | (0 << 8) | 0, (1 << 16) | (0 << 8) | 0];
+        let rpaths = vec![];
+
+        let qt = detect_qt_version_from_macho_deps(&libs, &versions, &rpaths);
+        assert_eq!(qt, None);
+    }
+
+    #[test]
     fn minor_from_rpath() {
         assert_eq!(
             extract_minor_from_macho_rpath("/opt/Qt-6.8.3/lib", 6),
@@ -474,23 +655,6 @@ mod tests {
         assert_eq!(
             extract_qt_major_from_macho_dylib("@rpath/libQt6Core.6.dylib"),
             Some(6)
-        );
-    }
-
-    #[test]
-    fn macho_qt5_from_deps() {
-        let libs = vec![
-            "@rpath/QtCore.framework/Versions/5/QtCore".into(),
-            "@rpath/QtWidgets.framework/Versions/5/QtWidgets".into(),
-        ];
-        assert_eq!(detect_qt_major_from_macho_deps(&libs), Some(5));
-    }
-
-    #[test]
-    fn macho_qt6_from_framework_path() {
-        assert_eq!(
-            extract_qt_major_from_framework_path("@rpath/QtCore.framework/Versions/A/QtCore"),
-            None
         );
     }
 }
