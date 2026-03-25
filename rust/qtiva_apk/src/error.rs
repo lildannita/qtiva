@@ -84,4 +84,7 @@ pub enum ApkError {
 
     #[error("Failed to parse package/activity from APK: {reason}")]
     BadgingParseFailed { reason: String },
+
+    #[error("ADB port range exhausted (all ports busy or u16 overflow)")]
+    AdbPortExhausted,
 }

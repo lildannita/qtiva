@@ -47,8 +47,8 @@ pub enum SessionError {
         hint: Option<String>,
     },
 
-    #[error("Run counter overflow for app '{0}'")]
-    AppRunCountOverflow(String),
+    #[error("Run counter overflow (u16 exhausted)")]
+    RunCountOverflow,
 
     // === CLI arguments ===
     #[error("Usage: qtiva <config_path> --record[-<name>] | --playback[-<name>]")]

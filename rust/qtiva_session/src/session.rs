@@ -2,7 +2,7 @@ use log::debug;
 use std::{collections::BTreeMap, fs, path::Path};
 
 use crate::{args::ParsedArgs, error::SessionError};
-use qtiva_apk::{AndroidLaunchInfo, AndroidTools, ApkBadging, ApkInfo, RepackedApk};
+use qtiva_apk::{AndroidLaunch, AndroidTools, ApkBadging, ApkInfo, RepackedApk};
 use qtiva_common::{Arch, LaunchMode, Platform};
 use qtiva_config::{
     AndroidProfile, DesktopProfile, ProfileKind, ValidatedApp, ValidatedConfig,
@@ -12,8 +12,9 @@ use qtiva_mapping::{MappingEntry, MappingError};
 use qtiva_pack::PackInfo;
 use qtiva_platform::{BinaryInfo, LaunchCommand, LaunchParams, PlatformError};
 
-/// Base port for ADB forwarding. Each launched Android app gets a unique port.
-const ADB_BASE_PORT: u16 = 5100;
+/// Base port for ADB forwarding (in a rarely-used range, away from ADB 5037
+/// and emulator ports 5554-5585).
+const ADB_BASE_PORT: u16 = 38100;
 
 /// The selected mode profile.
 enum SessionProfile {
@@ -29,17 +30,16 @@ pub struct Session {
     apps: BTreeMap<String, ValidatedApp>,
     mappings: BTreeMap<String, Vec<MappingEntry>>,
     packs: Vec<PackInfo>,
+    run_count: u16,
+    next_android_port: u16,
+    android_tools: Option<AndroidTools>,
 }
 
 /// Platform-specific launch data.
 #[derive(Debug)]
 pub enum LaunchKind {
     Desktop(LaunchCommand),
-    Android {
-        info: AndroidLaunchInfo,
-        /// Keeps the temporary directory (with repacked APK) alive.
-        _repack: RepackedApk,
-    },
+    Android(AndroidLaunch),
 }
 
 /// Everything C++ needs to start the AUT.
@@ -47,7 +47,6 @@ pub enum LaunchKind {
 pub struct LaunchInfo {
     pub kind: LaunchKind,
     pub mapping: Vec<MappingEntry>,
-    pub ro_address: String,
     pub app_id: String,
 }
 
@@ -100,10 +99,14 @@ impl Session {
             apps: config.apps,
             mappings,
             packs,
+            run_count: 0,
+            next_android_port: ADB_BASE_PORT,
+            // Lazy initialization when first `launch_android` will be called
+            android_tools: None,
         })
     }
 
-    /// Prepare a launch command for the given application.
+    /// Prepare and launch an application.
     ///
     /// `app_id` - key from `apps` in the YAML config.
     /// `hint`   - optional profile hint:
@@ -111,17 +114,8 @@ impl Session {
     ///   - Suffix only: `"debug"` -> prepended with the priority platform.
     ///   - `None` -> bare platform name (e.g. `"linux"`).
     pub fn launch(&mut self, app_id: &str, hint: Option<&str>) -> Result<LaunchInfo, SessionError> {
-        let run_index = {
-            // TODO: избавиться от дублирования поиска
-            let app = self
-                .apps
-                .get_mut(app_id)
-                .ok_or_else(|| SessionError::AppNotFound(app_id.into()))?;
-            let index = app.run_count();
-            app.register_app_run()
-                .map_err(|_| SessionError::AppRunCountOverflow(app_id.into()))?;
-            index
-        };
+        let run_index = self.allocate_run_index()?;
+        let ipc_server_name = qtiva_common::ipc_server_name(app_id, run_index);
 
         let app = self
             .apps
@@ -132,9 +126,22 @@ impl Session {
         debug!("Resolved profile '{}' for app '{}'", profile_key, app_id);
 
         match &profile.kind {
-            ProfileKind::Desktop(desktop) => self.launch_desktop(app_id, desktop, run_index),
-            ProfileKind::Android(android) => self.launch_android(app_id, android, run_index),
+            ProfileKind::Desktop(desktop) => self.launch_desktop(app_id, desktop, &ipc_server_name),
+            ProfileKind::Android(android) => {
+                let android = android.clone();
+                self.launch_android(app_id, &android, &ipc_server_name)
+            }
         }
+    }
+
+    /// Allocate a global run index. Incremented on every launch.
+    fn allocate_run_index(&mut self) -> Result<u16, SessionError> {
+        let index = self.run_count;
+        self.run_count = self
+            .run_count
+            .checked_add(1)
+            .ok_or(SessionError::RunCountOverflow)?;
+        Ok(index)
     }
 
     /// Desktop launch: analyze binary, select pack, build launch command.
@@ -142,7 +149,7 @@ impl Session {
         &self,
         app_id: &str,
         desktop: &DesktopProfile,
-        run_index: u64,
+        ipc_server_name: &str,
     ) -> Result<LaunchInfo, SessionError> {
         let info = BinaryInfo::analyze(&desktop.path)?;
         let qt = info
@@ -158,15 +165,13 @@ impl Session {
                 searched_dir: "(loaded packs)".into(),
             })?;
 
-        let ro_address = format!("local:qtiva_app_{app_id}_{run_index}");
-
         let params = LaunchParams {
             app: &desktop.path,
             args: &desktop.args,
             env: &desktop.env,
             working_dir: desktop.working_dir.as_deref(),
             pack,
-            ro_address: &ro_address,
+            ipc_server_name,
             launch_mode: &self.mode,
             app_id,
         };
@@ -177,19 +182,22 @@ impl Session {
         Ok(LaunchInfo {
             kind: LaunchKind::Desktop(command),
             mapping,
-            ro_address,
             app_id: app_id.into(),
         })
     }
 
-    /// Android launch: analyze APK, parse manifest, repack, build ADB commands.
+    /// Android launch: analyze APK, parse manifest, repack, execute full ADB pipeline.
     fn launch_android(
-        &self,
+        &mut self,
         app_id: &str,
         android: &AndroidProfile,
-        run_index: u64,
+        ipc_server_name: &str,
     ) -> Result<LaunchInfo, SessionError> {
-        let android_tools = AndroidTools::discover()?;
+        // Ensure tools are initialized
+        if self.android_tools.is_none() {
+            self.android_tools = Some(AndroidTools::discover()?);
+        }
+        let android_tools = self.android_tools.as_ref().unwrap();
 
         // Step 1: Parse APK manifest
         let badging = ApkBadging::parse(&android_tools, &android.apk)?;
@@ -224,7 +232,7 @@ impl Session {
                 })?;
 
         // Step 5: Repack APK
-        let repack_result = RepackedApk::repack(
+        let repack = RepackedApk::repack(
             &android.apk,
             &apk_info,
             abi,
@@ -236,29 +244,26 @@ impl Session {
         // Step 6: Resolve device
         let device = qtiva_apk::resolve_device(&android_tools, &android.device)?;
 
-        // Step 7: Build ADB commands
-        let adb_port = ADB_BASE_PORT + run_index as u16;
-        let android_info = AndroidLaunchInfo::build(
+        // Step 7: Execute full ADB pipeline (forward + install + start).
+        let android_info = AndroidLaunch::launch(
             &android_tools,
             &device,
-            repack_result.signed_apk(),
+            repack.signed_apk(),
             &badging,
             app_id,
-            run_index,
-            adb_port,
+            ipc_server_name,
+            &mut self.next_android_port,
             self.mode.as_ref(),
-        );
+        )?;
 
-        let ro_address = android_info.ro_address().to_string();
+        // RepackedApk is dropped here as APK already installed on device
+        drop(repack);
+
         let mapping = self.mappings.get(app_id).cloned().unwrap_or_default();
 
         Ok(LaunchInfo {
-            kind: LaunchKind::Android {
-                info: android_info,
-                _repack: repack_result,
-            },
+            kind: LaunchKind::Android(android_info),
             mapping,
-            ro_address,
             app_id: app_id.into(),
         })
     }
@@ -388,7 +393,7 @@ mod tests {
     use std::path::PathBuf;
     use std::time::Duration;
 
-    /// Build a minimal Session for resolve_profile tests.
+    /// Build a minimal Session for unit tests.
     fn make_session(profile: SessionProfile) -> Session {
         Session {
             project_name: "test".into(),
@@ -397,6 +402,32 @@ mod tests {
             apps: BTreeMap::new(),
             mappings: BTreeMap::new(),
             packs: Vec::new(),
+            run_count: 0,
+            next_android_port: ADB_BASE_PORT,
+            android_tools: None,
+        }
+    }
+
+    fn make_record_session() -> Session {
+        Session {
+            project_name: "test".into(),
+            mode: LaunchMode::Record("record".into()),
+            profile: SessionProfile::Record(ValidatedRecordProfile {
+                output_dir: PathBuf::from("/tmp/qtiva_test_scripts"),
+                script_template: "test_{date}_{index:03}.js".into(),
+                indent_width: 4,
+                block_comment_min_count: 0,
+                duplicate_mouse_event: false,
+                text_index_behavior: qtiva_config::TextIndexBehavior::OnlyIndex,
+                generate_cycles: false,
+                cycle_min_count: 3,
+            }),
+            apps: BTreeMap::new(),
+            mappings: BTreeMap::new(),
+            packs: Vec::new(),
+            run_count: 0,
+            next_android_port: ADB_BASE_PORT,
+            android_tools: None,
         }
     }
 
@@ -441,12 +472,28 @@ mod tests {
     }
 
     #[test]
+    fn allocate_run_index_increments() {
+        let mut session = make_session(make_playback_profile(None));
+        assert_eq!(session.allocate_run_index().unwrap(), 0);
+        assert_eq!(session.allocate_run_index().unwrap(), 1);
+        assert_eq!(session.allocate_run_index().unwrap(), 2);
+        assert_eq!(session.run_count, 3);
+    }
+
+    #[test]
+    fn allocate_run_index_overflow() {
+        let mut session = make_session(make_playback_profile(None));
+        session.run_count = u16::MAX;
+        let err = session.allocate_run_index().unwrap_err();
+        assert!(matches!(err, SessionError::RunCountOverflow));
+    }
+
+    #[test]
     fn resolve_no_hint_uses_host_platform() {
         let session = make_session(make_playback_profile(None));
         let app = make_app(&["linux", "macos", "android"]);
 
         let (key, _) = session.resolve_profile("my_app", &app, None).unwrap();
-        // On this test host (Linux CI), should resolve to "linux"
         assert_eq!(key, Platform::host().as_ref());
     }
 
@@ -499,7 +546,6 @@ mod tests {
         let session = make_session(make_playback_profile(Some(Platform::Android)));
         let app = make_app(&["linux", "android"]);
 
-        // Hint "linux" is a full platform name -> used as-is, overriding target_platform
         let (key, profile) = session
             .resolve_profile("my_app", &app, Some("linux"))
             .unwrap();
@@ -519,9 +565,47 @@ mod tests {
     }
 
     #[test]
-    fn resolve_app_not_found() {
+    fn launch_app_not_found() {
         let mut session = make_session(make_playback_profile(None));
         let err = session.launch("nonexistent_app", None).unwrap_err();
         assert!(matches!(err, SessionError::AppNotFound(_)));
+    }
+
+    #[test]
+    fn launch_increments_run_count() {
+        let mut session = make_session(make_playback_profile(None));
+        session.apps.insert("app_a".into(), make_app(&["linux"]));
+        session.apps.insert("app_b".into(), make_app(&["linux"]));
+        assert_eq!(session.run_count, 0);
+
+        // launch will fail (no real binary), but run_count should still increment
+        let _ = session.launch("app_a", None);
+        assert_eq!(session.run_count, 1);
+
+        let _ = session.launch("app_b", None);
+        assert_eq!(session.run_count, 2);
+
+        let _ = session.launch("app_a", None);
+        assert_eq!(session.run_count, 3);
+    }
+
+    #[test]
+    fn record_mode_launch_increments_run_count() {
+        let mut session = make_record_session();
+        session.apps.insert("app_a".into(), make_app(&["linux"]));
+        assert_eq!(session.run_count, 0);
+
+        let _ = session.launch("app_a", None);
+        assert_eq!(session.run_count, 1);
+    }
+
+    #[test]
+    fn record_mode_resolve_profile() {
+        let session = make_record_session();
+        let app = make_app(&["linux", "android"]);
+
+        // Record mode without target_platform uses host platform
+        let (key, _) = session.resolve_profile("my_app", &app, None).unwrap();
+        assert_eq!(key, Platform::host().as_ref());
     }
 }

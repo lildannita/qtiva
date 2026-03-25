@@ -1,37 +1,11 @@
 use log::debug;
-use std::{
-    collections::BTreeMap,
-    path::{Path, PathBuf},
-    process::Command,
-};
+use std::{path::Path, process::Command};
 
 use crate::{error::ApkError, tools::AndroidTools};
 
-/// A single ADB command to be executed by the C++ daemon.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct AdbCommand {
-    executable: PathBuf,
-    args: Vec<String>,
-}
-
-impl AdbCommand {
-    fn new(adb: &Path, device: &str) -> Self {
-        let mut args = Vec::new();
-        if !device.is_empty() {
-            args.push("-s".into());
-            args.push(device.into());
-        }
-        AdbCommand {
-            executable: adb.into(),
-            args,
-        }
-    }
-
-    fn arg(mut self, a: impl Into<String>) -> Self {
-        self.args.push(a.into());
-        self
-    }
-}
+// ==========================================================================
+// ApkBadging
+// ==========================================================================
 
 /// Parsed APK metadata from `aapt2 dump xmltree`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -177,93 +151,187 @@ fn extract_first_quoted_value(line: &str) -> Option<String> {
 }
 
 // ==========================================================================
-// AndroidLaunchInfo
+// AndroidLaunch
 // ==========================================================================
 
-/// Everything C++ needs to install and start an Android app.
-#[derive(Debug)]
-pub struct AndroidLaunchInfo {
-    /// ADB command: `adb [-s device] install <apk>`
-    install_command: AdbCommand,
-    /// ADB command: `adb [-s device] forward tcp:{port} localabstract:{name}`
-    forward_command: AdbCommand,
-    /// ADB command: `adb [-s device] shell am start -n {package}/{activity} [--es ...]`
-    start_command: AdbCommand,
-    /// ADB command: `adb [-s device] shell pm uninstall {package}`
-    uninstall_command: AdbCommand,
-    /// RO-address for daemon <-> agent communication.
-    ro_address: String,
+#[derive(Debug, Clone)]
+pub struct AndroidLaunch {
+    tools: AndroidTools,
+    package: String,
+    device: String,
+    port: u16,
 }
 
-impl AndroidLaunchInfo {
-    /// Build all ADB commands needed to install and launch the app.
-    pub fn build(
+impl AndroidLaunch {
+    /// Execute the full Android launch pipeline.
+    pub fn launch(
         tools: &AndroidTools,
         device: &str,
-        signed_apk: &Path,
+        apk: &Path,
         badging: &ApkBadging,
         app_id: &str,
-        run_index: u64,
-        adb_port: u16,
+        abstract_name: &str,
+        next_port: &mut u16,
         launch_mode: &str,
-    ) -> Self {
-        let abstract_name = format!("qtiva_app_{app_id}_{run_index}");
-        let local_name = format!("qtiva_local_{app_id}_{run_index}");
-        let ro_address = format!("local:qtiva_app_{app_id}_{run_index}");
+    ) -> Result<Self, ApkError> {
+        // Step 1: Allocate ADB port (with retry on busy)
+        let port = allocate_adb_port(tools, device, abstract_name, next_port)?;
 
-        // Uninstall
-        let uninstall_command = AdbCommand::new(tools.adb(), device)
-            .arg("shell")
-            .arg("pm")
-            .arg("uninstall")
-            .arg(&badging.package);
+        // Step 2: Uninstall previous version (ignore errors - may not be installed)
+        let _ = adb_uninstall(tools, device, badging.package());
 
-        // Install
-        let install_command = AdbCommand::new(tools.adb(), device)
-            .arg("install")
-            .arg(signed_apk.display().to_string());
+        // Step 3: Install repacked APK
+        debug!("  adb install {}", apk.display());
+        run_adb_command(
+            tools.adb(),
+            device,
+            &["install", &apk.display().to_string()],
+            "adb install",
+        )?;
 
-        // Forward
-        let forward_command = AdbCommand::new(tools.adb(), device)
-            .arg("forward")
-            .arg(format!("tcp:{adb_port}"))
-            .arg(format!("localabstract:{abstract_name}"));
+        // Step 4: Start activity with intent extras
+        let component = format!("{}/{}", badging.package, badging.activity);
+        debug!("  adb shell am start -n {}", component);
+        let mut args = vec![
+            "shell".to_string(),
+            "am".to_string(),
+            "start".to_string(),
+            "-n".to_string(),
+            component,
+        ];
 
-        // Start with intent extras for agent env
-        let mut start_command = AdbCommand::new(tools.adb(), device)
-            .arg("shell")
-            .arg("am")
-            .arg("start")
-            .arg("-n")
-            .arg(format!("{}/{}", badging.package, badging.activity));
-
-        let mut agent_env: BTreeMap<String, String> = BTreeMap::new();
-        agent_env.insert("QTIVA_LAUNCH_MODE".into(), launch_mode.into());
-        agent_env.insert("QTIVA_APP_ID".into(), app_id.into());
-        agent_env.insert("QTIVA_ADB_ABSTRACT_NAME".into(), abstract_name);
-        agent_env.insert("QTIVA_ADB_LOCAL_NAME".into(), local_name);
-
-        // Add intent extras: --es KEY VALUE for each agent env var
-        for (key, value) in &agent_env {
-            start_command = start_command
-                .arg("--es")
-                .arg(key.clone())
-                .arg(value.clone());
+        // Intent extras for the agent
+        let extras = [
+            ("QTIVA_LAUNCH_MODE", launch_mode.to_string()),
+            ("QTIVA_APP_ID", app_id.to_string()),
+            ("QTIVA_ADB_ABSTRACT_NAME", abstract_name.to_string()),
+        ];
+        for (key, value) in &extras {
+            args.push("--es".to_string());
+            args.push(key.to_string());
+            args.push(value.clone());
         }
 
-        Self {
-            install_command,
-            forward_command,
-            start_command,
-            uninstall_command,
-            ro_address,
-        }
+        let args_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+        run_adb_command(tools.adb(), device, &args_refs, "adb shell am start")?;
+
+        Ok(Self {
+            tools: tools.clone(),
+            package: badging.package().into(),
+            device: device.into(),
+            port,
+        })
+    }
+
+    /// Close an Android application.
+    pub fn close(&self) -> Result<(), ApkError> {
+        debug!("Closing Android app: {} (port {})", self.package, self.port);
+
+        // Step 1: Force stop application
+        debug!("  adb shell am force-stop {}", self.package);
+        let _ = run_adb_command(
+            self.tools.adb(),
+            &self.device,
+            &["shell", "am", "force-stop", &self.package],
+            "adb shell am force-stop",
+        );
+
+        // Step 2: Uninstall APK
+        let _ = adb_uninstall(&self.tools, &self.device, &self.package);
+
+        // Step 3: Remove port forward
+        debug!("  adb forward --remove tcp:{}", self.port);
+        let _ = run_adb_command(
+            self.tools.adb(),
+            &self.device,
+            &["forward", "--remove", &format!("tcp:{}", self.port)],
+            "adb forward --remove",
+        );
+
+        Ok(())
     }
 
     #[inline]
-    pub fn ro_address(&self) -> &str {
-        &self.ro_address
+    /// TCP port on host for ADB-forwarded IPC connection.
+    pub fn port(&self) -> u16 {
+        self.port
     }
+}
+
+// ==========================================================================
+// ADB helpers
+// ==========================================================================
+
+/// Run an ADB command with optional device selector.
+fn run_adb_command(
+    adb: &Path,
+    device: &str,
+    args: &[&str],
+    command_name: &str,
+) -> Result<(), ApkError> {
+    let mut cmd = Command::new(adb);
+    if !device.is_empty() {
+        cmd.arg("-s").arg(device);
+    }
+    for arg in args {
+        cmd.arg(arg);
+    }
+
+    let output = cmd.output().map_err(|e| ApkError::Io {
+        path: adb.to_path_buf(),
+        source: e,
+    })?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        return Err(ApkError::AdbFailed {
+            command: command_name.into(),
+            stderr,
+        });
+    }
+
+    Ok(())
+}
+
+/// Try to allocate an ADB port, retrying on busy ports.
+fn allocate_adb_port(
+    tools: &AndroidTools,
+    device: &str,
+    abstract_name: &str,
+    next_port: &mut u16,
+) -> Result<u16, ApkError> {
+    loop {
+        let port = *next_port;
+        *next_port = next_port.checked_add(1).ok_or(ApkError::AdbPortExhausted)?;
+
+        match run_adb_command(
+            tools.adb(),
+            device,
+            &[
+                "forward",
+                &format!("tcp:{port}"),
+                &format!("localabstract:{abstract_name}"),
+            ],
+            "adb forward",
+        ) {
+            Ok(()) => return Ok(port),
+            Err(_) => {
+                debug!("  Port {} busy, trying next", port);
+                continue;
+            }
+        }
+    }
+}
+
+/// Uninstall an Android application.
+pub fn adb_uninstall(tools: &AndroidTools, device: &str, package: &str) -> Result<(), ApkError> {
+    debug!("  adb shell pm uninstall {}", package);
+    run_adb_command(
+        tools.adb(),
+        device,
+        &["shell", "pm", "uninstall", package],
+        "adb shell pm uninstall",
+    )
 }
 
 // ==========================================================================
@@ -407,24 +475,5 @@ mod tests {
     fn parse_lib_name_missing() {
         let output = "E: manifest\n  A: package=\"com.test\"\n";
         assert_eq!(parse_lib_name(output), None);
-    }
-
-    // === AdbCommand ===
-
-    #[test]
-    fn adb_command_with_device() {
-        let cmd = AdbCommand::new(Path::new("/sdk/platform-tools/adb"), "emulator-5554")
-            .arg("install")
-            .arg("/tmp/app.apk");
-        assert_eq!(
-            cmd.args,
-            vec!["-s", "emulator-5554", "install", "/tmp/app.apk"]
-        );
-    }
-
-    #[test]
-    fn adb_command_no_device() {
-        let cmd = AdbCommand::new(Path::new("adb"), "").arg("devices");
-        assert_eq!(cmd.args, vec!["devices"]);
     }
 }

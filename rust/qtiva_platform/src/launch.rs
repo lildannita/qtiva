@@ -13,6 +13,7 @@ pub struct LaunchCommand {
     pub args: Vec<String>,
     pub env: BTreeMap<String, String>,
     pub working_dir: Option<PathBuf>,
+    pub ipc_server_name: String,
 }
 
 /// Parameters needed to build a launch command.
@@ -22,7 +23,7 @@ pub struct LaunchParams<'a> {
     pub env: &'a BTreeMap<String, String>,
     pub working_dir: Option<&'a Path>,
     pub pack: &'a PackInfo,
-    pub ro_address: &'a str,
+    pub ipc_server_name: &'a str,
     pub launch_mode: &'a LaunchMode,
     pub app_id: &'a str,
 }
@@ -77,6 +78,7 @@ fn build_linux_launch(params: &LaunchParams) -> Result<LaunchCommand, PlatformEr
         args: params.args.to_vec(),
         env,
         working_dir: params.working_dir.map(Path::to_path_buf),
+        ipc_server_name: params.ipc_server_name.to_string(),
     })
 }
 
@@ -119,6 +121,7 @@ fn build_macos_launch(params: &LaunchParams) -> Result<LaunchCommand, PlatformEr
         args: params.args.to_vec(),
         env,
         working_dir: params.working_dir.map(Path::to_path_buf),
+        ipc_server_name: params.ipc_server_name.to_string(),
     })
 }
 
@@ -158,7 +161,10 @@ fn prepend_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str) 
 
 /// Set qtiva-specific environment variables for the agent.
 fn set_agent_env(env: &mut BTreeMap<String, String>, params: &LaunchParams) {
-    env.insert("QTIVA_RO_ADDRESS".into(), params.ro_address.into());
+    env.insert(
+        "QTIVA_IPC_SERVER_NAME".into(),
+        params.ipc_server_name.into(),
+    );
     env.insert(
         "QTIVA_LAUNCH_MODE".into(),
         params.launch_mode.as_ref().into(),
@@ -211,14 +217,14 @@ mod tests {
             env: &app_env,
             working_dir: None,
             pack: &pack,
-            ro_address: "local:qtiva_app_main",
+            ipc_server_name: "qtiva_app_main_0",
             launch_mode: &mode,
             app_id: "main_app",
         };
 
         let mut env = BTreeMap::new();
         set_agent_env(&mut env, &params);
-        assert_eq!(env["QTIVA_RO_ADDRESS"], "local:qtiva_app_main");
+        assert_eq!(env["QTIVA_IPC_SERVER_NAME"], "qtiva_app_main_0");
         assert_eq!(env["QTIVA_LAUNCH_MODE"], "playback");
         assert_eq!(env["QTIVA_APP_ID"], "main_app");
     }

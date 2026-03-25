@@ -54,21 +54,11 @@ pub struct ValidatedProfile {
 pub struct ValidatedApp {
     mapping: PathBuf,
     profiles: BTreeMap<String, ValidatedProfile>,
-    run_count: u64,
 }
 
 impl ValidatedApp {
     pub fn new(mapping: PathBuf, profiles: BTreeMap<String, ValidatedProfile>) -> Self {
-        Self {
-            mapping,
-            profiles,
-            run_count: 0,
-        }
-    }
-
-    pub fn register_app_run(&mut self) -> Result<(), &'static str> {
-        self.run_count = self.run_count.checked_add(1).ok_or("run_count overflow")?;
-        Ok(())
+        Self { mapping, profiles }
     }
 
     #[inline]
@@ -78,10 +68,6 @@ impl ValidatedApp {
     #[inline]
     pub fn profiles(&self) -> &BTreeMap<String, ValidatedProfile> {
         &self.profiles
-    }
-    #[inline]
-    pub fn run_count(&self) -> u64 {
-        self.run_count
     }
 }
 

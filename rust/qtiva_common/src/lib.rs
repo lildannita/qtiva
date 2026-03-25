@@ -6,6 +6,11 @@ pub const QTIVA_AGENT_LIB_NAME: &str = "qtiva-agent";
 /// Full Android shared library filename
 pub const QTIVA_AGENT_LIB_FOR_ANDROID: &str = "libqtiva-agent.so";
 
+/// Format the IPC server name used for daemon <-> agent communication.
+pub fn ipc_server_name(app_id: &str, run_index: u16) -> String {
+    format!("qtiva_app_{app_id}_{run_index}")
+}
+
 /// Qt version extracted from binary dependencies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct QtVersion {
@@ -179,6 +184,12 @@ impl Platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ipc_server_name_format() {
+        assert_eq!(ipc_server_name("main_app", 0), "qtiva_app_main_app_0");
+        assert_eq!(ipc_server_name("sender", 3), "qtiva_app_sender_3");
+    }
 
     #[test]
     fn from_str_exact_known() {
