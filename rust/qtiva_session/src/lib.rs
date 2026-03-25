@@ -2,4 +2,5 @@ mod args;
 mod error;
 mod session;
 
-pub use session::{LaunchInfo, Session};
+pub use error::SessionError;
+pub use session::{LaunchInfo, LaunchKind, Session};

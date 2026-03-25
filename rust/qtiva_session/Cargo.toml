@@ -16,5 +16,9 @@ qtiva_mapping.workspace = true
 qtiva_pack.workspace = true
 qtiva_platform.workspace = true
 
+[dev-dependencies]
+tempfile.workspace = true
+
 [features]
 with_executables = []
+with_apks = []
