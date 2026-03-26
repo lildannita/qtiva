@@ -317,8 +317,8 @@ fn launch_desktop_all_versions_playback() {
             let mut session = Session::new(&args).unwrap();
             let info = session.launch("app", None).unwrap();
 
-            assert_eq!(info.app_id, "app");
-            let cmd = match &info.kind {
+            assert_eq!(info.app_id(), "app");
+            let cmd = match info.kind() {
                 LaunchKind::Desktop(cmd) => cmd,
                 _ => panic!("Expected Desktop launch for {app_name} qt-{qt}"),
             };
@@ -328,7 +328,7 @@ fn launch_desktop_all_versions_playback() {
             assert_eq!(cmd.env["QTIVA_APP_ID"], "app");
             assert_eq!(cmd.env["QTIVA_IPC_SERVER_NAME"], "qtiva_app_app_0");
             assert_eq!(cmd.ipc_server_name, "qtiva_app_app_0");
-            assert!(!info.mapping.is_empty());
+            assert!(!info.mapping().is_empty());
 
             println!("  OK: desktop playback {app_name} qt-{qt}");
         }
@@ -358,7 +358,7 @@ fn launch_desktop_all_versions_record() {
             let mut session = Session::new(&args).unwrap();
             let info = session.launch("app", None).unwrap();
 
-            let cmd = match &info.kind {
+            let cmd = match info.kind() {
                 LaunchKind::Desktop(cmd) => cmd,
                 _ => panic!("Expected Desktop launch for {app_name} qt-{qt}"),
             };
@@ -395,7 +395,7 @@ fn launch_desktop_multi_app_run_index() {
     let i2 = session.launch("receiver", None).unwrap();
     let i3 = session.launch("sender", None).unwrap();
 
-    let name = |info: &LaunchInfo| match &info.kind {
+    let name = |info: &LaunchInfo| match info.kind() {
         LaunchKind::Desktop(cmd) => cmd.ipc_server_name.clone(),
         _ => panic!("Expected Desktop"),
     };
@@ -455,14 +455,14 @@ fn launch_android_all_versions_playback() {
             let mut session = Session::new(&args).unwrap();
             let info = session.launch("app", Some("android")).unwrap();
 
-            assert_eq!(info.app_id, "app");
-            let al = match &info.kind {
+            assert_eq!(info.app_id(), "app");
+            let al = match info.kind() {
                 LaunchKind::Android(al) => al,
                 _ => panic!("Expected Android launch for {app_name} qt-{qt}"),
             };
 
             assert!(al.port() >= 38100);
-            assert!(!info.mapping.is_empty());
+            assert!(!info.mapping().is_empty());
 
             al.close().unwrap();
             println!(
@@ -499,7 +499,7 @@ fn launch_android_all_versions_record() {
             let mut session = Session::new(&args).unwrap();
             let info = session.launch("app", Some("android")).unwrap();
 
-            if let LaunchKind::Android(ref al) = info.kind {
+            if let LaunchKind::Android(ref al) = info.kind() {
                 al.close().unwrap();
                 println!("  OK: android record {app_name} qt-{qt}");
             } else {
@@ -538,11 +538,11 @@ fn launch_android_multi_app() {
     let i1 = session.launch("widgets", Some("android")).unwrap();
     let i2 = session.launch("quick", Some("android")).unwrap();
 
-    let port1 = match &i1.kind {
+    let port1 = match i1.kind() {
         LaunchKind::Android(al) => al.port(),
         _ => panic!("Expected Android"),
     };
-    let port2 = match &i2.kind {
+    let port2 = match i2.kind() {
         LaunchKind::Android(al) => al.port(),
         _ => panic!("Expected Android"),
     };
@@ -550,10 +550,10 @@ fn launch_android_multi_app() {
     assert_ne!(port1, port2, "Two apps must use different ports");
     println!("  Ports: {port1}, {port2}");
 
-    if let LaunchKind::Android(ref al) = i1.kind {
+    if let LaunchKind::Android(ref al) = i1.kind() {
         al.close().unwrap();
     }
-    if let LaunchKind::Android(ref al) = i2.kind {
+    if let LaunchKind::Android(ref al) = i2.kind() {
         al.close().unwrap();
     }
 }
@@ -587,14 +587,14 @@ fn launch_mixed_desktop_and_android() {
     let i1 = session.launch("desktop_app", None).unwrap();
     let i2 = session.launch("android_app", Some("android")).unwrap();
 
-    match &i1.kind {
+    match i1.kind() {
         LaunchKind::Desktop(cmd) => {
             assert_eq!(cmd.ipc_server_name, "qtiva_app_desktop_app_0");
         }
         _ => panic!("Expected Desktop"),
     }
 
-    match &i2.kind {
+    match i2.kind() {
         LaunchKind::Android(al) => {
             println!("  Android port: {}", al.port());
             al.close().unwrap();

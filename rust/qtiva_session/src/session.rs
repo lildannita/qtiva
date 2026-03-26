@@ -23,6 +23,38 @@ enum SessionProfile {
     Playback(ValidatedPlaybackProfile),
 }
 
+/// Platform-specific launch data.
+#[derive(Debug)]
+pub enum LaunchKind {
+    Desktop(LaunchCommand),
+    Android(AndroidLaunch),
+}
+
+/// Everything C++ needs to start the AUT.
+#[derive(Debug)]
+pub struct LaunchInfo {
+    kind: LaunchKind,
+    mapping: Vec<MappingEntry>,
+    app_id: String,
+}
+
+impl LaunchInfo {
+    #[inline]
+    pub fn kind(&self) -> &LaunchKind {
+        &self.kind
+    }
+
+    #[inline]
+    pub fn mapping(&self) -> &[MappingEntry] {
+        &self.mapping
+    }
+
+    #[inline]
+    pub fn app_id(&self) -> &str {
+        &self.app_id
+    }
+}
+
 /// Fully resolved project context.
 pub struct Session {
     project_name: String,
@@ -34,21 +66,6 @@ pub struct Session {
     run_count: u16,
     next_android_port: u16,
     android_tools: Option<AndroidTools>,
-}
-
-/// Platform-specific launch data.
-#[derive(Debug)]
-pub enum LaunchKind {
-    Desktop(LaunchCommand),
-    Android(AndroidLaunch),
-}
-
-/// Everything C++ needs to start the AUT.
-#[derive(Debug)]
-pub struct LaunchInfo {
-    pub kind: LaunchKind,
-    pub mapping: Vec<MappingEntry>,
-    pub app_id: String,
 }
 
 impl Session {
