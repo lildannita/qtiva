@@ -1,4 +1,4 @@
-use qtiva_session::Session;
+use qtiva_session::{Session, LaunchInfo};
 use log::debug;
 
 /// Marker type aliases for flapigen Qt string conversions
@@ -19,5 +19,14 @@ foreign_class!(class Session {
     fn init(args: &[QRustStrView]) -> Result<Session, CoreError> {
         Session::new(args).map_err(CoreError::from)
     }
+    fn launch(&mut self, app_id: &str, hint: Option<&str>) -> Result<LaunchInfo, CoreError> {
+        this.launch(app_id, hint).map_err(CoreError::from)
+    }
     fn Session::project_name(&self) -> QRustStrView;
+});
+
+foreign_class!(class LaunchInfo {
+    self_type LaunchInfo;
+    private constructor = empty -> LaunchInfo;
+    fn LaunchInfo::app_id(&self) -> QRustStrView;
 });

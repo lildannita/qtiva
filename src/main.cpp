@@ -25,12 +25,20 @@ int main(int argc, char *argv[])
     auto sessionRaw = qv_core::Session::init(std::move(args));
     if (qv_core::hasError(sessionRaw)) {
         auto err = qv_core::takeError(std::move(sessionRaw));
-        qCCritical(lcMain) << "Config error:" << err.display();
+        qCCritical(lcMain) << "Session error:" << err.display();
         return 1;
     }
 
     auto session = qv_core::takeValue(std::move(sessionRaw));
-    qCInfo(lcMain) << "All validations passed. Ready to launch project" << session.project_name();
+    auto launchRaw = session.launch("qtquick_app", std::nullopt);
+    if (qv_core::hasError(launchRaw)) {
+        auto err = qv_core::takeError(std::move(launchRaw));
+        qCCritical(lcMain) << "Launch error:" << err.display();
+        return 1;
+    }
+
+    auto launchInfo = qv_core::takeValue(std::move(launchRaw));
+    qCInfo(lcMain) << "App id from launch():" << launchInfo.app_id();
 
     return 0;
 }

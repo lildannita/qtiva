@@ -1,7 +1,7 @@
 project: simple
 
 env:
-  TEST_QT515_DIR: ${QTIVA_TEST_APPS_DIR}/qt-5.15.18/
+  TEST_QT515_DIR: ${QTIVA_TEST_APPS_DIR}/qt-5.15.18
   
 apps:
   qtquick_app:
@@ -9,6 +9,8 @@ apps:
     profiles:
       linux:
         path: ${TEST_QT515_DIR}/linux-x86_64/bin/qtquick_app
+      macos:
+        path: ${TEST_QT515_DIR}/macos-arm64/bin/qtquick_app
       android:
         apk: ${TEST_QT515_DIR}/android-x86_64/apk/qtquick_app.apk
 
@@ -17,6 +19,8 @@ apps:
     profiles:
       linux:
         path: ${TEST_QT515_DIR}/linux-x86_64/bin/qtwidgets_app
+      macos:
+        path: ${TEST_QT515_DIR}/macos-arm64/bin/qtwidgets_app
       android:
         apk: ${TEST_QT515_DIR}/android-x86_64/apk/qtwidgets_app.apk
 
