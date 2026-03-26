@@ -49,7 +49,7 @@ foreign_typemap!(
 
 
 // =============================================================================
-// 2. CUtf16View - passing QString from C++ to Rust
+// CUtf16View - passing QString from C++ to Rust
 // =============================================================================
 // QString stores data in UTF-16. To pass QString from C++ to Rust
 // without extra copying, we pass a pointer to UTF-16 data and length.
@@ -89,7 +89,7 @@ foreign_typemap!(
 
 
 // =============================================================================
-// 3. const QString & -> String
+// const QString & -> String
 // =============================================================================
 // Direction: C++ -> Rust (function argument)
 //
@@ -117,7 +117,7 @@ foreign_typemap!(
 
 
 // =============================================================================
-// 4. QRustStrView <-> &str (borrow without alloc)
+// QRustStrView <-> &str (borrow without alloc)
 // =============================================================================
 // Direction: Rust -> C++
 //
@@ -149,7 +149,7 @@ foreign_typemap!(
 
 
 // =============================================================================
-// 5. const QString & -> &str
+// const QString & -> &str
 // =============================================================================
 // Direction: C++ -> Rust
 //
@@ -185,7 +185,7 @@ foreign_typemap!(
 
 
 // =============================================================================
-// 6. QFsPath - &Path <- QString
+// QFsPath - &Path <- QString
 // =============================================================================
 // Direction: C++ -> Rust (function argument)
 //
@@ -214,5 +214,76 @@ foreign_typemap!(
           $out;
           $out.data = $tmp.data();
           $out.len = $tmp.size();
+"#;
+);
+
+// =============================================================================
+// StringList - passing QVector<QString> from C++ to Rust as &[&str]
+// =============================================================================
+// Direction: C++ -> Rust (function argument)
+//
+// Chain:
+//   C++ const QVector<QString> &
+//     -> for each item: .toUtf8() -> QByteArray (kept alive in $cpparr)
+//     -> build array of CRustStrView {data, len} from each QByteArray
+//     -> fill StringList {data = CRustStrView array ptr, len = count}
+//     -> Rust receives StringList
+//     -> reconstruct &[&str] from CRustStrView pointers
+//
+// Two-pass approach on C++ side:
+//   Pass 1: convert each QString to QByteArray (UTF-16 -> UTF-8),
+//           store in QVector<QByteArray> to keep data alive.
+//   Pass 2: build QVector<CRustStrView> pointing into the QByteArrays.
+//
+// The QByteArray temporaries ($cpparr) live until the end of the FFI call,
+// so Rust &str references remain valid for the duration of the function.
+//
+// Used when a Rust function takes &[&str] (e.g. CLI arguments).
+// =============================================================================
+#[repr(C)]
+pub struct StringList {
+    data: *const ::std::os::raw::c_void,
+    len: usize,
+}
+
+foreign_typemap!(
+    define_c_type!(
+        module = "StringList.h";
+        #[repr(C)]
+        struct StringList {
+            data: *const ::std::os::raw::c_void,
+            len: usize,
+        }
+    );
+    ($p:r_type) &[QRustStrView] <= StringList {
+        let tmp = unsafe {
+            ::std::slice::from_raw_parts($p.data as *const CRustStrView, $p.len)
+        };
+        let tmp: Vec<&str> = tmp
+            .iter()
+            .map(|x| unsafe {
+                let slice: &[u8] =
+                    ::std::slice::from_raw_parts(x.data as *const u8, x.len);
+                ::std::str::from_utf8_unchecked(slice)
+            })
+            .collect();
+        $out = tmp.as_slice();
+    };
+    ($p:f_type, $carr:temporary, $cpparr:temporary,
+     req_modules = ["<QString>", "<QVector>"])
+        <= "const QVector<QString> &" r#"
+        QVector<QByteArray> $cpparr;
+        $cpparr.reserve($p.size());
+        for (const auto &item : $p) {
+            $cpparr.push_back(item.toUtf8());
+        }
+        QVector<CRustStrView> $carr;
+        $carr.reserve($cpparr.size());
+        for (const auto &item : $cpparr) {
+            $carr.push_back(CRustStrView { item.data(), static_cast<size_t>(item.size()) });
+        }
+        $out;
+        $out.data = $carr.data();
+        $out.len = static_cast<size_t>($carr.size());
 "#;
 );

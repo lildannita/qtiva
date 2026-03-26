@@ -9,10 +9,10 @@ pub enum ConfigError {
     #[error("Config contains empty variable reference")]
     EmptyVar,
 
-    #[error("Config contains unclosed variable reference")]
+    #[error("Config contains unclosed variable reference: {0}")]
     UnclosedVar(String),
 
-    #[error("Failed to determine parent directory for config path '{0}'")]
+    #[error("Failed to determine parent directory for config path: '{0}'")]
     NoParentDir(String),
 
     #[error("Failed to read/parse .env file: {0}")]

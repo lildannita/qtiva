@@ -4,8 +4,91 @@ foreign_enum!(
     #[derive(EnumClass)]
     enum CoreErrorType {
         Unknown = CoreErrorType::Unknown,
-        PathNotFound = CoreErrorType::PathNotFound,
-        MappingInvalidPath = CoreErrorType::MappingInvalidPath,
+        ConfigEmptyPath = CoreErrorType::ConfigEmptyPath,
+        ConfigEmptyVar = CoreErrorType::ConfigEmptyVar,
+        ConfigUnclosedVar = CoreErrorType::ConfigUnclosedVar,
+        ConfigNoParentDir = CoreErrorType::ConfigNoParentDir,
+        ConfigDotenv = CoreErrorType::ConfigDotenv,
+        ConfigIo = CoreErrorType::ConfigIo,
+        ConfigYaml = CoreErrorType::ConfigYaml,
+        ConfigMissingField = CoreErrorType::ConfigMissingField,
+        ConfigInvalidFieldValue = CoreErrorType::ConfigInvalidFieldValue,
+        ConfigInvalidDuration = CoreErrorType::ConfigInvalidDuration,
+        ConfigMissingAppField = CoreErrorType::ConfigMissingAppField,
+        ConfigNoProfiles = CoreErrorType::ConfigNoProfiles,
+        ConfigUnknownProfilePlatform = CoreErrorType::ConfigUnknownProfilePlatform,
+        ConfigEmptyProfileSuffix = CoreErrorType::ConfigEmptyProfileSuffix,
+        ConfigUnresolvedVar = CoreErrorType::ConfigUnresolvedVar,
+        ConfigMissingProfileField = CoreErrorType::ConfigMissingProfileField,
+        ConfigCopyOfNotFound = CoreErrorType::ConfigCopyOfNotFound,
+        ConfigCopyOfCircularChain = CoreErrorType::ConfigCopyOfCircularChain,
+        ConfigInvalidProfileFields = CoreErrorType::ConfigInvalidProfileFields,
+        ConfigInvalidSectionProfileName = CoreErrorType::ConfigInvalidSectionProfileName,
+        ConfigEmptySectionProfileSuffix = CoreErrorType::ConfigEmptySectionProfileSuffix,
+        ConfigMissingSectionProfileRequiredField = CoreErrorType::ConfigMissingSectionProfileRequiredField,
+        ConfigSectionCopyOfNotFound = CoreErrorType::ConfigSectionCopyOfNotFound,
+        ConfigSectionCopyOfCircularChain = CoreErrorType::ConfigSectionCopyOfCircularChain,
+        MappingEmptyPath = CoreErrorType::MappingEmptyPath,
+        MappingIo = CoreErrorType::MappingIo,
+        MappingYaml = CoreErrorType::MappingYaml,
+        MappingMissingField = CoreErrorType::MappingMissingField,
+        MappingInvalidId = CoreErrorType::MappingInvalidId,
+        MappingEmptyEntryPath = CoreErrorType::MappingEmptyEntryPath,
+        MappingEmptyPathSegment = CoreErrorType::MappingEmptyPathSegment,
+        MappingDuplicateId = CoreErrorType::MappingDuplicateId,
+        MappingNotASequence = CoreErrorType::MappingNotASequence,
+        PackNoPacksDir = CoreErrorType::PackNoPacksDir,
+        PackNoPacksFound = CoreErrorType::PackNoPacksFound,
+        PackPacksDirReadFailed = CoreErrorType::PackPacksDirReadFailed,
+        PackManifestReadFailed = CoreErrorType::PackManifestReadFailed,
+        PackManifestParseFailed = CoreErrorType::PackManifestParseFailed,
+        PlatformEmptyPath = CoreErrorType::PlatformEmptyPath,
+        PlatformBinaryNotFound = CoreErrorType::PlatformBinaryNotFound,
+        PlatformIo = CoreErrorType::PlatformIo,
+        PlatformParseFailed = CoreErrorType::PlatformParseFailed,
+        PlatformUnsupportedFormat = CoreErrorType::PlatformUnsupportedFormat,
+        PlatformUnknownElfArch = CoreErrorType::PlatformUnknownElfArch,
+        PlatformUnknownMachOArch = CoreErrorType::PlatformUnknownMachOArch,
+        PlatformNoQtDependency = CoreErrorType::PlatformNoQtDependency,
+        PlatformNoMatchingPack = CoreErrorType::PlatformNoMatchingPack,
+        PlatformAgentNotFound = CoreErrorType::PlatformAgentNotFound,
+        PlatformQtDepsNotFound = CoreErrorType::PlatformQtDepsNotFound,
+        PlatformLaunchNotSupported = CoreErrorType::PlatformLaunchNotSupported,
+        ApkEmptyPath = CoreErrorType::ApkEmptyPath,
+        ApkApkNotFound = CoreErrorType::ApkApkNotFound,
+        ApkIo = CoreErrorType::ApkIo,
+        ApkZipError = CoreErrorType::ApkZipError,
+        ApkNoNativeLibs = CoreErrorType::ApkNoNativeLibs,
+        ApkElfParseFailed = CoreErrorType::ApkElfParseFailed,
+        ApkNoQtDependency = CoreErrorType::ApkNoQtDependency,
+        ApkQtMinorNotDetected = CoreErrorType::ApkQtMinorNotDetected,
+        ApkNoAppLib = CoreErrorType::ApkNoAppLib,
+        ApkMultipleAbis = CoreErrorType::ApkMultipleAbis,
+        ApkToolNotFound = CoreErrorType::ApkToolNotFound,
+        ApkAndroidSdkNotFound = CoreErrorType::ApkAndroidSdkNotFound,
+        ApkNoBuildTools = CoreErrorType::ApkNoBuildTools,
+        ApkDebugKeystoreNotFound = CoreErrorType::ApkDebugKeystoreNotFound,
+        ApkCommandFailed = CoreErrorType::ApkCommandFailed,
+        ApkTempDirFailed = CoreErrorType::ApkTempDirFailed,
+        ApkNoMatchingPack = CoreErrorType::ApkNoMatchingPack,
+        ApkNoDevices = CoreErrorType::ApkNoDevices,
+        ApkMultipleDevices = CoreErrorType::ApkMultipleDevices,
+        ApkAdbFailed = CoreErrorType::ApkAdbFailed,
+        ApkBadgingParseFailed = CoreErrorType::ApkBadgingParseFailed,
+        ApkAdbPortExhausted = CoreErrorType::ApkAdbPortExhausted,
+        SessionNoParentDir = CoreErrorType::SessionNoParentDir,
+        SessionProfileNotFound = CoreErrorType::SessionProfileNotFound,
+        SessionScriptNotFound = CoreErrorType::SessionScriptNotFound,
+        SessionDirCreation = CoreErrorType::SessionDirCreation,
+        SessionIsNotDir = CoreErrorType::SessionIsNotDir,
+        SessionAppNotFound = CoreErrorType::SessionAppNotFound,
+        SessionProfileResolveError = CoreErrorType::SessionProfileResolveError,
+        SessionRunCountOverflow = CoreErrorType::SessionRunCountOverflow,
+        SessionUsage = CoreErrorType::SessionUsage,
+        SessionConflictingModes = CoreErrorType::SessionConflictingModes,
+        SessionNoConfigPath = CoreErrorType::SessionNoConfigPath,
+        SessionNoMode = CoreErrorType::SessionNoMode,
+        SessionUnknownArgument = CoreErrorType::SessionUnknownArgument,
     }
 );
 
@@ -15,10 +98,16 @@ foreign_class!(
         self_type CoreError;
         constructor CoreError::default() -> CoreError;
         fn CoreError::err_type(&self) -> CoreErrorType;
+        fn CoreError::abbr(&self) -> QRustStrView;
+        fn CoreError::message(&self) -> QRustStrView;
         fn CoreError::to_string(&self) -> QString;
         fn CoreError::clone(&self) -> CoreError;
-        fn CoreError::err_abbr(&self) -> QRustStrView;
-        fn CoreError::err_description(&self) -> QRustStrView;
+        fn params_count(&self) -> usize {
+            this.params().len()
+        }
+        fn param_at(&self, index: usize) -> QRustStrView {
+            &this.params()[index]
+        }
 foreign_code r#"
     QString display() const noexcept;
 "#;

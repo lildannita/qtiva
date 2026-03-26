@@ -1,34 +1,131 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CoreErrorType {
     Unknown,
-    PathNotFound,
-    MappingInvalidPath,
+    // Config:
+    ConfigEmptyPath,
+    ConfigEmptyVar,
+    ConfigUnclosedVar,
+    ConfigNoParentDir,
+    ConfigDotenv,
+    ConfigIo,
+    ConfigYaml,
+    ConfigMissingField,
+    ConfigInvalidFieldValue,
+    ConfigInvalidDuration,
+    ConfigMissingAppField,
+    ConfigNoProfiles,
+    ConfigUnknownProfilePlatform,
+    ConfigEmptyProfileSuffix,
+    ConfigUnresolvedVar,
+    ConfigMissingProfileField,
+    ConfigCopyOfNotFound,
+    ConfigCopyOfCircularChain,
+    ConfigInvalidProfileFields,
+    ConfigInvalidSectionProfileName,
+    ConfigEmptySectionProfileSuffix,
+    ConfigMissingSectionProfileRequiredField,
+    ConfigSectionCopyOfNotFound,
+    ConfigSectionCopyOfCircularChain,
+    // Mapping:
+    MappingEmptyPath,
+    MappingIo,
+    MappingYaml,
+    MappingMissingField,
+    MappingInvalidId,
+    MappingEmptyEntryPath,
+    MappingEmptyPathSegment,
+    MappingDuplicateId,
+    MappingNotASequence,
+    // Pack:
+    PackNoPacksDir,
+    PackNoPacksFound,
+    PackPacksDirReadFailed,
+    PackManifestReadFailed,
+    PackManifestParseFailed,
+    // Platform:
+    PlatformEmptyPath,
+    PlatformBinaryNotFound,
+    PlatformIo,
+    PlatformParseFailed,
+    PlatformUnsupportedFormat,
+    PlatformUnknownElfArch,
+    PlatformUnknownMachOArch,
+    PlatformNoQtDependency,
+    PlatformNoMatchingPack,
+    PlatformAgentNotFound,
+    PlatformQtDepsNotFound,
+    PlatformLaunchNotSupported,
+    // Apk:
+    ApkEmptyPath,
+    ApkApkNotFound,
+    ApkIo,
+    ApkZipError,
+    ApkNoNativeLibs,
+    ApkElfParseFailed,
+    ApkNoQtDependency,
+    ApkQtMinorNotDetected,
+    ApkNoAppLib,
+    ApkMultipleAbis,
+    ApkToolNotFound,
+    ApkAndroidSdkNotFound,
+    ApkNoBuildTools,
+    ApkDebugKeystoreNotFound,
+    ApkCommandFailed,
+    ApkTempDirFailed,
+    ApkNoMatchingPack,
+    ApkNoDevices,
+    ApkMultipleDevices,
+    ApkAdbFailed,
+    ApkBadgingParseFailed,
+    ApkAdbPortExhausted,
+    // Session:
+    SessionNoParentDir,
+    SessionProfileNotFound,
+    SessionScriptNotFound,
+    SessionDirCreation,
+    SessionIsNotDir,
+    SessionAppNotFound,
+    SessionProfileResolveError,
+    SessionRunCountOverflow,
+    SessionUsage,
+    SessionConflictingModes,
+    SessionNoConfigPath,
+    SessionNoMode,
+    SessionUnknownArgument,
 }
 
 #[derive(Debug, Clone)]
 pub struct CoreError {
     err_type: CoreErrorType,
-    src_descr: Box<str>,
-    src_abbr: &'static str,
+    abbr: &'static str,
+    params: Vec<String>,
+    message: String,
 }
 
 impl Default for CoreError {
     fn default() -> Self {
         Self {
             err_type: CoreErrorType::Unknown,
-            src_descr: "Unknown error".into(),
-            src_abbr: "UNKNOWN",
+            abbr: "UNKNOWN",
+            params: Vec::default(),
+            message: "Unknown error".into(),
         }
     }
 }
 
 impl CoreError {
     #[inline]
-    pub fn new(err_type: CoreErrorType, description: String, abbr: &'static str) -> Self {
+    pub fn new(
+        err_type: CoreErrorType,
+        abbr: &'static str,
+        params: Vec<String>,
+        message: String,
+    ) -> Self {
         Self {
             err_type,
-            src_descr: description.into_boxed_str(),
-            src_abbr: abbr,
+            abbr,
+            params,
+            message,
         }
     }
     #[inline]
@@ -36,35 +133,581 @@ impl CoreError {
         self.err_type
     }
     #[inline]
-    pub fn err_description(&self) -> &str {
-        &self.src_descr
+    pub fn abbr(&self) -> &str {
+        &self.abbr
     }
     #[inline]
-    pub fn err_abbr(&self) -> &str {
-        self.src_abbr
+    pub fn params(&self) -> &[String] {
+        &self.params
+    }
+    #[inline]
+    pub fn message(&self) -> &str {
+        &self.message
     }
     #[inline]
     pub fn to_string(&self) -> String {
-        format!("[{}] {}", self.src_abbr, self.src_descr)
+        format!("[{}] {}", self.abbr, self.message)
     }
 }
 
-// impl From<qtiva_config::ConfigError> for CoreError {
-//     fn from(e: qtiva_config::ConfigError) -> Self {
-//         use qtiva_config::ConfigError;
-//         // let (err_type, abbr) = match &e {
-//         //     ConfigError::EmptyPath => (CoreErrorType::PathNotFound, "CFG_EMPTY"),
-//         // };
-//         // CoreError::new(err_type, e.to_string(), abbr)
-//     }
-// }
+impl From<qtiva_config::ConfigError> for CoreError {
+    fn from(error: qtiva_config::ConfigError) -> Self {
+        use qtiva_config::ConfigError;
+        let message = error.to_string();
+        let (err_type, abbr, params) = match &error {
+            ConfigError::EmptyPath => (CoreErrorType::ConfigEmptyPath, "CFG_EMP_PATH", vec![]),
+            ConfigError::EmptyVar => (CoreErrorType::ConfigEmptyVar, "CFG_EMP_VAR", vec![]),
+            ConfigError::UnclosedVar(f) => (
+                CoreErrorType::ConfigUnclosedVar,
+                "CFG_UNC_VAR",
+                vec![f.clone()],
+            ),
+            ConfigError::NoParentDir(f) => (
+                CoreErrorType::ConfigNoParentDir,
+                "CFG_NO_PDIR",
+                vec![f.clone()],
+            ),
+            ConfigError::Dotenv(e) => (CoreErrorType::ConfigDotenv, "CFG_DOT", vec![e.to_string()]),
+            ConfigError::Io(e) => (CoreErrorType::ConfigIo, "CFG_IO", vec![e.to_string()]),
+            ConfigError::Yaml(e) => (CoreErrorType::ConfigYaml, "CFG_YAML", vec![e.to_string()]),
+            ConfigError::MissingField(f) => (
+                CoreErrorType::ConfigMissingField,
+                "CFG_MISS_FLD",
+                vec![f.clone()],
+            ),
+            ConfigError::InvalidFieldValue {
+                field,
+                value,
+                expected,
+            } => (
+                CoreErrorType::ConfigInvalidFieldValue,
+                "CFG_INV_FLD",
+                vec![field.clone(), value.clone(), expected.clone()],
+            ),
+            ConfigError::InvalidDuration { value, reason } => (
+                CoreErrorType::ConfigInvalidDuration,
+                "CFG_INV_DUR",
+                vec![value.clone(), reason.to_string()],
+            ),
+            ConfigError::MissingAppField { app_id, field } => (
+                CoreErrorType::ConfigMissingAppField,
+                "CFG_MISS_APP",
+                vec![app_id.clone(), field.to_string()],
+            ),
+            ConfigError::NoProfiles(f) => (
+                CoreErrorType::ConfigNoProfiles,
+                "CFG_NO_PROF",
+                vec![f.clone()],
+            ),
+            ConfigError::UnknownProfilePlatform { app_id, profile } => (
+                CoreErrorType::ConfigUnknownProfilePlatform,
+                "CFG_UNK_PROF",
+                vec![app_id.clone(), profile.clone()],
+            ),
+            ConfigError::EmptyProfileSuffix { app_id, profile } => (
+                CoreErrorType::ConfigEmptyProfileSuffix,
+                "CFG_EMP_SFX",
+                vec![app_id.clone(), profile.clone()],
+            ),
+            ConfigError::UnresolvedVar {
+                app_id,
+                profile,
+                var_name,
+            } => (
+                CoreErrorType::ConfigUnresolvedVar,
+                "CFG_UNRES_VAR",
+                vec![app_id.clone(), profile.clone(), var_name.clone()],
+            ),
+            ConfigError::MissingProfileField {
+                app_id,
+                profile,
+                field,
+            } => (
+                CoreErrorType::ConfigMissingProfileField,
+                "CFG_MISS_PFLD",
+                vec![app_id.clone(), profile.clone(), field.to_string()],
+            ),
+            ConfigError::CopyOfNotFound { app_id, parent_id } => (
+                CoreErrorType::ConfigCopyOfNotFound,
+                "CFG_NO_COPY",
+                vec![app_id.clone(), parent_id.clone()],
+            ),
+            ConfigError::CopyOfCircularChain { app_id, chain } => (
+                CoreErrorType::ConfigCopyOfCircularChain,
+                "CFG_CIRC_COPY",
+                vec![app_id.clone(), chain.clone()],
+            ),
+            ConfigError::InvalidProfileFields {
+                app_id,
+                profile,
+                platform,
+                fields,
+            } => (
+                CoreErrorType::ConfigInvalidProfileFields,
+                "CFG_INV_PFLD",
+                vec![
+                    app_id.clone(),
+                    profile.clone(),
+                    platform.clone(),
+                    fields.clone(),
+                ],
+            ),
+            ConfigError::InvalidSectionProfileName {
+                section,
+                profile,
+                prefix,
+            } => (
+                CoreErrorType::ConfigInvalidSectionProfileName,
+                "CFG_INV_SPN",
+                vec![section.clone(), profile.clone(), prefix.clone()],
+            ),
+            ConfigError::EmptySectionProfileSuffix {
+                section,
+                profile,
+                prefix,
+            } => (
+                CoreErrorType::ConfigEmptySectionProfileSuffix,
+                "CFG_EMP_SSFX",
+                vec![section.clone(), profile.clone(), prefix.clone()],
+            ),
+            ConfigError::MissingSectionProfileRequiredField {
+                section,
+                profile,
+                field,
+            } => (
+                CoreErrorType::ConfigMissingSectionProfileRequiredField,
+                "CFG_MISS_SRFLD",
+                vec![section.clone(), profile.clone(), field.clone()],
+            ),
+            ConfigError::SectionCopyOfNotFound {
+                section,
+                profile,
+                parent,
+            } => (
+                CoreErrorType::ConfigSectionCopyOfNotFound,
+                "CFG_NO_SCOPY",
+                vec![section.clone(), profile.clone(), parent.clone()],
+            ),
+            ConfigError::SectionCopyOfCircularChain {
+                section,
+                profile,
+                chain,
+            } => (
+                CoreErrorType::ConfigSectionCopyOfCircularChain,
+                "CFG_CIRC_SCOPY",
+                vec![section.clone(), profile.clone(), chain.clone()],
+            ),
+        };
+        CoreError {
+            err_type,
+            abbr,
+            params,
+            message,
+        }
+    }
+}
 
 impl From<qtiva_mapping::MappingError> for CoreError {
-    fn from(e: qtiva_mapping::MappingError) -> Self {
+    fn from(error: qtiva_mapping::MappingError) -> Self {
         use qtiva_mapping::MappingError;
-        let (err_type, abbr) = match &e {
-            MappingError::EmptyPath => (CoreErrorType::PathNotFound, "MAP_EMPTY"),
+        let message = error.to_string();
+        let (err_type, abbr, params) = match &error {
+            MappingError::EmptyPath => (CoreErrorType::MappingEmptyPath, "MAP_EMP_PATH", vec![]),
+            MappingError::Io { path, source } => (
+                CoreErrorType::MappingIo,
+                "MAP_IO",
+                vec![path.clone(), source.to_string()],
+            ),
+            MappingError::Yaml { path, source } => (
+                CoreErrorType::MappingYaml,
+                "MAP_YAML",
+                vec![path.clone(), source.to_string()],
+            ),
+            MappingError::MissingField { path, index, field } => (
+                CoreErrorType::MappingMissingField,
+                "MAP_MISS_FLD",
+                vec![path.clone(), index.to_string(), field.to_string()],
+            ),
+            MappingError::InvalidId { path, index, id } => (
+                CoreErrorType::MappingInvalidId,
+                "MAP_INV_ID",
+                vec![path.clone(), index.to_string(), id.clone()],
+            ),
+            MappingError::EmptyEntryPath { path, index } => (
+                CoreErrorType::MappingEmptyEntryPath,
+                "MAP_EMP_EPATH",
+                vec![path.clone(), index.to_string()],
+            ),
+            MappingError::EmptyPathSegment {
+                path,
+                index,
+                entry_path,
+            } => (
+                CoreErrorType::MappingEmptyPathSegment,
+                "MAP_EMP_SEG",
+                vec![path.clone(), index.to_string(), entry_path.clone()],
+            ),
+            MappingError::DuplicateId {
+                path,
+                id,
+                first,
+                duplicate,
+            } => (
+                CoreErrorType::MappingDuplicateId,
+                "MAP_DUP_ID",
+                vec![
+                    path.clone(),
+                    id.clone(),
+                    first.to_string(),
+                    duplicate.to_string(),
+                ],
+            ),
+            MappingError::NotASequence { path } => (
+                CoreErrorType::MappingNotASequence,
+                "MAP_NO_SEQ",
+                vec![path.clone()],
+            ),
         };
-        CoreError::new(err_type, e.to_string(), abbr)
+        CoreError {
+            err_type,
+            abbr,
+            params,
+            message,
+        }
+    }
+}
+
+impl From<qtiva_pack::PackError> for CoreError {
+    fn from(error: qtiva_pack::PackError) -> Self {
+        use qtiva_pack::PackError;
+        let message = error.to_string();
+        let (err_type, abbr, params) = match &error {
+            PackError::NoPacksDir => (CoreErrorType::PackNoPacksDir, "PK_NO_DIR", vec![]),
+            PackError::NoPacksFound(dirs) => (
+                CoreErrorType::PackNoPacksFound,
+                "PK_NO_FOUND",
+                vec![dirs.clone()],
+            ),
+            PackError::PacksDirReadFailed { path, source } => (
+                CoreErrorType::PackPacksDirReadFailed,
+                "PK_DIR_RD",
+                vec![path.to_string_lossy().to_string(), source.to_string()],
+            ),
+            PackError::ManifestReadFailed { path, source } => (
+                CoreErrorType::PackManifestReadFailed,
+                "PK_MAN_RD",
+                vec![path.to_string_lossy().to_string(), source.to_string()],
+            ),
+            PackError::ManifestParseFailed { path, source } => (
+                CoreErrorType::PackManifestParseFailed,
+                "PK_MAN_PARSE",
+                vec![path.to_string_lossy().to_string(), source.to_string()],
+            ),
+        };
+        CoreError {
+            err_type,
+            abbr,
+            params,
+            message,
+        }
+    }
+}
+
+impl From<qtiva_platform::PlatformError> for CoreError {
+    fn from(error: qtiva_platform::PlatformError) -> Self {
+        use qtiva_platform::PlatformError;
+
+        let message = error.to_string();
+        let (err_type, abbr, params) = match &error {
+            PlatformError::EmptyPath => (CoreErrorType::PlatformEmptyPath, "PLT_EMP_PATH", vec![]),
+            PlatformError::BinaryNotFound(path) => (
+                CoreErrorType::PlatformBinaryNotFound,
+                "PLT_NO_BIN",
+                vec![path.to_string_lossy().to_string()],
+            ),
+            PlatformError::Io { path, source } => (
+                CoreErrorType::PlatformIo,
+                "PLT_IO",
+                vec![path.to_string_lossy().to_string(), source.to_string()],
+            ),
+            PlatformError::ParseFailed { path, reason } => (
+                CoreErrorType::PlatformParseFailed,
+                "PLT_PARSE",
+                vec![path.to_string_lossy().to_string(), reason.clone()],
+            ),
+            PlatformError::UnsupportedFormat(path) => (
+                CoreErrorType::PlatformUnsupportedFormat,
+                "PLT_UNSUP_FMT",
+                vec![path.to_string_lossy().to_string()],
+            ),
+            PlatformError::UnknownElfArch(machine) => (
+                CoreErrorType::PlatformUnknownElfArch,
+                "PLT_ELF_ARCH",
+                vec![machine.to_string()],
+            ),
+            PlatformError::UnknownMachOArch(cputype) => (
+                CoreErrorType::PlatformUnknownMachOArch,
+                "PLT_MACH_ARCH",
+                vec![cputype.to_string()],
+            ),
+            PlatformError::NoQtDependency(path) => (
+                CoreErrorType::PlatformNoQtDependency,
+                "PLT_NO_QTDEP",
+                vec![path.to_string_lossy().to_string()],
+            ),
+            PlatformError::NoMatchingPack {
+                platform,
+                arch,
+                qt_major,
+                qt_minor,
+                searched_dir,
+            } => (
+                CoreErrorType::PlatformNoMatchingPack,
+                "PLT_NO_PACK",
+                vec![
+                    platform.clone(),
+                    arch.clone(),
+                    qt_major.to_string(),
+                    qt_minor.to_string(),
+                    searched_dir.to_string_lossy().to_string(),
+                ],
+            ),
+            PlatformError::AgentNotFound(path) => (
+                CoreErrorType::PlatformAgentNotFound,
+                "PLT_NO_AGENT",
+                vec![path.to_string_lossy().to_string()],
+            ),
+            PlatformError::QtDepsNotFound(path) => (
+                CoreErrorType::PlatformQtDepsNotFound,
+                "PLT_NO_QTDEPS",
+                vec![path.to_string_lossy().to_string()],
+            ),
+            PlatformError::LaunchNotSupported(platform) => (
+                CoreErrorType::PlatformLaunchNotSupported,
+                "PLT_NO_LAUNCH",
+                vec![platform.clone()],
+            ),
+        };
+        CoreError {
+            err_type,
+            abbr,
+            params,
+            message,
+        }
+    }
+}
+
+impl From<qtiva_apk::ApkError> for CoreError {
+    fn from(error: qtiva_apk::ApkError) -> Self {
+        use qtiva_apk::ApkError;
+        let message = error.to_string();
+        let (err_type, abbr, params) = match &error {
+            ApkError::EmptyPath => (CoreErrorType::ApkEmptyPath, "APK_EMP_PATH", vec![]),
+            ApkError::ApkNotFound(path) => (
+                CoreErrorType::ApkApkNotFound,
+                "APK_NO_FILE",
+                vec![path.display().to_string()],
+            ),
+            ApkError::Io { path, source } => (
+                CoreErrorType::ApkIo,
+                "APK_IO",
+                vec![path.display().to_string(), source.to_string()],
+            ),
+            ApkError::ZipError { path, source } => (
+                CoreErrorType::ApkZipError,
+                "APK_ZIP",
+                vec![path.display().to_string(), source.to_string()],
+            ),
+            ApkError::NoNativeLibs(path) => (
+                CoreErrorType::ApkNoNativeLibs,
+                "APK_NO_LIBS",
+                vec![path.display().to_string()],
+            ),
+            ApkError::ElfParseFailed { entry, reason } => (
+                CoreErrorType::ApkElfParseFailed,
+                "APK_ELF_PARSE",
+                vec![entry.clone(), reason.clone()],
+            ),
+            ApkError::NoQtDependency(path) => (
+                CoreErrorType::ApkNoQtDependency,
+                "APK_NO_QTDEP",
+                vec![path.display().to_string()],
+            ),
+            ApkError::QtMinorNotDetected(path) => (
+                CoreErrorType::ApkQtMinorNotDetected,
+                "APK_NO_QTMIN",
+                vec![path.display().to_string()],
+            ),
+            ApkError::NoAppLib { abi } => (
+                CoreErrorType::ApkNoAppLib,
+                "APK_NO_APPLIB",
+                vec![abi.clone()],
+            ),
+            ApkError::MultipleAbis { abis } => (
+                CoreErrorType::ApkMultipleAbis,
+                "APK_MULTI_ABI",
+                abis.clone(),
+            ),
+            ApkError::ToolNotFound { tool, hint } => (
+                CoreErrorType::ApkToolNotFound,
+                "APK_NO_TOOL",
+                vec![tool.clone(), hint.clone()],
+            ),
+            ApkError::AndroidSdkNotFound => {
+                (CoreErrorType::ApkAndroidSdkNotFound, "APK_NO_SDK", vec![])
+            }
+            ApkError::NoBuildTools { sdk_path } => (
+                CoreErrorType::ApkNoBuildTools,
+                "APK_NO_BTOOLS",
+                vec![sdk_path.display().to_string()],
+            ),
+            ApkError::DebugKeystoreNotFound(path) => (
+                CoreErrorType::ApkDebugKeystoreNotFound,
+                "APK_NO_KEY",
+                vec![path.display().to_string()],
+            ),
+            ApkError::CommandFailed {
+                command,
+                code,
+                stderr,
+            } => (
+                CoreErrorType::ApkCommandFailed,
+                "APK_CMD_FAIL",
+                vec![command.clone(), code.to_string(), stderr.clone()],
+            ),
+            ApkError::TempDirFailed(source) => (
+                CoreErrorType::ApkTempDirFailed,
+                "APK_TMPDIR",
+                vec![source.to_string()],
+            ),
+            ApkError::NoMatchingPack {
+                abi,
+                qt_major,
+                qt_minor,
+            } => (
+                CoreErrorType::ApkNoMatchingPack,
+                "APK_NO_PACK",
+                vec![abi.clone(), qt_major.to_string(), qt_minor.to_string()],
+            ),
+            ApkError::NoDevices => (CoreErrorType::ApkNoDevices, "APK_NO_DEV", vec![]),
+            ApkError::MultipleDevices { devices } => (
+                CoreErrorType::ApkMultipleDevices,
+                "APK_MULTI_DEV",
+                devices.clone(),
+            ),
+            ApkError::AdbFailed { command, stderr } => (
+                CoreErrorType::ApkAdbFailed,
+                "APK_ADB_FAIL",
+                vec![command.clone(), stderr.clone()],
+            ),
+            ApkError::BadgingParseFailed { reason } => (
+                CoreErrorType::ApkBadgingParseFailed,
+                "APK_BADGE_PARSE",
+                vec![reason.clone()],
+            ),
+            ApkError::AdbPortExhausted => {
+                (CoreErrorType::ApkAdbPortExhausted, "APK_ADB_PORT", vec![])
+            }
+        };
+        CoreError {
+            err_type,
+            abbr,
+            params,
+            message,
+        }
+    }
+}
+
+impl From<qtiva_session::SessionError> for CoreError {
+    fn from(error: qtiva_session::SessionError) -> Self {
+        use qtiva_session::SessionError;
+        match error {
+            SessionError::Config(error) => error.into(),
+            SessionError::Mapping(error) => error.into(),
+            SessionError::Platform(error) => error.into(),
+            SessionError::Pack(error) => error.into(),
+            SessionError::Apk(error) => error.into(),
+            error => {
+                let message = error.to_string();
+                let (err_type, abbr, params) = match &error {
+                    SessionError::NoParentDir(path) => (
+                        CoreErrorType::SessionNoParentDir,
+                        "SES_NO_PDIR",
+                        vec![path.clone()],
+                    ),
+                    SessionError::ProfileNotFound { mode, profile } => (
+                        CoreErrorType::SessionProfileNotFound,
+                        "SES_NO_PROF",
+                        vec![mode.clone(), profile.clone()],
+                    ),
+                    SessionError::ScriptNotFound(path) => (
+                        CoreErrorType::SessionScriptNotFound,
+                        "SES_NO_SCRIPT",
+                        vec![path.display().to_string()],
+                    ),
+                    SessionError::DirCreation { path, source } => (
+                        CoreErrorType::SessionDirCreation,
+                        "SES_DIR_CREATE",
+                        vec![path.display().to_string(), source.to_string()],
+                    ),
+                    SessionError::IsNotDir(path) => (
+                        CoreErrorType::SessionIsNotDir,
+                        "SES_NOT_DIR",
+                        vec![path.display().to_string()],
+                    ),
+                    SessionError::AppNotFound(app_id) => (
+                        CoreErrorType::SessionAppNotFound,
+                        "SES_NO_APP",
+                        vec![app_id.clone()],
+                    ),
+                    SessionError::ProfileResolveError {
+                        app_id,
+                        platform,
+                        hint,
+                    } => {
+                        let mut params = vec![app_id.clone(), platform.clone()];
+                        if let Some(hint) = hint {
+                            params.push(hint.clone());
+                        }
+                        (
+                            CoreErrorType::SessionProfileResolveError,
+                            "SES_PROF_RES",
+                            params,
+                        )
+                    }
+                    SessionError::RunCountOverflow => (
+                        CoreErrorType::SessionRunCountOverflow,
+                        "SES_RUN_OVF",
+                        vec![],
+                    ),
+                    SessionError::Usage => (CoreErrorType::SessionUsage, "SES_USAGE", vec![]),
+                    SessionError::ConflictingModes => (
+                        CoreErrorType::SessionConflictingModes,
+                        "SES_MODE_CONFLICT",
+                        vec![],
+                    ),
+                    SessionError::NoConfigPath => {
+                        (CoreErrorType::SessionNoConfigPath, "SES_NO_CFG", vec![])
+                    }
+                    SessionError::NoMode => (CoreErrorType::SessionNoMode, "SES_NO_MODE", vec![]),
+                    SessionError::UnknownArgument(arg) => (
+                        CoreErrorType::SessionUnknownArgument,
+                        "SES_UNK_ARG",
+                        vec![arg.clone()],
+                    ),
+                    SessionError::Config(_)
+                    | SessionError::Mapping(_)
+                    | SessionError::Platform(_)
+                    | SessionError::Pack(_)
+                    | SessionError::Apk(_) => unreachable!(),
+                };
+                CoreError {
+                    err_type,
+                    abbr,
+                    params,
+                    message,
+                }
+            }
+        }
     }
 }

@@ -6,18 +6,20 @@
 namespace qv_core {
 QString CoreError::display() const noexcept
 {
-    qWarning("qtiva error: %s", qPrintable(this->to_string()));
+    qWarning() << qPrintable(to_string());
     switch (err_type()) {
-    case CoreErrorType::PathNotFound:
-        return QCoreApplication::translate("CoreError", "Путь не найден: %1")
-            .arg(err_description());
-    case CoreErrorType::MappingInvalidPath:
-        return QCoreApplication::translate("CoreError", "Некорректный путь в маппинге: %1")
-            .arg(err_description());
+    case CoreErrorType::ConfigEmptyPath:
+        return QCoreApplication::translate("CoreError", "Config path is empty");
+    case CoreErrorType::ConfigNoParentDir: {
+        assert(params_count() == 1);
+        return QCoreApplication::translate(
+                   "CoreError", "Failed to determine parent directory for config path: %1")
+            .arg(param_at(0));
+    }
+    // TODO: реализовать остальные
     case CoreErrorType::Unknown:
     default:
-        return QCoreApplication::translate("CoreError", "Неизвестная ошибка: %1")
-            .arg(err_description());
+        return QCoreApplication::translate("CoreError", "Unknown error: %1").arg(message());
     }
 }
 } // namespace qv_core

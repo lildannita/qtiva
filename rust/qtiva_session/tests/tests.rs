@@ -249,10 +249,6 @@ impl WorkspaceBuilder {
     }
 }
 
-fn make_args(config_path: &Path, mode_flag: &str) -> Vec<String> {
-    vec![config_path.display().to_string(), mode_flag.to_string()]
-}
-
 // ==========================================================================
 // Verify all expected test binaries and APKs exist
 // ==========================================================================
@@ -316,7 +312,8 @@ fn launch_desktop_all_versions_playback() {
                 .playback_mode(&["test.js"])
                 .build();
 
-            let args = make_args(ws.config_path(), "--playback");
+            let path_str = ws.config_path().display().to_string();
+            let args = [path_str.as_str(), "--playback"];
             let mut session = Session::new(&args).unwrap();
             let info = session.launch("app", None).unwrap();
 
@@ -356,7 +353,8 @@ fn launch_desktop_all_versions_record() {
                 .record_mode()
                 .build();
 
-            let args = make_args(ws.config_path(), "--record");
+            let path_str = ws.config_path().display().to_string();
+            let args = [path_str.as_str(), "--record"];
             let mut session = Session::new(&args).unwrap();
             let info = session.launch("app", None).unwrap();
 
@@ -389,7 +387,8 @@ fn launch_desktop_multi_app_run_index() {
         .playback_mode(&["test.js"])
         .build();
 
-    let args = make_args(ws.config_path(), "--playback");
+    let path_str = ws.config_path().display().to_string();
+    let args = [path_str.as_str(), "--playback"];
     let mut session = Session::new(&args).unwrap();
 
     let i1 = session.launch("sender", None).unwrap();
@@ -421,7 +420,8 @@ fn launch_desktop_app_not_found() {
         .playback_mode(&["test.js"])
         .build();
 
-    let args = make_args(ws.config_path(), "--playback");
+    let path_str = ws.config_path().display().to_string();
+    let args = [path_str.as_str(), "--playback"];
     let mut session = Session::new(&args).unwrap();
 
     let err = session.launch("nonexistent", None).unwrap_err();
@@ -450,7 +450,8 @@ fn launch_android_all_versions_playback() {
                 .playback_mode(&["test.js"])
                 .build();
 
-            let args = make_args(ws.config_path(), "--playback");
+            let path_str = ws.config_path().display().to_string();
+            let args = [path_str.as_str(), "--playback"];
             let mut session = Session::new(&args).unwrap();
             let info = session.launch("app", Some("android")).unwrap();
 
@@ -493,7 +494,8 @@ fn launch_android_all_versions_record() {
                 .record_mode()
                 .build();
 
-            let args = make_args(ws.config_path(), "--record");
+            let path_str = ws.config_path().display().to_string();
+            let args = [path_str.as_str(), "--record"];
             let mut session = Session::new(&args).unwrap();
             let info = session.launch("app", Some("android")).unwrap();
 
@@ -529,7 +531,8 @@ fn launch_android_multi_app() {
         .playback_mode(&["test.js"])
         .build();
 
-    let args = make_args(ws.config_path(), "--playback");
+    let path_str = ws.config_path().display().to_string();
+    let args = [path_str.as_str(), "--playback"];
     let mut session = Session::new(&args).unwrap();
 
     let i1 = session.launch("widgets", Some("android")).unwrap();
@@ -577,7 +580,8 @@ fn launch_mixed_desktop_and_android() {
         .playback_mode(&["test.js"])
         .build();
 
-    let args = make_args(ws.config_path(), "--playback");
+    let path_str = ws.config_path().display().to_string();
+    let args = [path_str.as_str(), "--playback"];
     let mut session = Session::new(&args).unwrap();
 
     let i1 = session.launch("desktop_app", None).unwrap();

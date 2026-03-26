@@ -2,16 +2,11 @@
 #include <QLoggingCategory>
 
 #include "utils/result.hpp"
-#include "cpp/ConfigHandler.hpp"
+#include "cpp/Session.hpp"
 #include "cpp/CoreError.hpp"
 #include "cpp/RustLogger.hpp"
 
 Q_LOGGING_CATEGORY(lcMain, "qtiva.main")
-
-static void printUsage(const char *app)
-{
-    qCInfo(lcMain) << "Usage:" << app << "<config.yml> [--record | --play]";
-}
 
 int main(int argc, char *argv[])
 {
@@ -21,31 +16,21 @@ int main(int argc, char *argv[])
     // Initialize Rust logging (debug-only, controlled by RUST_LOG env)
     qv_core::RustLogger::init();
 
-    if (argc < 2) {
-        printUsage(argv[0]);
-        return 1;
+    QVector<QString> args;
+    args.reserve(argc - 1);
+    for (int i = 1; i < argc; i++) {
+        args.push_back(QString::fromLocal8Bit(argv[i]));
     }
 
-    const auto configPath = QString::fromLocal8Bit(argv[1]);
-
-    // Validate configuration
-    qCInfo(lcMain) << "Validating config:" << configPath;
-    auto configRaw = qv_core::ConfigHandler::config(configPath);
-    if (qv_core::hasError(configRaw)) {
-        auto err = qv_core::takeError(std::move(configRaw));
+    auto sessionRaw = qv_core::Session::init(std::move(args));
+    if (qv_core::hasError(sessionRaw)) {
+        auto err = qv_core::takeError(std::move(sessionRaw));
         qCCritical(lcMain) << "Config error:" << err.display();
         return 1;
     }
-    else {
-        auto config = qv_core::takeValue(std::move(configRaw));
-        qCInfo(lcMain) << "Project:" << config.project_name();
-        qCInfo(lcMain) << "Apps:" << config.app_count();
-        for (size_t i = 0; i < config.app_count(); ++i) {
-            qCInfo(lcMain) << "  App:" << config.app_id_at(i);
-        }
-    }
 
-    qCInfo(lcMain) << "All validations passed. Ready to launch.";
+    auto session = qv_core::takeValue(std::move(sessionRaw));
+    qCInfo(lcMain) << "All validations passed. Ready to launch project" << session.project_name();
 
     return 0;
 }

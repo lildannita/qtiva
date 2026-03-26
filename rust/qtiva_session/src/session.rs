@@ -17,6 +17,7 @@ use qtiva_platform::{BinaryInfo, LaunchCommand, LaunchParams, PlatformError};
 const ADB_BASE_PORT: u16 = 38100;
 
 /// The selected mode profile.
+#[allow(dead_code)]
 enum SessionProfile {
     Record(ValidatedRecordProfile),
     Playback(ValidatedPlaybackProfile),
@@ -51,7 +52,12 @@ pub struct LaunchInfo {
 }
 
 impl Session {
-    pub fn new(args: &[String]) -> Result<Self, SessionError> {
+    #[inline]
+    pub fn project_name(&self) -> &str {
+        &self.project_name
+    }
+
+    pub fn new(args: &[&str]) -> Result<Self, SessionError> {
         let parsed_args = ParsedArgs::parse(args)?;
         let mode = parsed_args.mode;
         let config_path = Path::new(&parsed_args.config_path);

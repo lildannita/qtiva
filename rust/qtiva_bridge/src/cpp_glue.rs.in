@@ -1,13 +1,10 @@
-use std::path::Path;
-
-use qtiva_config::{parse_and_validate_config, ValidatedConfig};
-use qtiva_mapping::{parse_and_validate_mapping, MappingEntry};
+use qtiva_session::Session;
 use log::debug;
 
 /// Marker type aliases for flapigen Qt string conversions
 type QString = String;
 type QRustStrView<'a> = &'a str;
-type QFsPath<'a> = &'a Path;
+// type QFsPath<'a> = &'a Path;
 
 foreign_class!(class RustLogger {
     fn init() {
@@ -16,27 +13,11 @@ foreign_class!(class RustLogger {
     }
 });
 
-foreign_class!(class ValidatedConfig {
-    self_type ValidatedConfig;
-    private constructor = empty -> ValidatedConfig;
-    fn ValidatedConfig::project_name(&self) -> QRustStrView;
-    fn ValidatedConfig::app_count(&self) -> usize;
-    fn ValidatedConfig::app_id_at(&self, index: usize) -> QRustStrView;
-});
-
-foreign_class!(class MappingEntry {
-    self_type MappingEntry;
-    private constructor = empty -> MappingEntry;
-    fn MappingEntry::id(&self) -> QRustStrView;
-    fn MappingEntry::path(&self) -> QRustStrView;
-    fn MappingEntry::description(&self) -> QRustStrView;
-});
-
-foreign_class!(class ConfigHandler {
-    fn config(yaml_path: QFsPath) -> Result<ValidatedConfig, CoreError> {
-        parse_and_validate_config(yaml_path).map_err(CoreError::from)
+foreign_class!(class Session {
+    self_type Session;
+    private constructor = empty -> Session;
+    fn init(args: &[QRustStrView]) -> Result<Session, CoreError> {
+        Session::new(args).map_err(CoreError::from)
     }
-    fn mapping(yaml_path: QFsPath) -> Result<Vec<MappingEntry>, CoreError> {
-        parse_and_validate_mapping(yaml_path).map_err(CoreError::from)
-    }
+    fn Session::project_name(&self) -> QRustStrView;
 });

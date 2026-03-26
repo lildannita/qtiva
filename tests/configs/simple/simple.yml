@@ -1,0 +1,31 @@
+project: simple
+
+env:
+  TEST_QT515_DIR: ${QTIVA_TEST_APPS_DIR}/qt-5.15.18/
+  
+apps:
+  qtquick_app:
+    mapping: mappings/qtquick_mapping.yml
+    profiles:
+      linux:
+        path: ${TEST_QT515_DIR}/linux-x86_64/bin/qtquick_app
+      android:
+        apk: ${TEST_QT515_DIR}/android-x86_64/apk/qtquick_app.apk
+
+  qtwidgets_app:
+    mapping: mappings/qtwidgets_mapping.yml
+    profiles:
+      linux:
+        path: ${TEST_QT515_DIR}/linux-x86_64/bin/qtwidgets_app
+      android:
+        apk: ${TEST_QT515_DIR}/android-x86_64/apk/qtwidgets_app.apk
+
+record:
+  output_dir: scripts
+  script_template: "test_{date}_{index:03}.js"
+  indent_width: 4
+  block_comment_min_count: 0
+  duplicate_mouse_event: false
+  text_index_behavior: only_index
+  generate_cycles: false
+  cycle_min_count: 3

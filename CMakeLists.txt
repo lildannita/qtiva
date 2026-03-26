@@ -29,30 +29,30 @@ set(QTIVA_FLAPIGEN_RESULT_DIR "${PROJECT_BINARY_DIR}")
 set(QTIVA_FLAPIGEN_BRIDGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/rust/qtiva_bridge")
 set(QTIVA_FLAPIGEN_DEPS
     "${QTIVA_FLAPIGEN_BRIDGE_DIR}/src/cpp_glue.rs.in"
+    "${QTIVA_FLAPIGEN_BRIDGE_DIR}/src/error.rs.in"
     "${QTIVA_FLAPIGEN_BRIDGE_DIR}/build.rs"
     "${QTIVA_FLAPIGEN_BRIDGE_DIR}/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"
 )
 
-# TODO: uncomment when rust code will be ready
-# build_library_with_cargo_and_flapigen(
-#     RUST_BUILD_CWD "${QTIVA_FLAPIGEN_BRIDGE_DIR}"
-#     LIB_NAME qtiva_rust
-#     HEADERS_OUT_DIR "${QTIVA_FLAPIGEN_RESULT_DIR}"
-#     FLAPIGEN_SRCS ${QTIVA_FLAPIGEN_DEPS}
-# )
+build_library_with_cargo_and_flapigen(
+    RUST_BUILD_CWD "${QTIVA_FLAPIGEN_BRIDGE_DIR}"
+    LIB_NAME qtiva_rust
+    HEADERS_OUT_DIR "${QTIVA_FLAPIGEN_RESULT_DIR}"
+    FLAPIGEN_SRCS ${QTIVA_FLAPIGEN_DEPS}
+)
 
-# add_executable(qtiva
-#     src/utils/result.hpp
-#     src/CoreError.cpp
-#     src/main.cpp
-# )
+add_executable(qtiva
+    src/utils/result.hpp
+    src/CoreError.cpp
+    src/main.cpp
+)
 
-# target_link_libraries(qtiva PRIVATE
-#     Qt6::Core
-#     qtiva_rust
-# )
+target_link_libraries(qtiva PRIVATE
+    Qt6::Core
+    qtiva_rust
+)
 
 include(multibuild_args)
 
