@@ -675,6 +675,7 @@ dependencies = [
  "flapigen",
  "log",
  "qtiva_apk",
+ "qtiva_common",
  "qtiva_config",
  "qtiva_mapping",
  "qtiva_pack",

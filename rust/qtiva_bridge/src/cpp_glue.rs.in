@@ -23,6 +23,7 @@ foreign_class!(class Session {
         this.launch(app_id, hint).map_err(CoreError::from)
     }
     fn Session::project_name(&self) -> QRustStrView;
+    fn mode(&self) -> CoreLaunchMode { this.mode().into() }
 });
 
 foreign_class!(class LaunchInfo {

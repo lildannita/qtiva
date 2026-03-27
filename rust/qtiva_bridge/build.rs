@@ -1,7 +1,7 @@
 use flapigen::{CppConfig, LanguageConfig};
 use std::{env, fs, path::Path};
 
-static CPP_NAMESPACE: &str = "qv_core";
+static CPP_NAMESPACE: &str = "qtiva::core";
 static CRATE_NAME: &str = "qtiva_flapigen";
 static FLAPIGEN_CPP_INCLUDE_DIR: &str = "FLAPIGEN_CPP_INCLUDE_DIR";
 
@@ -18,6 +18,7 @@ fn main() {
     let generated_include_dir = Path::new(&generated_include_dir).join("cpp");
 
     let srcs = [
+        Path::new("src").join("enums.rs.in"),
         Path::new("src").join("error.rs.in"),
         Path::new("src").join("cpp_glue.rs.in"),
     ];

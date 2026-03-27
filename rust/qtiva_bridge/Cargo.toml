@@ -14,6 +14,7 @@ log.workspace = true
 env_logger.workspace = true
 
 qtiva_apk.workspace = true
+qtiva_common.workspace = true
 qtiva_config.workspace = true
 qtiva_mapping.workspace = true
 qtiva_pack.workspace = true

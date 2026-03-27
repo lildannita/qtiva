@@ -1,6 +1,8 @@
+#include <QApplication>
 #include <QCoreApplication>
 #include <QLoggingCategory>
 
+#include "CoreController.hpp"
 #include "utils/result.hpp"
 #include "cpp/Session.hpp"
 #include "cpp/CoreError.hpp"
@@ -10,11 +12,8 @@ Q_LOGGING_CATEGORY(lcMain, "qtiva.main")
 
 int main(int argc, char *argv[])
 {
-    QCoreApplication app(argc, argv);
-    QCoreApplication::setApplicationName("qtiva");
-
     // Initialize Rust logging (debug-only, controlled by RUST_LOG env)
-    qv_core::RustLogger::init();
+    qtiva::core::RustLogger::init();
 
     QVector<QString> args;
     args.reserve(argc - 1);
@@ -22,23 +21,27 @@ int main(int argc, char *argv[])
         args.push_back(QString::fromLocal8Bit(argv[i]));
     }
 
-    auto sessionRaw = qv_core::Session::init(std::move(args));
-    if (qv_core::hasError(sessionRaw)) {
-        auto err = qv_core::takeError(std::move(sessionRaw));
+    auto sessionRaw = qtiva::core::Session::init(std::move(args));
+    if (qtiva::core::hasError(sessionRaw)) {
+        auto err = qtiva::core::takeError(std::move(sessionRaw));
+        // TODO: сделать красивый вывод
         qCCritical(lcMain) << "Session error:" << err.display();
         return 1;
     }
 
-    auto session = qv_core::takeValue(std::move(sessionRaw));
-    auto launchRaw = session.launch("qtquick_app", std::nullopt);
-    if (qv_core::hasError(launchRaw)) {
-        auto err = qv_core::takeError(std::move(launchRaw));
-        qCCritical(lcMain) << "Launch error:" << err.display();
-        return 1;
+    auto session = qtiva::core::takeValue(std::move(sessionRaw));
+    const auto mode = session.mode();
+    switch (mode) {
+    case qtiva::core::CoreLaunchMode::Record: {
+        QApplication app(argc, argv);
+        qtiva::CoreController controller(std::move(session));
+        return app.exec();
     }
-
-    auto launchInfo = qv_core::takeValue(std::move(launchRaw));
-    qCInfo(lcMain) << "App id from launch():" << launchInfo.app_id();
-
-    return 0;
+    case qtiva::core::CoreLaunchMode::Playback: {
+        QCoreApplication app(argc, argv);
+        qtiva::CoreController controller(std::move(session));
+        return app.exec();
+    }
+    }
+    Q_UNREACHABLE();
 }

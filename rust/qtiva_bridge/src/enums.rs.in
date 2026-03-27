@@ -1,0 +1,9 @@
+use crate::enums::CoreLaunchMode;
+
+foreign_enum!(
+    #[derive(EnumClass)]
+    enum CoreLaunchMode {
+        Record = CoreLaunchMode::Record,
+        Playback = CoreLaunchMode::Playback,
+    }
+);

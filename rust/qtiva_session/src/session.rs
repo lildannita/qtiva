@@ -73,6 +73,10 @@ impl Session {
     pub fn project_name(&self) -> &str {
         &self.project_name
     }
+    #[inline]
+    pub fn mode(&self) -> &LaunchMode {
+        &self.mode
+    }
 
     pub fn new(args: &[&str]) -> Result<Self, SessionError> {
         let parsed_args = ParsedArgs::parse(args)?;

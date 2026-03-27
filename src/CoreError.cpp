@@ -4,7 +4,7 @@
 #include "cpp/CoreErrorType.hpp"
 
 namespace {
-static QString joinParams(const qv_core::CoreError &error,
+static QString joinParams(const qtiva::core::CoreError &error,
                           const QString &sep = QStringLiteral(", "))
 {
     const auto size = error.params_count();
@@ -21,7 +21,7 @@ static QString joinParams(const qv_core::CoreError &error,
 }
 } // namespace
 
-namespace qv_core {
+namespace qtiva::core {
 QString CoreError::display() const noexcept
 {
     switch (err_type()) {
@@ -409,4 +409,4 @@ QString CoreError::display() const noexcept
     }
     Q_UNREACHABLE();
 }
-} // namespace qv_core
+} // namespace qtiva::core

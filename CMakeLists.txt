@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.17 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.21 FATAL_ERROR)
 
 project(qtiva)
 
@@ -11,6 +11,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
 set(CMAKE_CXX_EXTENSIONS False)
 
+set(CMAKE_AUTOMOC OFF)
+set(CMAKE_AUTOUIC OFF)
+set(CMAKE_AUTORCC OFF)
+
 # By default hiding all symbols
 set(CMAKE_C_VISIBILITY_PRESET hidden)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
@@ -20,7 +24,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 
 # --- Qt ---
 set(QT_MIN_VERSION 6.8.3)
-find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core)
+find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Widgets)
 
 # --- Rust ---
 include(rust_cargo)
@@ -29,6 +33,7 @@ set(QTIVA_FLAPIGEN_RESULT_DIR "${PROJECT_BINARY_DIR}")
 set(QTIVA_FLAPIGEN_BRIDGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/rust/qtiva_bridge")
 set(QTIVA_FLAPIGEN_DEPS
     "${QTIVA_FLAPIGEN_BRIDGE_DIR}/src/cpp_glue.rs.in"
+    "${QTIVA_FLAPIGEN_BRIDGE_DIR}/src/enums.rs.in"
     "${QTIVA_FLAPIGEN_BRIDGE_DIR}/src/error.rs.in"
     "${QTIVA_FLAPIGEN_BRIDGE_DIR}/build.rs"
     "${QTIVA_FLAPIGEN_BRIDGE_DIR}/Cargo.toml"
@@ -43,14 +48,30 @@ build_library_with_cargo_and_flapigen(
     FLAPIGEN_SRCS ${QTIVA_FLAPIGEN_DEPS}
 )
 
-add_executable(qtiva
+set(qtiva_MOC_HEADERS
+    src/record/RecordController.hpp
+    src/CoreController.hpp
+)
+set(qtiva_HEADERS
     src/utils/result.hpp
+)
+set(qtiva_SOURCES
+    src/record/RecordController.cpp
+    src/CoreController.cpp
     src/CoreError.cpp
     src/main.cpp
 )
 
+qt6_wrap_cpp(qtiva_GENERATED ${qtiva_MOC_HEADERS})
+qt6_add_executable(qtiva
+    ${qtiva_GENERATED}
+    ${qtiva_MOC_HEADERS}
+    ${qtiva_HEADERS}
+    ${qtiva_SOURCES}
+)
 target_link_libraries(qtiva PRIVATE
     Qt6::Core
+    Qt6::Widgets
     qtiva_rust
 )
 
