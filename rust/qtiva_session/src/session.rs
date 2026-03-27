@@ -277,6 +277,7 @@ impl Session {
             ipc_server_name,
             &mut self.next_android_port,
             self.mode.as_ref(),
+            &android.intent_extras,
         )?;
 
         // RepackedApk is dropped here as APK already installed on device

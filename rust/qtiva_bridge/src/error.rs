@@ -21,6 +21,10 @@ pub enum CoreErrorType {
     ConfigCopyOfNotFound,
     ConfigCopyOfCircularChain,
     ConfigInvalidProfileFields,
+    ConfigReservedEnvKey,
+    ConfigInvalidIntentExtraKey,
+    ConfigIntentExtraTypeMismatch,
+    ConfigReservedIntentExtraName,
     ConfigInvalidSectionProfileName,
     ConfigEmptySectionProfileSuffix,
     ConfigMissingSectionProfileRequiredField,
@@ -251,6 +255,46 @@ impl From<qtiva_config::ConfigError> for CoreError {
                     platform.clone(),
                     fields.clone(),
                 ],
+            ),
+            ConfigError::ReservedEnvKey { key, context } => (
+                CoreErrorType::ConfigReservedEnvKey,
+                "CFG_RES_ENV",
+                vec![key.clone(), context.clone()],
+            ),
+            ConfigError::InvalidIntentExtraKey {
+                app_id,
+                profile,
+                key,
+            } => (
+                CoreErrorType::ConfigInvalidIntentExtraKey,
+                "CFG_INV_IKEY",
+                vec![app_id.clone(), profile.clone(), key.clone()],
+            ),
+            ConfigError::IntentExtraTypeMismatch {
+                app_id,
+                profile,
+                key,
+                expected,
+                actual,
+            } => (
+                CoreErrorType::ConfigIntentExtraTypeMismatch,
+                "CFG_IEX_TYPE",
+                vec![
+                    app_id.clone(),
+                    profile.clone(),
+                    key.clone(),
+                    expected.clone(),
+                    actual.clone(),
+                ],
+            ),
+            ConfigError::ReservedIntentExtraName {
+                app_id,
+                profile,
+                name,
+            } => (
+                CoreErrorType::ConfigReservedIntentExtraName,
+                "CFG_RES_INAME",
+                vec![app_id.clone(), profile.clone(), name.clone()],
             ),
             ConfigError::InvalidSectionProfileName {
                 section,

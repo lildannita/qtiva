@@ -777,3 +777,304 @@ playback:
     let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
     assert!(matches!(&err, ConfigError::Yaml(_)), "got: {err:?}");
 }
+
+// ==========================================================================
+// Reserved QTIVA_* env keys
+// ==========================================================================
+
+#[test]
+fn reserved_env_key_in_global_env() {
+    let yaml = r#"
+project: test
+env:
+  QTIVA_SOMETHING: "bad"
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(
+        matches!(&err, ConfigError::ReservedEnvKey { ref key, .. } if key == "QTIVA_SOMETHING"),
+        "got: {err:?}"
+    );
+}
+
+#[test]
+fn reserved_env_key_in_app_env() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    env:
+      QTIVA_MODE: "bad"
+    profiles:
+      linux:
+        path: /bin/app
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(
+        matches!(&err, ConfigError::ReservedEnvKey { ref key, .. } if key == "QTIVA_MODE"),
+        "got: {err:?}"
+    );
+}
+
+#[test]
+fn reserved_env_key_in_profile_env() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+        env:
+          QTIVA_APP_ID: "bad"
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(
+        matches!(&err, ConfigError::ReservedEnvKey { ref key, .. } if key == "QTIVA_APP_ID"),
+        "got: {err:?}"
+    );
+}
+
+#[test]
+fn non_reserved_env_key_is_ok() {
+    let yaml = r#"
+project: test
+env:
+  MY_QTIVA_SETTING: "ok"
+  QT_SCALE_FACTOR: "2"
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+"#;
+    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
+    assert_eq!(config.apps.len(), 1);
+}
+
+// ==========================================================================
+// Intent extras
+// ==========================================================================
+
+#[test]
+fn valid_intent_extras() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      android:
+        apk: ./app.apk
+        intent_extras:
+          es_server: "example.com"
+          ez_debug: true
+          ei_count: 42
+          el_timestamp: 1234567890123
+          ef_ratio: 3.14
+          eu_callback: "content://my.provider"
+          esa_tags: ["a", "b", "c"]
+          eia_ids: [1, 2, 3]
+          ela_big: [100, 200, 300]
+"#;
+    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
+    let app = config.apps.get("app1").unwrap();
+    let profile = app.profiles().get("android").unwrap();
+    if let ProfileKind::Android(ref a) = profile.kind {
+        assert_eq!(a.intent_extras.len(), 9);
+    } else {
+        panic!("expected Android");
+    }
+}
+
+#[test]
+fn intent_extras_invalid_prefix() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      android:
+        apk: ./app.apk
+        intent_extras:
+          xx_bad: "value"
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(
+        matches!(&err, ConfigError::InvalidIntentExtraKey { ref key, .. } if key == "xx_bad"),
+        "got: {err:?}"
+    );
+}
+
+#[test]
+fn intent_extras_empty_name() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      android:
+        apk: ./app.apk
+        intent_extras:
+          es_: "value"
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(
+        matches!(&err, ConfigError::InvalidIntentExtraKey { ref key, .. } if key == "es_"),
+        "got: {err:?}"
+    );
+}
+
+#[test]
+fn intent_extras_type_mismatch_string_got_int() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      android:
+        apk: ./app.apk
+        intent_extras:
+          es_name: 42
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(
+        matches!(&err, ConfigError::IntentExtraTypeMismatch { ref key, .. } if key == "es_name"),
+        "got: {err:?}"
+    );
+}
+
+#[test]
+fn intent_extras_type_mismatch_bool_got_string() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      android:
+        apk: ./app.apk
+        intent_extras:
+          ez_flag: "true"
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(
+        matches!(&err, ConfigError::IntentExtraTypeMismatch { ref key, .. } if key == "ez_flag"),
+        "got: {err:?}"
+    );
+}
+
+#[test]
+fn intent_extras_reserved_qtiva_name() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      android:
+        apk: ./app.apk
+        intent_extras:
+          es_QTIVA_MODE: "record"
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(
+        matches!(&err, ConfigError::ReservedIntentExtraName { ref name, .. } if name == "QTIVA_MODE"),
+        "got: {err:?}"
+    );
+}
+
+#[test]
+fn intent_extras_on_desktop_profile_returns_error() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+        intent_extras:
+          es_key: "value"
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(
+        matches!(
+            &err,
+            ConfigError::InvalidProfileFields { ref platform, ref fields, .. }
+            if platform == "desktop" && fields.contains("intent_extras")
+        ),
+        "got: {err:?}"
+    );
+}
+
+#[test]
+fn intent_extras_with_env_substitution() {
+    let yaml = r#"
+project: test
+env:
+  MY_SERVER: "prod.example.com"
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      android:
+        apk: ./app.apk
+        intent_extras:
+          es_SERVER: "${MY_SERVER}"
+          esa_hosts: ["${MY_SERVER}", "backup.example.com"]
+"#;
+    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
+    let app = config.apps.get("app1").unwrap();
+    let profile = app.profiles().get("android").unwrap();
+    if let ProfileKind::Android(ref a) = profile.kind {
+        assert_eq!(a.intent_extras.len(), 2);
+        let server = a
+            .intent_extras
+            .iter()
+            .find(|e| e.name() == "SERVER")
+            .unwrap();
+        assert_eq!(server.am_flag(), "--es");
+        assert_eq!(server.am_value(), "prod.example.com");
+        let hosts = a
+            .intent_extras
+            .iter()
+            .find(|e| e.name() == "hosts")
+            .unwrap();
+        assert_eq!(hosts.am_flag(), "--esa");
+        assert_eq!(hosts.am_value(), "prod.example.com,backup.example.com");
+    } else {
+        panic!("expected Android");
+    }
+}
+
+#[test]
+fn intent_extras_int_out_of_i32_range() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      android:
+        apk: ./app.apk
+        intent_extras:
+          ei_big: 3000000000
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(
+        matches!(&err, ConfigError::IntentExtraTypeMismatch { ref key, .. } if key == "ei_big"),
+        "got: {err:?}"
+    );
+}

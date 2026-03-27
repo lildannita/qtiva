@@ -52,6 +52,8 @@ pub(crate) struct RawProfile {
     pub apk: Option<String>,
     pub architecture: Option<String>,
     pub device: Option<String>,
+    #[serde(default)]
+    pub intent_extras: BTreeMap<String, serde_yaml::Value>,
 }
 
 // ==========================================================================

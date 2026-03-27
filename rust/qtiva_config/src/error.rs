@@ -80,6 +80,34 @@ pub enum ConfigError {
         fields: String,
     },
 
+    // === Reserved QTIVA_* prefix ===
+    #[error("Reserved environment key '{key}' in {context}: keys starting with 'QTIVA_' are reserved for internal use")]
+    ReservedEnvKey { key: String, context: String },
+
+    // === Intent extras ===
+    #[error("App '{app_id}', profile '{profile}': invalid intent extra key '{key}': must start with a type prefix (es_, ez_, el_, ei_, ef_, eu_, esa_, eia_, ela_) followed by a non-empty name")]
+    InvalidIntentExtraKey {
+        app_id: String,
+        profile: String,
+        key: String,
+    },
+
+    #[error("App '{app_id}', profile '{profile}': intent extra '{key}': value type mismatch (expected {expected}, got {actual})")]
+    IntentExtraTypeMismatch {
+        app_id: String,
+        profile: String,
+        key: String,
+        expected: String,
+        actual: String,
+    },
+
+    #[error("App '{app_id}', profile '{profile}': intent extra name '{name}' starts with reserved prefix 'QTIVA_'")]
+    ReservedIntentExtraName {
+        app_id: String,
+        profile: String,
+        name: String,
+    },
+
     // === Record/Playback profiles ===
     #[error("{section} profile '{profile}': must start with '{prefix}'")]
     InvalidSectionProfileName {

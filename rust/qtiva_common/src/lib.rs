@@ -1,3 +1,7 @@
+mod android_intent;
+
+pub use android_intent::{IntentExtra, IntentExtraType, IntentExtraValue};
+
 use serde::{de::Error as _, Deserialize, Deserializer};
 use strum::{AsRefStr, EnumIter, IntoEnumIterator};
 

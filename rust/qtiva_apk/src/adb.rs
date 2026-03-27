@@ -2,6 +2,7 @@ use log::debug;
 use std::{path::Path, process::Command};
 
 use crate::{error::ApkError, tools::AndroidTools};
+use qtiva_common::IntentExtra;
 
 // ==========================================================================
 // ApkBadging
@@ -173,6 +174,7 @@ impl AndroidLaunch {
         abstract_name: &str,
         next_port: &mut u16,
         launch_mode: &str,
+        extra_am_args: &[IntentExtra],
     ) -> Result<Self, ApkError> {
         // Step 1: Allocate ADB port (with retry on busy)
         let port = allocate_adb_port(tools, device, abstract_name, next_port)?;
@@ -210,6 +212,13 @@ impl AndroidLaunch {
             args.push("--es".to_string());
             args.push(key.to_string());
             args.push(value.clone());
+        }
+
+        // User-specified intent extras from config
+        for extra in extra_am_args {
+            args.push(extra.am_flag());
+            args.push(extra.name().to_string());
+            args.push(extra.am_value());
         }
 
         let args_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::constants::TextIndexBehavior;
-use qtiva_common::Platform;
+use qtiva_common::{IntentExtra, Platform};
 
 /// Fully resolved and validated project configuration.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,6 +33,7 @@ pub struct AndroidProfile {
     pub apk: PathBuf,
     pub architecture: String,
     pub device: String,
+    pub intent_extras: Vec<IntentExtra>,
 }
 
 /// Platform-specific profile data.

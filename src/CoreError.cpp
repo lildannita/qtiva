@@ -105,6 +105,30 @@ QString CoreError::display() const noexcept
         return QCoreApplication::translate(
                    "CoreError", "App '%1', profile '%2': invalid fields for platform '%3': %4")
             .arg(param_at(0), param_at(1), param_at(2), param_at(3));
+    case CoreErrorType::ConfigReservedEnvKey:
+        assert(params_count() == 2);
+        return QCoreApplication::translate("CoreError",
+                                           "Reserved environment key '%1' in %2: keys starting "
+                                           "with 'QTIVA_' are reserved for internal use")
+            .arg(param_at(0), param_at(1));
+    case CoreErrorType::ConfigInvalidIntentExtraKey:
+        assert(params_count() == 3);
+        return QCoreApplication::translate(
+                   "CoreError", "App '%1', profile '%2': invalid intent extra key '%3': must start "
+                                "with a type prefix (es_, ez_, el_, ei_, ef_, eu_, esa_, eia_, "
+                                "ela_) followed by a non-empty name")
+            .arg(param_at(0), param_at(1), param_at(2));
+    case CoreErrorType::ConfigIntentExtraTypeMismatch:
+        assert(params_count() == 5);
+        return QCoreApplication::translate("CoreError",
+                                           "App '%1', profile '%2': intent extra '%3': value type "
+                                           "mismatch (expected %4, got %5)")
+            .arg(param_at(0), param_at(1), param_at(2), param_at(3), param_at(4));
+    case CoreErrorType::ConfigReservedIntentExtraName:
+        assert(params_count() == 3);
+        return QCoreApplication::translate("CoreError", "App '%1', profile '%2': intent extra name "
+                                                        "'%3' starts with reserved prefix 'QTIVA_'")
+            .arg(param_at(0), param_at(1), param_at(2));
     case CoreErrorType::ConfigInvalidSectionProfileName:
         assert(params_count() == 3);
         return QCoreApplication::translate("CoreError", "%1 profile '%2': must start with '%3'")

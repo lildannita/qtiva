@@ -12,7 +12,11 @@ use crate::{
         ValidatedPlaybackProfile, ValidatedProfile, ValidatedRecordProfile,
     },
 };
-use qtiva_common::Platform;
+use qtiva_common::{IntentExtra, IntentExtraType, IntentExtraValue, Platform};
+
+/// Reserved environment key prefix. Keys starting with this prefix
+/// are used internally by qtiva and must not be set by the user.
+const RESERVED_ENV_PREFIX: &str = "QTIVA_";
 
 // ==========================================================================
 // Top-level resolver
@@ -29,6 +33,8 @@ pub(crate) fn resolve(
     if raw.apps.is_empty() {
         return Err(ConfigError::MissingField("apps".into()));
     }
+
+    validate_no_reserved_env_keys(&raw.env, "global env")?;
 
     let global_env = substitute_section(dotenv, &raw.env, None)?;
 
@@ -76,6 +82,8 @@ fn resolve_app(
     if profiles_map.is_empty() {
         return Err(ConfigError::NoProfiles(id.into()));
     }
+
+    validate_no_reserved_env_keys(&raw.env, &format!("app '{id}' env"))?;
 
     let app_env = substitute_section(global_env, &raw.env, None)?;
     let mapping = substitute_path(mapping_str, &app_env, None)?;
@@ -136,6 +144,9 @@ fn resolve_profile(
             if raw.device.is_some() {
                 invalid_fields.push("device");
             }
+            if !raw.intent_extras.is_empty() {
+                invalid_fields.push("intent_extras");
+            }
         }
     }
 
@@ -150,6 +161,8 @@ fn resolve_profile(
             fields: invalid_fields.join(", "),
         });
     }
+
+    validate_no_reserved_env_keys(&raw.env, &format!("app '{app_id}', profile '{name}' env"))?;
 
     let top_level_info = Some((app_id, name));
     let profile_env = substitute_section(app_env, &raw.env, top_level_info)?;
@@ -166,6 +179,15 @@ fn resolve_profile(
                 profile: name.into(),
                 field: "apk",
             })?;
+
+        let intent_extras = resolve_intent_extras(
+            app_id,
+            name,
+            &raw.intent_extras,
+            &profile_env,
+            top_level_info,
+        )?;
+
         ProfileKind::Android(AndroidProfile {
             apk: substitute_path(apk_str, &profile_env, top_level_info)?,
             architecture: raw
@@ -180,6 +202,7 @@ fn resolve_profile(
                 .map(subst)
                 .transpose()?
                 .unwrap_or_default(),
+            intent_extras,
         })
     } else {
         let path_str = raw
@@ -218,6 +241,259 @@ fn resolve_profile(
     };
 
     Ok(ValidatedProfile { platform, kind })
+}
+
+// ==========================================================================
+// Intent extras resolution (Android)
+// ==========================================================================
+
+/// Parse and validate intent extras from the raw YAML map.
+fn resolve_intent_extras(
+    app_id: &str,
+    profile: &str,
+    raw: &BTreeMap<String, serde_yaml::Value>,
+    env: &BTreeMap<String, String>,
+    top_level_info: Option<(&str, &str)>,
+) -> Result<Vec<IntentExtra>, ConfigError> {
+    let mut extras = Vec::with_capacity(raw.len());
+
+    for (key, yaml_value) in raw {
+        let (extra_type, name) =
+            IntentExtraType::from_key(key).ok_or_else(|| ConfigError::InvalidIntentExtraKey {
+                app_id: app_id.into(),
+                profile: profile.into(),
+                key: key.clone(),
+            })?;
+
+        if name.is_empty() {
+            return Err(ConfigError::InvalidIntentExtraKey {
+                app_id: app_id.into(),
+                profile: profile.into(),
+                key: key.clone(),
+            });
+        }
+
+        if name.starts_with(RESERVED_ENV_PREFIX) {
+            return Err(ConfigError::ReservedIntentExtraName {
+                app_id: app_id.into(),
+                profile: profile.into(),
+                name: name.into(),
+            });
+        }
+
+        let value = parse_intent_extra_value(
+            app_id,
+            profile,
+            key,
+            extra_type,
+            yaml_value,
+            env,
+            top_level_info,
+        )?;
+
+        extras.push(IntentExtra::new(extra_type, name.into(), value));
+    }
+
+    Ok(extras)
+}
+
+/// Parse and validate a single intent extra value against the expected type.
+fn parse_intent_extra_value(
+    app_id: &str,
+    profile: &str,
+    key: &str,
+    extra_type: IntentExtraType,
+    yaml_value: &serde_yaml::Value,
+    env: &BTreeMap<String, String>,
+    top_level_info: Option<(&str, &str)>,
+) -> Result<IntentExtraValue, ConfigError> {
+    let type_mismatch = |expected: &str, actual: &str| -> ConfigError {
+        ConfigError::IntentExtraTypeMismatch {
+            app_id: app_id.into(),
+            profile: profile.into(),
+            key: key.into(),
+            expected: expected.into(),
+            actual: actual.into(),
+        }
+    };
+
+    match extra_type {
+        IntentExtraType::String => match yaml_value {
+            serde_yaml::Value::String(s) => {
+                let substituted = substitute_str(s, env, top_level_info)?;
+                Ok(IntentExtraValue::String(substituted))
+            }
+            other => Err(type_mismatch("string", &yaml_type_name(other))),
+        },
+
+        IntentExtraType::Uri => match yaml_value {
+            serde_yaml::Value::String(s) => {
+                let substituted = substitute_str(s, env, top_level_info)?;
+                Ok(IntentExtraValue::Uri(substituted))
+            }
+            other => Err(type_mismatch("URI string", &yaml_type_name(other))),
+        },
+
+        IntentExtraType::Bool => match yaml_value {
+            serde_yaml::Value::Bool(b) => Ok(IntentExtraValue::Bool(*b)),
+            other => Err(type_mismatch("bool", &yaml_type_name(other))),
+        },
+
+        IntentExtraType::Long => match yaml_value {
+            serde_yaml::Value::Number(n) => {
+                let val = n
+                    .as_i64()
+                    .ok_or_else(|| type_mismatch("long (i64)", &format!("number {n}")))?;
+                Ok(IntentExtraValue::Long(val))
+            }
+            other => Err(type_mismatch("long (i64)", &yaml_type_name(other))),
+        },
+
+        IntentExtraType::Int => match yaml_value {
+            serde_yaml::Value::Number(n) => {
+                let val = n
+                    .as_i64()
+                    .ok_or_else(|| type_mismatch("int (i32)", &format!("number {n}")))?;
+                let val = i32::try_from(val).map_err(|_| {
+                    type_mismatch("int (i32)", &format!("number {val} (out of i32 range)"))
+                })?;
+                Ok(IntentExtraValue::Int(val))
+            }
+            other => Err(type_mismatch("int (i32)", &yaml_type_name(other))),
+        },
+
+        IntentExtraType::Float => match yaml_value {
+            serde_yaml::Value::Number(n) => {
+                let val = n
+                    .as_f64()
+                    .ok_or_else(|| type_mismatch("float", &format!("number {n}")))?;
+                // Validate f32 range: not infinite after cast
+                let f32_val = val as f32;
+                if f32_val.is_infinite() && !val.is_infinite() {
+                    return Err(type_mismatch(
+                        "float (f32)",
+                        &format!("number {val} (out of f32 range)"),
+                    ));
+                }
+                Ok(IntentExtraValue::Float(f32_val.to_string()))
+            }
+            other => Err(type_mismatch("float", &yaml_type_name(other))),
+        },
+
+        IntentExtraType::StringArray => match yaml_value {
+            serde_yaml::Value::Sequence(seq) => {
+                let mut items = Vec::with_capacity(seq.len());
+                for (i, item) in seq.iter().enumerate() {
+                    match item {
+                        serde_yaml::Value::String(s) => {
+                            items.push(substitute_str(s, env, top_level_info)?);
+                        }
+                        other => {
+                            return Err(type_mismatch(
+                                &format!("string (element [{i}])"),
+                                &yaml_type_name(other),
+                            ));
+                        }
+                    }
+                }
+                Ok(IntentExtraValue::StringArray(items))
+            }
+            other => Err(type_mismatch("string array", &yaml_type_name(other))),
+        },
+
+        IntentExtraType::IntArray => match yaml_value {
+            serde_yaml::Value::Sequence(seq) => {
+                let mut items = Vec::with_capacity(seq.len());
+                for (i, item) in seq.iter().enumerate() {
+                    match item {
+                        serde_yaml::Value::Number(n) => {
+                            let val = n.as_i64().ok_or_else(|| {
+                                type_mismatch(
+                                    &format!("int (element [{i}])"),
+                                    &format!("number {n}"),
+                                )
+                            })?;
+                            let val = i32::try_from(val).map_err(|_| {
+                                type_mismatch(
+                                    &format!("int (element [{i}])"),
+                                    &format!("number {val} (out of i32 range)"),
+                                )
+                            })?;
+                            items.push(val);
+                        }
+                        other => {
+                            return Err(type_mismatch(
+                                &format!("int (element [{i}])"),
+                                &yaml_type_name(other),
+                            ));
+                        }
+                    }
+                }
+                Ok(IntentExtraValue::IntArray(items))
+            }
+            other => Err(type_mismatch("int array", &yaml_type_name(other))),
+        },
+
+        IntentExtraType::LongArray => match yaml_value {
+            serde_yaml::Value::Sequence(seq) => {
+                let mut items = Vec::with_capacity(seq.len());
+                for (i, item) in seq.iter().enumerate() {
+                    match item {
+                        serde_yaml::Value::Number(n) => {
+                            let val = n.as_i64().ok_or_else(|| {
+                                type_mismatch(
+                                    &format!("long (element [{i}])"),
+                                    &format!("number {n}"),
+                                )
+                            })?;
+                            items.push(val);
+                        }
+                        other => {
+                            return Err(type_mismatch(
+                                &format!("long (element [{i}])"),
+                                &yaml_type_name(other),
+                            ));
+                        }
+                    }
+                }
+                Ok(IntentExtraValue::LongArray(items))
+            }
+            other => Err(type_mismatch("long array", &yaml_type_name(other))),
+        },
+    }
+}
+
+/// Human-readable name for a serde_yaml::Value type (for error messages).
+fn yaml_type_name(value: &serde_yaml::Value) -> String {
+    match value {
+        serde_yaml::Value::Null => "null".into(),
+        serde_yaml::Value::Bool(b) => format!("bool ({b})"),
+        serde_yaml::Value::Number(n) => format!("number ({n})"),
+        serde_yaml::Value::String(s) => format!("string (\"{s}\")"),
+        serde_yaml::Value::Sequence(_) => "sequence".into(),
+        serde_yaml::Value::Mapping(_) => "mapping".into(),
+        serde_yaml::Value::Tagged(_) => "tagged".into(),
+    }
+}
+
+// ==========================================================================
+// Reserved env key validation
+// ==========================================================================
+
+/// Reject environment keys that start with the reserved `QTIVA_` prefix.
+fn validate_no_reserved_env_keys(
+    env: &BTreeMap<String, String>,
+    context: &str,
+) -> Result<(), ConfigError> {
+    for key in env.keys() {
+        if key.starts_with(RESERVED_ENV_PREFIX) {
+            return Err(ConfigError::ReservedEnvKey {
+                key: key.clone(),
+                context: context.into(),
+            });
+        }
+    }
+    Ok(())
 }
 
 // ==========================================================================
@@ -515,6 +791,10 @@ impl CopyOfMerge for RawApp {
                             device: inherit_opt_cloned!(
                                 child_profile.device,
                                 parent_profile.device
+                            ),
+                            intent_extras: inherit_vec!(
+                                child_profile.intent_extras,
+                                parent_profile.intent_extras
                             ),
                         };
                         merged.insert(name.clone(), merged_profile);
