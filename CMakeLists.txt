@@ -61,6 +61,17 @@ set(qtiva_SOURCES
     src/CoreError.cpp
     src/main.cpp
 )
+set(qtiva_RESOURCES
+    resources/apps.svg
+    resources/cancel.svg
+    resources/comment.svg
+    resources/complete.svg
+    resources/log.svg
+    resources/logo.svg
+    resources/pause.svg
+    resources/play.svg
+    resources/verification.svg
+)
 
 qt6_wrap_cpp(qtiva_GENERATED ${qtiva_MOC_HEADERS})
 qt6_add_executable(qtiva
@@ -68,6 +79,11 @@ qt6_add_executable(qtiva
     ${qtiva_MOC_HEADERS}
     ${qtiva_HEADERS}
     ${qtiva_SOURCES}
+)
+qt6_add_resources(qtiva "icons"
+    PREFIX "/icons"
+    BASE "resources"
+    FILES ${qtiva_RESOURCES}
 )
 target_link_libraries(qtiva PRIVATE
     Qt6::Core
