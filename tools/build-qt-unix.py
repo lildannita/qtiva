@@ -77,7 +77,8 @@ QT5_MODULES_LIST: Final[Tuple[str, ...]] = (
     "qttranslations",
     "qtquickcontrols",
     "qtquickcontrols2",
-    "qtimageformats"
+    "qtimageformats",
+    "qtwayland",
 )
 QT6_MODULES_LIST: Final[Tuple[str, ...]] = (
     "qtbase",
@@ -88,7 +89,8 @@ QT6_MODULES_LIST: Final[Tuple[str, ...]] = (
     "qtremoteobjects",
     "qttranslations",
     "qtshadertools",
-    "qtimageformats"
+    "qtimageformats",
+    "qtwayland",
 )
 
 # --- Configure args -----------------------------------------------------------
@@ -125,10 +127,12 @@ QT_CONFIGURE_LINUX_ARGS: Final[Tuple[str, ...]] = (
 QT_CONFIGURE_MACOS_ARGS: Final[Tuple[str, ...]] = (
     "-no-feature-securetransport",
     "-device-option", "QMAKE_APPLE_DEVICE_ARCHS=arm64",
+    "-skip", "qtwayland",
 )
 QT_CONFIGURE_ANDROID_ARGS: Final[Tuple[str, ...]] = (
     "--disable-rpath",
     "-no-dbus",
+    "-skip", "qtwayland",
 )
 QT_CONFIGURE_ANDROID_ABIS: Final[Tuple[str, ...]] = (
     "arm64-v8a",
