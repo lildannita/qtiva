@@ -50,14 +50,13 @@ build_library_with_cargo_and_flapigen(
 
 set(qtiva_MOC_HEADERS
     src/record/RecordController.hpp
-    src/CoreController.hpp
 )
 set(qtiva_HEADERS
     src/utils/result.hpp
+    src/record/Style.hpp
 )
 set(qtiva_SOURCES
     src/record/RecordController.cpp
-    src/CoreController.cpp
     src/CoreError.cpp
     src/main.cpp
 )
@@ -89,6 +88,9 @@ target_link_libraries(qtiva PRIVATE
     Qt6::Core
     Qt6::Widgets
     qtiva_rust
+)
+target_include_directories(qtiva PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
 include(multibuild_args)

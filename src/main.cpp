@@ -2,7 +2,7 @@
 #include <QCoreApplication>
 #include <QLoggingCategory>
 
-#include "CoreController.hpp"
+#include "record/RecordController.hpp"
 #include "utils/result.hpp"
 #include "cpp/Session.hpp"
 #include "cpp/CoreError.hpp"
@@ -34,13 +34,14 @@ int main(int argc, char *argv[])
     switch (mode) {
     case qtiva::core::CoreLaunchMode::Record: {
         QApplication app(argc, argv);
-        qtiva::CoreController controller(std::move(session));
+        qtiva::record::RecordController controller(std::move(session));
+        controller.show();
         return app.exec();
     }
     case qtiva::core::CoreLaunchMode::Playback: {
-        QCoreApplication app(argc, argv);
-        qtiva::CoreController controller(std::move(session));
-        return app.exec();
+        // QCoreApplication app(argc, argv);
+        // return app.exec();
+        return 1;
     }
     }
     Q_UNREACHABLE();
