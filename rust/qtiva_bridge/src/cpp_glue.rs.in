@@ -1,4 +1,5 @@
-use qtiva_session::{Session, LaunchInfo};
+use qtiva_common::Platform;
+use qtiva_session::{AppCatalog, AppProfileEntry, Session, LaunchInfo};
 use qtiva_recorder::RecordData;
 use log::debug;
 
@@ -25,6 +26,7 @@ foreign_class!(class Session {
     }
     fn Session::project_name(&self) -> QRustStrView;
     fn mode(&self) -> CoreLaunchMode { this.mode().into() }
+    fn Session::build_app_catalog(&self) -> AppCatalog;
 });
 
 foreign_class!(class LaunchInfo {
@@ -42,5 +44,40 @@ foreign_class!(
         fn RecordData::add_comment(&mut self, text: QRustStrView, is_block: bool);
         fn RecordData::add_verification(&mut self, instance_id: QRustStrView, target_path: QRustStrView, json_properties: QRustStrView);
         fn RecordData::add_event(&mut self, event_type: QRustStrView, instance_id: QRustStrView, app_id: QRustStrView, profile_key: QRustStrView);
+    }
+);
+
+foreign_enum!(
+    #[derive(EnumClass)]
+    enum Platform {
+        Linux,
+        MacOS,
+        Windows,
+        Android,
+    }
+);
+
+foreign_class!(
+    #[derive(PlainClass, camelCaseAliases)]
+    class AppProfileEntry {
+        self_type AppProfileEntry;
+        private constructor = empty -> AppProfileEntry;
+        fn AppProfileEntry::app_id(&self) -> QRustStrView;
+        fn AppProfileEntry::profile_key(&self) -> QRustStrView;
+        fn AppProfileEntry::platform(&self) -> Platform;
+    }
+);
+
+foreign_class!(
+    #[derive(PlainClass, camelCaseAliases)]
+    class AppCatalog {
+        self_type AppCatalog;
+        private constructor = empty -> AppCatalog;
+        fn AppCatalog::count(&self) -> usize;
+        fn app_profile_entry_at(&self, index: usize) -> AppProfileEntry {
+            this.app_profile_entry_at(index).clone()
+        }
+        fn AppCatalog::app_ids_count(&self) -> usize;
+        fn AppCatalog::app_id_at(&self, index: usize) -> QRustStrView;
     }
 );

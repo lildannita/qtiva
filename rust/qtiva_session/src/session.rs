@@ -1,7 +1,7 @@
 use log::debug;
 use std::{collections::BTreeMap, fs, path::Path};
 
-use crate::{args::ParsedArgs, error::SessionError};
+use crate::{args::ParsedArgs, error::SessionError, AppCatalog};
 use qtiva_apk::{AndroidLaunch, AndroidTools, ApkBadging, ApkInfo, RepackedApk};
 use qtiva_common::{Arch, LaunchMode, Platform};
 use qtiva_config::{
@@ -133,6 +133,11 @@ impl Session {
             // Lazy initialization when first `launch_android` will be called
             android_tools: None,
         })
+    }
+
+    /// Build flat catalog for all {app} + {profile} combinations.
+    pub fn build_app_catalog(&self) -> AppCatalog {
+        AppCatalog::build(&self.apps)
     }
 
     /// Prepare and launch an application.
