@@ -2,7 +2,7 @@ use log::debug;
 use std::{collections::BTreeMap, fs, path::Path};
 
 use crate::{args::ParsedArgs, error::SessionError, AppCatalog};
-use qtiva_apk::{AndroidLaunch, AndroidTools, ApkBadging, ApkInfo, RepackedApk};
+use qtiva_apk::{AndroidLaunch, AndroidTools, ApkBadging, ApkError, ApkInfo, RepackedApk};
 use qtiva_common::{Arch, LaunchMode, Platform};
 use qtiva_config::{
     AndroidProfile, DesktopProfile, ProfileKind, ValidatedApp, ValidatedConfig,
@@ -140,6 +140,13 @@ impl Session {
         AppCatalog::build(&self.apps)
     }
 
+    pub fn try_to_init_android_tools(&mut self) -> Result<(), ApkError> {
+        if self.android_tools.is_none() {
+            self.android_tools = Some(AndroidTools::discover()?);
+        }
+        Ok(())
+    }
+
     /// Prepare and launch an application.
     ///
     /// `app_id` - key from `apps` in the YAML config.
@@ -232,9 +239,7 @@ impl Session {
         ipc_server_name: &str,
     ) -> Result<LaunchInfo, SessionError> {
         // Ensure tools are initialized
-        if self.android_tools.is_none() {
-            self.android_tools = Some(AndroidTools::discover()?);
-        }
+        let _ = self.try_to_init_android_tools()?;
         let android_tools = self.android_tools.as_ref().unwrap();
 
         // Step 1: Parse APK manifest

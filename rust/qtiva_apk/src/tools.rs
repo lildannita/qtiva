@@ -1,5 +1,6 @@
 use log::debug;
 use std::{
+    collections::BTreeMap,
     env, fs,
     path::{Path, PathBuf},
 };
@@ -30,44 +31,69 @@ impl AndroidTools {
         debug!("Using build-tools: {}", build_tools.display());
 
         let adb = sdk.join("platform-tools").join("adb");
-        if !adb.is_file() {
-            return Err(ApkError::ToolNotFound {
-                tool: "adb".into(),
-                hint: format!(
-                    "expected at {}, install Android SDK platform-tools",
-                    adb.display()
-                ),
-            });
-        }
-
         let aapt2 = build_tools.join("aapt2");
-        if !aapt2.is_file() {
-            return Err(ApkError::ToolNotFound {
-                tool: "aapt2".into(),
-                hint: format!("expected at {}", aapt2.display()),
-            });
-        }
-
         let zipalign = build_tools.join("zipalign");
-        if !zipalign.is_file() {
-            return Err(ApkError::ToolNotFound {
-                tool: "zipalign".into(),
-                hint: format!("expected at {}", zipalign.display()),
-            });
-        }
-
         let apksigner = build_tools.join("apksigner");
-        if !apksigner.is_file() {
-            return Err(ApkError::ToolNotFound {
-                tool: "apksigner".into(),
-                hint: format!("expected at {}", apksigner.display()),
-            });
+
+        let mut missing: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
+
+        let mut require_file = |tool: &str, path: PathBuf| {
+            if !path.is_file() {
+                missing.entry(tool.to_string()).or_default().push(path);
+                return;
+            }
+            debug!("  {tool} found: {}", path.display())
+        };
+
+        require_file("adb", adb.clone());
+        require_file("aapt2", aapt2.clone());
+        require_file("zipalign", zipalign.clone());
+        require_file("apksigner", apksigner.clone());
+
+        let patchelf = match which("patchelf") {
+            Some(path) => {
+                debug!("  patchelf found: {}", path.display());
+                Some(path)
+            }
+            None => {
+                missing
+                    .entry("patchelf".to_string())
+                    .or_default()
+                    .push(PathBuf::from("PATH"));
+                None
+            }
+        };
+
+        let debug_keystore_candidates = debug_keystore_candidates();
+        let debug_keystore = debug_keystore_candidates
+            .iter()
+            .find(|p| p.is_file())
+            .cloned();
+
+        if debug_keystore.is_none() {
+            missing.insert("debug.keystore".to_string(), debug_keystore_candidates);
         }
 
-        let patchelf = find_patchelf()?;
-        debug!("patchelf found: {}", patchelf.display());
+        if !missing.is_empty() {
+            let details = missing
+                .iter()
+                .map(|(tool, paths)| {
+                    let expected = paths
+                        .iter()
+                        .map(|p| p.display().to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    format!("{tool}: expected at {expected}")
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
 
-        let debug_keystore = find_debug_keystore()?;
+            return Err(ApkError::MissingTools { details });
+        }
+
+        let patchelf = patchelf.expect("checked above");
+        let debug_keystore = debug_keystore.expect("checked above");
+
         debug!("Debug keystore found: {}", debug_keystore.display());
 
         Ok(AndroidTools {
@@ -235,42 +261,6 @@ fn parse_semver(s: &str) -> Option<Vec<u32>> {
         }
     }
     Some(nums)
-}
-
-// ==========================================================================
-// patchelf discovery
-// ==========================================================================
-
-/// Find `patchelf` in PATH.
-fn find_patchelf() -> Result<PathBuf, ApkError> {
-    which("patchelf").ok_or_else(|| ApkError::ToolNotFound {
-        tool: "patchelf".into(),
-        hint: "install `patchelf` on your OS".into(),
-    })
-}
-
-// ==========================================================================
-// Debug keystore discovery
-// ==========================================================================
-
-/// Find the Android debug keystore.
-///
-/// Standard location: `~/.android/debug.keystore` (Linux/macOS)
-/// or `%USERPROFILE%\.android\debug.keystore` (Windows).
-fn find_debug_keystore() -> Result<PathBuf, ApkError> {
-    let candidates = debug_keystore_candidates();
-    for candidate in &candidates {
-        if candidate.is_file() {
-            return Ok(candidate.clone());
-        }
-    }
-
-    let tried = candidates
-        .iter()
-        .map(|p| p.display().to_string())
-        .collect::<Vec<_>>()
-        .join(", ");
-    Err(ApkError::DebugKeystoreNotFound(tried.into()))
 }
 
 /// Return platform-specific debug keystore candidates.

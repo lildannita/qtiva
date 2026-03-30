@@ -72,7 +72,7 @@ pub enum CoreErrorType {
     ApkQtMinorNotDetected,
     ApkNoAppLib,
     ApkMultipleAbis,
-    ApkToolNotFound,
+    ApkMissingTools,
     ApkAndroidSdkNotFound,
     ApkNoBuildTools,
     ApkDebugKeystoreNotFound,
@@ -605,10 +605,10 @@ impl From<qtiva_apk::ApkError> for CoreError {
                 "APK_MULTI_ABI",
                 abis.clone(),
             ),
-            ApkError::ToolNotFound { tool, hint } => (
-                CoreErrorType::ApkToolNotFound,
+            ApkError::MissingTools { details } => (
+                CoreErrorType::ApkMissingTools,
                 "APK_NO_TOOL",
-                vec![tool.clone(), hint.clone()],
+                vec![details.clone()],
             ),
             ApkError::AndroidSdkNotFound => {
                 (CoreErrorType::ApkAndroidSdkNotFound, "APK_NO_SDK", vec![])

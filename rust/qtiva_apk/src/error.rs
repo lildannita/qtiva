@@ -43,8 +43,8 @@ pub enum ApkError {
     MultipleAbis { abis: Vec<String> },
 
     // === Repack ===
-    #[error("Required tool not found: {tool} ({hint})")]
-    ToolNotFound { tool: String, hint: String },
+    #[error("Required tools not found: {details}")]
+    MissingTools { details: String },
 
     #[error("Android SDK not found (set ANDROID_HOME, ANDROID_SDK, or ANDROID_SDK_ROOT)")]
     AndroidSdkNotFound,
