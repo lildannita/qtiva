@@ -3,6 +3,7 @@
 #include <QDialog>
 
 #include "cpp/Session.hpp"
+#include "cpp/RecordData.hpp"
 
 QT_BEGIN_NAMESPACE
 class QButtonGroup;
@@ -12,6 +13,7 @@ class QToolButton;
 QT_END_NAMESPACE
 
 namespace qtiva::record {
+class CommentsPanel;
 class RecordController : public QDialog {
     Q_OBJECT
 public:
@@ -25,6 +27,9 @@ private slots:
 
 private:
     core::Session session_;
+    core::RecordData recordData_;
+
+    CommentsPanel *commentsPanel_ = nullptr;
 
     QButtonGroup *panelGroup_ = nullptr;
     QWidget *panelWidget_ = nullptr;

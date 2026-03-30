@@ -1,4 +1,5 @@
 use qtiva_session::{Session, LaunchInfo};
+use qtiva_recorder::RecordData;
 use log::debug;
 
 /// Marker type aliases for flapigen Qt string conversions
@@ -31,3 +32,15 @@ foreign_class!(class LaunchInfo {
     private constructor = empty -> LaunchInfo;
     fn LaunchInfo::app_id(&self) -> QRustStrView;
 });
+
+foreign_class!(
+    #[derive(PlainClass, camelCaseAliases)]
+    class RecordData {
+        self_type RecordData;
+        constructor RecordData::new() -> RecordData;
+        fn RecordData::add_action(&mut self, instance_id: QRustStrView, action: QRustStrView, target_path: QRustStrView, json_params: QRustStrView);
+        fn RecordData::add_comment(&mut self, text: QRustStrView, is_block: bool);
+        fn RecordData::add_verification(&mut self, instance_id: QRustStrView, target_path: QRustStrView, json_properties: QRustStrView);
+        fn RecordData::add_event(&mut self, event_type: QRustStrView, instance_id: QRustStrView, app_id: QRustStrView, profile_key: QRustStrView);
+    }
+);

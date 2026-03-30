@@ -8,6 +8,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include "record/CommentsPanel.hpp"
 #include "record/Style.hpp"
 
 namespace {
@@ -66,7 +67,8 @@ RecordController::RecordController(core::Session session, QWidget *parent) noexc
     auto *buttons = new QWidget(this);
     auto *buttonsLayout = new QHBoxLayout(buttons);
     buttonsLayout->setContentsMargins(0, 0, 0, 0);
-    buttonsLayout->setSpacing(style::formSpacing());
+    const auto spacing = style::formSpacing();
+    buttonsLayout->setSpacing(spacing);
     buttonsLayout->addWidget(appsButton);
     buttonsLayout->addWidget(verificationsButton);
     buttonsLayout->addWidget(commentsButton);
@@ -76,11 +78,18 @@ RecordController::RecordController(core::Session session, QWidget *parent) noexc
 
     // ======== Panels ========
     panelStack_ = new QStackedWidget(this);
+    commentsPanel_ = new CommentsPanel(panelStack_);
+
+    connect(
+        commentsPanel_, &CommentsPanel::newComment, this,
+        [this](const QString &comment, bool isBlock) { recordData_.addComment(comment, isBlock); });
+
+    panelStack_->addWidget(commentsPanel_);
 
     panelWidget_ = new QWidget(this);
     auto *panelLayout = new QVBoxLayout(panelWidget_);
     panelLayout->setContentsMargins(0, 0, 0, 0);
-    panelLayout->setSpacing(style::formSpacing());
+    panelLayout->setSpacing(0);
     panelLayout->addWidget(initSeparator(this, true));
     panelLayout->addWidget(panelStack_);
 
@@ -89,9 +98,9 @@ RecordController::RecordController(core::Session session, QWidget *parent) noexc
 
     // ======== Main ========
     auto *mainLayout = new QVBoxLayout(this);
-    mainLayout->setContentsMargins(style::panelMargin(), style::panelMargin(), style::panelMargin(),
-                                   style::panelMargin());
-    mainLayout->setSpacing(style::formSpacing());
+    const auto panelMargin = style::panelMargin();
+    mainLayout->setContentsMargins(panelMargin, panelMargin, panelMargin, panelMargin);
+    mainLayout->setSpacing(spacing);
     mainLayout->setSizeConstraint(QLayout::SetFixedSize);
 
     mainLayout->addWidget(buttons);

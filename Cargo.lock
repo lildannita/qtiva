@@ -680,6 +680,7 @@ dependencies = [
  "qtiva_mapping",
  "qtiva_pack",
  "qtiva_platform",
+ "qtiva_recorder",
  "qtiva_session",
 ]
 
@@ -737,6 +738,16 @@ dependencies = [
  "serde",
  "thiserror",
  "toml",
+]
+
+[[package]]
+name = "qtiva_recorder"
+version = "0.0.0"
+dependencies = [
+ "log",
+ "serde",
+ "serde_json",
+ "thiserror",
 ]
 
 [[package]]

@@ -50,6 +50,7 @@ build_library_with_cargo_and_flapigen(
 
 set(qtiva_MOC_HEADERS
     src/record/RecordController.hpp
+    src/record/CommentsPanel.hpp
 )
 set(qtiva_HEADERS
     src/utils/result.hpp
@@ -57,6 +58,7 @@ set(qtiva_HEADERS
 )
 set(qtiva_SOURCES
     src/record/RecordController.cpp
+    src/record/CommentsPanel.cpp
     src/CoreError.cpp
     src/main.cpp
 )
