@@ -346,11 +346,11 @@ fn launch_desktop_all_versions_playback() {
                 _ => panic!("Expected Desktop launch for {app_name} qt-{qt}"),
             };
 
-            assert_eq!(cmd.executable, bin);
-            assert_eq!(cmd.env["QTIVA_LAUNCH_MODE"], "playback");
-            assert_eq!(cmd.env["QTIVA_APP_ID"], "app");
-            assert_eq!(cmd.env["QTIVA_IPC_SERVER_NAME"], "qtiva_app_app_0");
-            assert_eq!(cmd.ipc_server_name, "qtiva_app_app_0");
+            assert_eq!(cmd.executable(), bin);
+            assert_eq!(cmd.env()["QTIVA_LAUNCH_MODE"], "playback");
+            assert_eq!(cmd.env()["QTIVA_APP_ID"], "app");
+            assert_eq!(cmd.env()["QTIVA_IPC_SERVER_NAME"], "qtiva_app_app_0");
+            assert_eq!(cmd.ipc_server_name(), "qtiva_app_app_0");
             assert!(!info.mapping().is_empty());
 
             println!("  OK: desktop playback {app_name} qt-{qt}");
@@ -385,7 +385,7 @@ fn launch_desktop_all_versions_record() {
                 LaunchKind::Desktop(cmd) => cmd,
                 _ => panic!("Expected Desktop launch for {app_name} qt-{qt}"),
             };
-            assert_eq!(cmd.env["QTIVA_LAUNCH_MODE"], "record");
+            assert_eq!(cmd.env()["QTIVA_LAUNCH_MODE"], "record");
 
             println!("  OK: desktop record {app_name} qt-{qt}");
         }
@@ -419,7 +419,7 @@ fn launch_desktop_multi_app_run_index() {
     let i3 = session.launch("sender", None).unwrap();
 
     let name = |info: &LaunchInfo| match info.kind() {
-        LaunchKind::Desktop(cmd) => cmd.ipc_server_name.clone(),
+        LaunchKind::Desktop(cmd) => cmd.ipc_server_name().to_string(),
         _ => panic!("Expected Desktop"),
     };
 
@@ -616,7 +616,7 @@ fn launch_mixed_desktop_and_android() {
 
     match i1.kind() {
         LaunchKind::Desktop(cmd) => {
-            assert_eq!(cmd.ipc_server_name, "qtiva_app_desktop_app_0");
+            assert_eq!(cmd.ipc_server_name(), "qtiva_app_desktop_app_0");
         }
         _ => panic!("Expected Desktop"),
     }

@@ -9,11 +9,11 @@ use qtiva_pack::PackInfo;
 /// A fully resolved command for launching the AUT with agent injection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaunchCommand {
-    pub executable: PathBuf,
-    pub args: Vec<String>,
-    pub env: BTreeMap<String, String>,
-    pub working_dir: Option<PathBuf>,
-    pub ipc_server_name: String,
+    executable: PathBuf,
+    args: Vec<String>,
+    env: BTreeMap<String, String>,
+    working_dir: Option<PathBuf>,
+    ipc_server_name: String,
 }
 
 /// Parameters needed to build a launch command.
@@ -39,6 +39,27 @@ impl LaunchCommand {
             Platform::Windows => build_windows_launch(params),
             Platform::Android => Err(PlatformError::LaunchNotSupported("android".into())),
         }
+    }
+
+    #[inline]
+    pub fn executable(&self) -> &Path {
+        &self.executable
+    }
+    #[inline]
+    pub fn args(&self) -> &[String] {
+        &self.args
+    }
+    #[inline]
+    pub fn env(&self) -> &BTreeMap<String, String> {
+        &self.env
+    }
+    #[inline]
+    pub fn working_dir(&self) -> Option<&Path> {
+        self.working_dir.as_deref()
+    }
+    #[inline]
+    pub fn ipc_server_name(&self) -> &str {
+        &self.ipc_server_name
     }
 }
 

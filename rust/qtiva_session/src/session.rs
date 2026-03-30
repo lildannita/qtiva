@@ -43,12 +43,10 @@ impl LaunchInfo {
     pub fn kind(&self) -> &LaunchKind {
         &self.kind
     }
-
     #[inline]
     pub fn mapping(&self) -> &[MappingEntry] {
         &self.mapping
     }
-
     #[inline]
     pub fn app_id(&self) -> &str {
         &self.app_id
