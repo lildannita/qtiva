@@ -55,10 +55,12 @@ pub enum CoreErrorType {
     PlatformUnknownElfArch,
     PlatformUnknownMachOArch,
     PlatformNoQtDependency,
+    PlatformQtLibDirNotFound,
     PlatformNoMatchingPack,
     PlatformAgentNotFound,
     PlatformQtDepsNotFound,
     PlatformLaunchNotSupported,
+    PlatformMissingAgentDeps,
     // Apk:
     ApkEmptyPath,
     ApkApkNotFound,
@@ -77,6 +79,7 @@ pub enum CoreErrorType {
     ApkCommandFailed,
     ApkTempDirFailed,
     ApkNoMatchingPack,
+    ApkMissingAgentDeps,
     ApkNoDevices,
     ApkMultipleDevices,
     ApkAdbFailed,
@@ -499,6 +502,11 @@ impl From<qtiva_platform::PlatformError> for CoreError {
                 "PLT_NO_QTDEP",
                 vec![path.to_string_lossy().to_string()],
             ),
+            PlatformError::QtLibDirNotFound(path) => (
+                CoreErrorType::PlatformQtLibDirNotFound,
+                "PLT_NO_QTLIB",
+                vec![path.to_string_lossy().to_string()],
+            ),
             PlatformError::NoMatchingPack {
                 platform,
                 arch,
@@ -530,6 +538,11 @@ impl From<qtiva_platform::PlatformError> for CoreError {
                 CoreErrorType::PlatformLaunchNotSupported,
                 "PLT_NO_LAUNCH",
                 vec![platform.clone()],
+            ),
+            PlatformError::MissingAgentDeps { libs } => (
+                CoreErrorType::PlatformMissingAgentDeps,
+                "PLT_MISS_DEPS",
+                libs.clone(),
             ),
         };
         CoreError {
@@ -632,6 +645,11 @@ impl From<qtiva_apk::ApkError> for CoreError {
                 CoreErrorType::ApkNoMatchingPack,
                 "APK_NO_PACK",
                 vec![abi.clone(), qt_major.to_string(), qt_minor.to_string()],
+            ),
+            ApkError::MissingAgentDeps { libs } => (
+                CoreErrorType::ApkMissingAgentDeps,
+                "APK_MISS_DEPS",
+                libs.clone(),
             ),
             ApkError::NoDevices => (CoreErrorType::ApkNoDevices, "APK_NO_DEV", vec![]),
             ApkError::MultipleDevices { devices } => (

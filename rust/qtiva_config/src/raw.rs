@@ -12,6 +12,8 @@ use std::{collections::BTreeMap, time::Duration};
 pub(crate) struct RawConfig {
     pub project: String,
     #[serde(default)]
+    pub unsafe_pack_libs_fallback: bool,
+    #[serde(default)]
     pub env: BTreeMap<String, String>,
     pub apps: BTreeMap<String, RawApp>,
     pub record: Option<RawRecordSection>,
@@ -38,6 +40,7 @@ pub(crate) struct RawApp {
 #[serde(deny_unknown_fields)]
 pub(crate) struct RawProfile {
     pub path: Option<String>,
+    pub qt_libs: Option<String>,
     #[serde(default)]
     pub env: BTreeMap<String, String>,
 

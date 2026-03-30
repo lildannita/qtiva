@@ -874,6 +874,7 @@ apps:
     profiles:
       android:
         apk: ./app.apk
+        qt_libs: ./qt/lib
         intent_extras:
           es_server: "example.com"
           ez_debug: true
@@ -905,6 +906,7 @@ apps:
     profiles:
       android:
         apk: ./app.apk
+        qt_libs: ./qt/lib
         intent_extras:
           xx_bad: "value"
 "#;
@@ -925,6 +927,7 @@ apps:
     profiles:
       android:
         apk: ./app.apk
+        qt_libs: ./qt/lib
         intent_extras:
           es_: "value"
 "#;
@@ -945,6 +948,7 @@ apps:
     profiles:
       android:
         apk: ./app.apk
+        qt_libs: ./qt/lib
         intent_extras:
           es_name: 42
 "#;
@@ -965,6 +969,7 @@ apps:
     profiles:
       android:
         apk: ./app.apk
+        qt_libs: ./qt/lib
         intent_extras:
           ez_flag: "true"
 "#;
@@ -985,6 +990,7 @@ apps:
     profiles:
       android:
         apk: ./app.apk
+        qt_libs: ./qt/lib
         intent_extras:
           es_QTIVA_MODE: "record"
 "#;
@@ -1031,6 +1037,7 @@ apps:
     profiles:
       android:
         apk: ./app.apk
+        qt_libs: ./qt/lib
         intent_extras:
           es_SERVER: "${MY_SERVER}"
           esa_hosts: ["${MY_SERVER}", "backup.example.com"]
@@ -1069,6 +1076,7 @@ apps:
     profiles:
       android:
         apk: ./app.apk
+        qt_libs: ./qt/lib
         intent_extras:
           ei_big: 3000000000
 "#;
@@ -1077,4 +1085,115 @@ apps:
         matches!(&err, ConfigError::IntentExtraTypeMismatch { ref key, .. } if key == "ei_big"),
         "got: {err:?}"
     );
+}
+
+// ==========================================================================
+// qt_libs and unsafe_pack_libs_fallback
+// ==========================================================================
+
+#[test]
+fn missing_android_qt_libs_returns_error() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./test.yaml
+    profiles:
+      android:
+        apk: ./app.apk
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(
+        matches!(
+            &err,
+            ConfigError::MissingProfileField { field, .. } if *field == "qt_libs"
+        ),
+        "got: {err:?}"
+    );
+}
+
+#[test]
+fn desktop_with_qt_libs_returns_error() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./test.yaml
+    profiles:
+      linux:
+        path: /usr/bin/app
+        qt_libs: /opt/qt/lib
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(
+        matches!(
+            &err,
+            ConfigError::InvalidProfileFields { ref platform, ref fields, .. }
+            if platform == "desktop" && fields.contains("qt_libs")
+        ),
+        "got: {err:?}"
+    );
+}
+
+#[test]
+fn unsafe_pack_libs_fallback_default_false() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./test.yaml
+    profiles:
+      linux:
+        path: /usr/bin/app
+"#;
+    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
+    assert!(!config.unsafe_pack_libs_fallback);
+}
+
+#[test]
+fn unsafe_pack_libs_fallback_parsed() {
+    let yaml = r#"
+project: test
+unsafe_pack_libs_fallback: true
+apps:
+  app1:
+    mapping: ./test.yaml
+    profiles:
+      linux:
+        path: /usr/bin/app
+"#;
+    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
+    assert!(config.unsafe_pack_libs_fallback);
+}
+
+#[test]
+fn android_qt_libs_resolved() {
+    let yaml = r#"
+project: test
+env:
+  QT_DIR: /opt/qt/6.8.3
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      android:
+        apk: ./app.apk
+        qt_libs: ${QT_DIR}/android_arm64_v8a/lib
+"#;
+    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
+    let profile = config
+        .apps
+        .get("app1")
+        .unwrap()
+        .profiles()
+        .get("android")
+        .unwrap();
+    if let ProfileKind::Android(ref a) = profile.kind {
+        assert_eq!(
+            a.qt_libs,
+            PathBuf::from("/opt/qt/6.8.3/android_arm64_v8a/lib")
+        );
+    } else {
+        panic!("expected Android");
+    }
 }

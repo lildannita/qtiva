@@ -31,6 +31,13 @@ pub enum PlatformError {
     #[error("No Qt dependency found in '{0}'")]
     NoQtDependency(PathBuf),
 
+    #[error(
+        "Failed to determine Qt library directory from binary '{0}'. \
+        Ensure the application is properly linked with Qt \
+        (RPATH/RUNPATH set, or Qt installed in a standard system path)."
+    )]
+    QtLibDirNotFound(PathBuf),
+
     // === Pack selection ===
     #[error("No matching pack found for {platform}-{arch}-qt{qt_major}{qt_minor} (searched in: {searched_dir})")]
     NoMatchingPack {
@@ -50,4 +57,10 @@ pub enum PlatformError {
 
     #[error("Platform '{0}' is not yet supported for launch command generation")]
     LaunchNotSupported(String),
+
+    #[error(
+        "Missing Qt libraries required by the agent: {libs:?}. Ensure \
+        the AUT's Qt installation is complete, or enable 'unsafe_pack_libs_fallback'."
+    )]
+    MissingAgentDeps { libs: Vec<String> },
 }

@@ -72,6 +72,12 @@ pub enum ApkError {
         qt_minor: u32,
     },
 
+    #[error(
+        "Missing Qt libraries required by the agent: {libs:?}. Provide them via \
+        'qt_libs' in the Android profile or enable 'unsafe_pack_libs_fallback'."
+    )]
+    MissingAgentDeps { libs: Vec<String> },
+
     // === ADB ===
     #[error("No Android devices connected")]
     NoDevices,

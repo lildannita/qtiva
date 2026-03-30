@@ -60,6 +60,7 @@ pub struct Session {
     project_name: String,
     mode: LaunchMode,
     profile: SessionProfile,
+    unsafe_pack_libs_fallback: bool,
     apps: BTreeMap<String, ValidatedApp>,
     mappings: BTreeMap<String, Vec<MappingEntry>>,
     packs: Vec<PackInfo>,
@@ -123,6 +124,7 @@ impl Session {
             project_name: config.project_name,
             mode,
             profile,
+            unsafe_pack_libs_fallback: config.unsafe_pack_libs_fallback,
             apps: config.apps,
             mappings,
             packs,
@@ -192,12 +194,16 @@ impl Session {
                 searched_dir: "(loaded packs)".into(),
             })?;
 
+        let qt_lib_dir = info.qt_lib_dir();
+
         let params = LaunchParams {
             app: &desktop.path,
             args: &desktop.args,
             env: &desktop.env,
             working_dir: desktop.working_dir.as_deref(),
             pack,
+            qt_lib_dir,
+            unsafe_pack_libs_fallback: self.unsafe_pack_libs_fallback,
             ipc_server_name,
             launch_mode: &self.mode,
             app_id,
@@ -259,6 +265,11 @@ impl Session {
                 })?;
 
         // Step 5: Repack APK
+        let pack_fallback_dir = if self.unsafe_pack_libs_fallback {
+            Some(pack.qt_deps_dir())
+        } else {
+            None
+        };
         let repack = RepackedApk::repack(
             &android.apk,
             &apk_info,
@@ -266,6 +277,8 @@ impl Session {
             pack,
             &android_tools,
             badging.lib_name(),
+            &android.qt_libs,
+            pack_fallback_dir.as_deref(),
         )?;
 
         // Step 6: Resolve device
@@ -427,6 +440,7 @@ mod tests {
             project_name: "test".into(),
             mode: LaunchMode::Playback("playback".into()),
             profile,
+            unsafe_pack_libs_fallback: false,
             apps: BTreeMap::new(),
             mappings: BTreeMap::new(),
             packs: Vec::new(),
@@ -450,6 +464,7 @@ mod tests {
                 generate_cycles: false,
                 cycle_min_count: 3,
             }),
+            unsafe_pack_libs_fallback: false,
             apps: BTreeMap::new(),
             mappings: BTreeMap::new(),
             packs: Vec::new(),

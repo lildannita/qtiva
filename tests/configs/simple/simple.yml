@@ -2,6 +2,7 @@ project: simple
 
 env:
   TEST_QT515_DIR: ${QTIVA_TEST_APPS_DIR}/qt-5.15.18
+  TEST_QT515_ANDROID: ${QTIVA_TEST_QT_DIR}/Qt-5.15.18-Android/lib/
   
 apps:
   qtquick_app:
@@ -13,6 +14,7 @@ apps:
         path: ${TEST_QT515_DIR}/macos-arm64/bin/qtquick_app
       android:
         apk: ${TEST_QT515_DIR}/android-x86_64/apk/qtquick_app.apk
+        qt_libs: ${TEST_QT515_ANDROID}
 
   qtwidgets_app:
     mapping: mappings/qtwidgets_mapping.yml
@@ -23,6 +25,7 @@ apps:
         path: ${TEST_QT515_DIR}/macos-arm64/bin/qtwidgets_app
       android:
         apk: ${TEST_QT515_DIR}/android-x86_64/apk/qtwidgets_app.apk
+        qt_libs: ${TEST_QT515_ANDROID}
 
 record:
   output_dir: scripts

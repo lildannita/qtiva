@@ -230,8 +230,20 @@ fn do_repack_apk_smoke(apk_path: &Path) {
     let badging = ApkBadging::parse(&tools, &apk_path).unwrap();
     println!("  lib_name: {}", badging.lib_name());
 
-    let result =
-        RepackedApk::repack(&apk_path, &info, abi, pack, &tools, badging.lib_name()).unwrap();
+    // Use pack's qt_deps_dir as the primary Qt libs source for testing
+    let qt_libs_dir = pack.qt_deps_dir();
+
+    let result = RepackedApk::repack(
+        &apk_path,
+        &info,
+        abi,
+        pack,
+        &tools,
+        badging.lib_name(),
+        &qt_libs_dir,
+        None,
+    )
+    .unwrap();
 
     let signed = result.signed_apk();
     assert!(

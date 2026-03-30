@@ -116,8 +116,10 @@ def _write_manifest(
     qt_major: int,
     qt_minor: int,
     core_version: str,
+    qt_deps: list[str],
 ) -> None:
     """Write `manifest.toml` inside the pack directory."""
+    deps_lines = ",\n".join(f'    "{d}"' for d in sorted(qt_deps))
     content = (
         f'[pack]\n'
         f'id = "{pack_id}"\n'
@@ -126,6 +128,7 @@ def _write_manifest(
         f'qt_version = "{qt_version}"\n'
         f'qt_major = {qt_major}\n'
         f'qt_minor = {qt_minor}\n'
+        f'qt_deps = [\n{deps_lines}\n]\n'
         f'pack_version = "{core_version}"\n'
         f'core_version = "{core_version}"\n'
     )
@@ -178,7 +181,7 @@ def assemble_pack(
     log(f"  Agent: {agent_path.name}")
 
     # Collect and copy Qt dependencies
-    _collect_and_copy_qt_deps(
+    dep_names = _collect_and_copy_qt_deps(
         agent_path=agent_path,
         qt_install=qt_install,
         dest_lib_dir=lib_dir,
@@ -191,6 +194,7 @@ def assemble_pack(
     # Write manifest
     _write_manifest(
         pack_dir, pack_id, platform, arch, qt_version, qt_major, qt_minor, core_version,
+        qt_deps=dep_names,
     )
     log(f"  Manifest written")
 
@@ -203,7 +207,7 @@ def _collect_and_copy_qt_deps(
     pack_name: str,
     readelf_cmd: Optional[str],
     dumpbin_cmd: Optional[str],
-) -> None:
+) -> list[str]:
     qt_lib_dir = qt_install / "lib"
     if not qt_lib_dir.is_dir():
         die(f"Qt lib directory does not exist: {qt_lib_dir} (pack: {pack_name})")
@@ -219,6 +223,7 @@ def _collect_and_copy_qt_deps(
             die(f"No Qt dependencies found for agent (pack: {pack_name})")
         log(f"  {len(deps)} Qt dep(s)")
         copy_elf_deps(deps, qt_lib_dir, dest_lib_dir)
+        return [Path(d).name for d in deps]
 
     elif platform == "macos":
         frameworks, dylibs = collect_qt_macho_deps(agent_path, qt_lib_dir)
@@ -227,6 +232,7 @@ def _collect_and_copy_qt_deps(
             die(f"No Qt dependencies found for agent (pack: {pack_name})")
         log(f"  {total} Qt dep(s) ({len(frameworks)} frameworks, {len(dylibs)} dylibs)")
         copy_macho_deps(frameworks, dylibs, qt_lib_dir, dest_lib_dir)
+        return [f"{f}.framework" for f in frameworks] + [Path(d).name for d in dylibs]
 
     elif platform == "windows":
         # On Windows, Qt DLLs are in bin/, not lib/
@@ -243,9 +249,11 @@ def _collect_and_copy_qt_deps(
             die(f"No Qt dependencies found for agent (pack: {pack_name})")
         log(f"  {len(deps)} Qt dep(s)")
         copy_pe_deps(deps, qt_bin_dir, dest_lib_dir)
+        return [Path(d).name for d in deps]
 
     else:
         die(f"Unknown platform: {platform} (pack: {pack_name})")
+        return []  # unreachable
 
 
 # =============================================================================

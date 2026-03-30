@@ -23,6 +23,8 @@ pub struct LaunchParams<'a> {
     pub env: &'a BTreeMap<String, String>,
     pub working_dir: Option<&'a Path>,
     pub pack: &'a PackInfo,
+    pub qt_lib_dir: Option<&'a Path>,
+    pub unsafe_pack_libs_fallback: bool,
     pub ipc_server_name: &'a str,
     pub launch_mode: &'a LaunchMode,
     pub app_id: &'a str,
@@ -50,27 +52,38 @@ fn build_linux_launch(params: &LaunchParams) -> Result<LaunchCommand, PlatformEr
         return Err(PlatformError::AgentNotFound(agent_lib));
     }
 
-    let qt_deps_dir = params.pack.qt_deps_dir();
-    if !qt_deps_dir.is_dir() {
-        return Err(PlatformError::QtDepsNotFound(qt_deps_dir));
-    }
-
     let mut env = params.env.clone();
 
     // LD_PRELOAD: inject the agent
     let agent_str = agent_lib.display().to_string();
-    prepend_env_path(&mut env, "LD_PRELOAD", &agent_str);
+    build_preload_env(&mut env, "LD_PRELOAD", &agent_str);
 
-    // LD_LIBRARY_PATH: ensure Qt deps from the pack are found
-    let qt_deps_str = qt_deps_dir.display().to_string();
-    prepend_env_path(&mut env, "LD_LIBRARY_PATH", &qt_deps_str);
+    // LD_LIBRARY_PATH: AUT's Qt libs first, then user's, then pack fallback:
+    // LD_LIBRARY_PATH={qt_lib_dir}:{user's LD_LIBRARY_PATH}:{pack/lib if unsafe}
+    if let Some(qt_dir) = params.qt_lib_dir {
+        prepend_env_path(&mut env, "LD_LIBRARY_PATH", &qt_dir.display().to_string());
+    }
+    if params.unsafe_pack_libs_fallback {
+        let qt_deps_dir = params.pack.qt_deps_dir();
+        if qt_deps_dir.is_dir() {
+            append_env_path(
+                &mut env,
+                "LD_LIBRARY_PATH",
+                &qt_deps_dir.display().to_string(),
+            );
+        }
+    }
 
     // qtiva-specific env vars for the agent
     set_agent_env(&mut env, params);
 
+    // Validate that all Qt dependencies required by the agent are resolvable
+    validate_agent_deps(params)?;
+
     debug!(
         "Linux launch: LD_PRELOAD={}, LD_LIBRARY_PATH={}",
-        agent_str, qt_deps_str
+        env.get("LD_PRELOAD").unwrap_or(&String::new()),
+        env.get("LD_LIBRARY_PATH").unwrap_or(&String::new()),
     );
 
     Ok(LaunchCommand {
@@ -92,28 +105,38 @@ fn build_macos_launch(params: &LaunchParams) -> Result<LaunchCommand, PlatformEr
         return Err(PlatformError::AgentNotFound(agent_lib));
     }
 
-    let qt_deps_dir = params.pack.qt_deps_dir();
-    if !qt_deps_dir.is_dir() {
-        return Err(PlatformError::QtDepsNotFound(qt_deps_dir));
-    }
-
     let mut env = params.env.clone();
 
     // DYLD_INSERT_LIBRARIES: inject the agent
     let agent_str = agent_lib.display().to_string();
-    prepend_env_path(&mut env, "DYLD_INSERT_LIBRARIES", &agent_str);
+    build_preload_env(&mut env, "DYLD_INSERT_LIBRARIES", &agent_str);
 
-    // DYLD_LIBRARY_PATH + DYLD_FRAMEWORK_PATH: ensure Qt deps from the pack are found
-    let qt_deps_str = qt_deps_dir.display().to_string();
-    prepend_env_path(&mut env, "DYLD_LIBRARY_PATH", &qt_deps_str);
-    prepend_env_path(&mut env, "DYLD_FRAMEWORK_PATH", &qt_deps_str);
+    // DYLD_LIBRARY_PATH + DYLD_FRAMEWORK_PATH: AUT's Qt libs first, then
+    // user's, then pack fallback
+    if let Some(qt_dir) = params.qt_lib_dir {
+        let qt_dir_str = qt_dir.display().to_string();
+        prepend_env_path(&mut env, "DYLD_LIBRARY_PATH", &qt_dir_str);
+        prepend_env_path(&mut env, "DYLD_FRAMEWORK_PATH", &qt_dir_str);
+    }
+    if params.unsafe_pack_libs_fallback {
+        let qt_deps_dir = params.pack.qt_deps_dir();
+        if qt_deps_dir.is_dir() {
+            let qt_deps_str = qt_deps_dir.display().to_string();
+            append_env_path(&mut env, "DYLD_LIBRARY_PATH", &qt_deps_str);
+            append_env_path(&mut env, "DYLD_FRAMEWORK_PATH", &qt_deps_str);
+        }
+    }
 
     // qtiva-specific env vars for the agent
     set_agent_env(&mut env, params);
 
+    // Validate that all Qt dependencies required by the agent are resolvable
+    validate_agent_deps(params)?;
+
     debug!(
         "macOS launch: DYLD_INSERT_LIBRARIES={}, DYLD_LIBRARY_PATH={}",
-        agent_str, qt_deps_str
+        env.get("DYLD_INSERT_LIBRARIES").unwrap_or(&String::new()),
+        env.get("DYLD_LIBRARY_PATH").unwrap_or(&String::new()),
     );
 
     Ok(LaunchCommand {
@@ -159,6 +182,85 @@ fn prepend_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str) 
     }
 }
 
+/// Append a value to a PATH-like environment variable  (colon-separated on Unix).
+fn append_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str) {
+    let separator = if cfg!(windows) { ";" } else { ":" };
+    match env.get(key) {
+        Some(existing) if !existing.is_empty() => {
+            env.insert(key.into(), format!("{existing}{separator}{value}"));
+        }
+        _ => {
+            env.insert(key.into(), value.into());
+        }
+    }
+}
+
+/// Check if a library path looks like an ASan runtime library.
+fn is_asan_lib(path: &str) -> bool {
+    let filename = path.rsplit('/').next().unwrap_or(path);
+    filename.starts_with("libasan") || filename.starts_with("libclang_rt.asan")
+}
+
+/// Build the preload environment variable.
+fn build_preload_env(env: &mut BTreeMap<String, String>, key: &str, agent: &str) {
+    let separator = if cfg!(windows) { ";" } else { ":" };
+    let existing = env.get(key).cloned().unwrap_or_default();
+
+    if existing.is_empty() {
+        env.insert(key.into(), agent.into());
+        return;
+    }
+
+    let parts: Vec<&str> = existing.split(separator).collect();
+
+    if !parts.is_empty() && is_asan_lib(parts[0]) {
+        // ASan first, then agent, then the rest of the user's entries
+        let mut result = String::from(parts[0]);
+        result.push_str(separator);
+        result.push_str(agent);
+        for part in &parts[1..] {
+            if !part.is_empty() {
+                result.push_str(separator);
+                result.push_str(part);
+            }
+        }
+        env.insert(key.into(), result);
+    } else {
+        // Agent first, then the user's original value
+        env.insert(key.into(), format!("{agent}{separator}{existing}"));
+    }
+}
+
+/// Validate that all Qt dependencies required by the agent are available
+/// in at least one of the configured library search directories.
+fn validate_agent_deps(params: &LaunchParams) -> Result<(), PlatformError> {
+    let agent_qt_deps = &params.pack.manifest.pack.qt_deps;
+    if agent_qt_deps.is_empty() {
+        return Ok(());
+    }
+
+    let pack_qt_deps_dir = params.pack.qt_deps_dir();
+    let has_pack_fallback = params.unsafe_pack_libs_fallback && pack_qt_deps_dir.is_dir();
+
+    let mut missing = Vec::new();
+    for dep in agent_qt_deps {
+        let found_in_qt_lib_dir = params
+            .qt_lib_dir
+            .map_or(false, |dir| dir.join(dep).exists());
+        let found_in_pack = has_pack_fallback && pack_qt_deps_dir.join(dep).exists();
+
+        if !found_in_qt_lib_dir && !found_in_pack {
+            missing.push(dep.clone());
+        }
+    }
+
+    if !missing.is_empty() {
+        return Err(PlatformError::MissingAgentDeps { libs: missing });
+    }
+
+    Ok(())
+}
+
 /// Set qtiva-specific environment variables for the agent.
 fn set_agent_env(env: &mut BTreeMap<String, String>, params: &LaunchParams) {
     env.insert(
@@ -192,6 +294,111 @@ mod tests {
     }
 
     #[test]
+    fn append_to_empty() {
+        let mut env = BTreeMap::new();
+        append_env_path(&mut env, "LD_LIBRARY_PATH", "/fallback/lib");
+        assert_eq!(env["LD_LIBRARY_PATH"], "/fallback/lib");
+    }
+
+    #[test]
+    fn append_to_existing() {
+        let mut env = BTreeMap::new();
+        env.insert("LD_LIBRARY_PATH".into(), "/usr/lib".into());
+        append_env_path(&mut env, "LD_LIBRARY_PATH", "/fallback/lib");
+        assert_eq!(env["LD_LIBRARY_PATH"], "/usr/lib:/fallback/lib");
+    }
+
+    // === ASan detection ===
+
+    #[test]
+    fn asan_lib_gcc() {
+        assert!(is_asan_lib("/usr/lib/libasan.so.8"));
+        assert!(is_asan_lib("libasan.so.6"));
+    }
+
+    #[test]
+    fn asan_lib_clang() {
+        assert!(is_asan_lib(
+            "/usr/lib/clang/17/lib/linux/libclang_rt.asan-x86_64.so"
+        ));
+        assert!(is_asan_lib("libclang_rt.asan-x86_64.so"));
+    }
+
+    #[test]
+    fn asan_lib_not_asan() {
+        assert!(!is_asan_lib("/usr/lib/libfoo.so"));
+        assert!(!is_asan_lib("/path/to/agent.so"));
+    }
+
+    // === build_preload_env ===
+
+    #[test]
+    fn preload_empty() {
+        let mut env = BTreeMap::new();
+        build_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
+        assert_eq!(env["LD_PRELOAD"], "/agent.so");
+    }
+
+    #[test]
+    fn preload_no_asan() {
+        let mut env = BTreeMap::new();
+        env.insert("LD_PRELOAD".into(), "/user/lib.so".into());
+        build_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
+        assert_eq!(env["LD_PRELOAD"], "/agent.so:/user/lib.so");
+    }
+
+    #[test]
+    fn preload_with_asan_first() {
+        let mut env = BTreeMap::new();
+        env.insert(
+            "LD_PRELOAD".into(),
+            "/usr/lib/libasan.so.8:/user/lib.so".into(),
+        );
+        build_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
+        assert_eq!(
+            env["LD_PRELOAD"],
+            "/usr/lib/libasan.so.8:/agent.so:/user/lib.so"
+        );
+    }
+
+    #[test]
+    fn preload_with_asan_only() {
+        let mut env = BTreeMap::new();
+        env.insert("LD_PRELOAD".into(), "/usr/lib/libasan.so.8".into());
+        build_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
+        assert_eq!(env["LD_PRELOAD"], "/usr/lib/libasan.so.8:/agent.so");
+    }
+
+    #[test]
+    fn preload_with_clang_asan_first() {
+        let mut env = BTreeMap::new();
+        env.insert(
+            "LD_PRELOAD".into(),
+            "/usr/lib/clang/17/lib/linux/libclang_rt.asan-x86_64.so".into(),
+        );
+        build_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
+        assert_eq!(
+            env["LD_PRELOAD"],
+            "/usr/lib/clang/17/lib/linux/libclang_rt.asan-x86_64.so:/agent.so"
+        );
+    }
+
+    #[test]
+    fn preload_asan_not_first() {
+        // ASan is present but NOT the first entry — agent goes first
+        let mut env = BTreeMap::new();
+        env.insert(
+            "LD_PRELOAD".into(),
+            "/user/lib.so:/usr/lib/libasan.so.8".into(),
+        );
+        build_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
+        assert_eq!(
+            env["LD_PRELOAD"],
+            "/agent.so:/user/lib.so:/usr/lib/libasan.so.8"
+        );
+    }
+
+    #[test]
     fn agent_env_vars_set() {
         let manifest = qtiva_pack::PackManifest {
             pack: qtiva_pack::PackSection {
@@ -201,6 +408,7 @@ mod tests {
                 qt_version: "6.8.3".into(),
                 qt_major: 6,
                 qt_minor: 8,
+                qt_deps: vec![],
                 pack_version: "0.0.0".into(),
                 core_version: "0.0.0".into(),
             },
@@ -217,6 +425,8 @@ mod tests {
             env: &app_env,
             working_dir: None,
             pack: &pack,
+            qt_lib_dir: None,
+            unsafe_pack_libs_fallback: false,
             ipc_server_name: "qtiva_app_main_0",
             launch_mode: &mode,
             app_id: "main_app",

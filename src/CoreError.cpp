@@ -246,6 +246,13 @@ QString CoreError::display() const noexcept
         assert(params_count() == 1);
         return QCoreApplication::translate("CoreError", "No Qt dependency found in '%1'")
             .arg(param_at(0));
+    case CoreErrorType::PlatformQtLibDirNotFound:
+        assert(params_count() == 1);
+        return QCoreApplication::translate(
+                   "CoreError", "Failed to determine Qt library directory from binary '%1'. Ensure "
+                                "the application is properly linked with Qt (RPATH/RUNPATH set, or "
+                                "Qt installed in a standard system path).")
+            .arg(param_at(0));
     case CoreErrorType::PlatformNoMatchingPack:
         assert(params_count() == 5);
         return QCoreApplication::translate(
@@ -264,6 +271,12 @@ QString CoreError::display() const noexcept
         return QCoreApplication::translate(
                    "CoreError", "Platform '%1' is not yet supported for launch command generation")
             .arg(param_at(0));
+    case CoreErrorType::PlatformMissingAgentDeps:
+        return QCoreApplication::translate(
+                   "CoreError",
+                   "Missing Qt libraries required by the agent: {libs:?}. Ensure the AUT's Qt "
+                   "installation is complete, or enable 'unsafe_pack_libs_fallback'.")
+            .arg(joinParams(*this));
     case CoreErrorType::ApkEmptyPath:
         return QCoreApplication::translate("CoreError", "APK path is empty");
     case CoreErrorType::ApkApkNotFound:
@@ -335,6 +348,12 @@ QString CoreError::display() const noexcept
         return QCoreApplication::translate("CoreError",
                                            "No matching pack found for android-%1-qt%2%3")
             .arg(param_at(0), param_at(1), param_at(2));
+    case CoreErrorType::ApkMissingAgentDeps:
+        return QCoreApplication::translate(
+                   "CoreError",
+                   "Missing Qt libraries required by the agent: %1. Provide them via 'qt_libs' in "
+                   "the Android profile or enable 'unsafe_pack_libs_fallback'.")
+            .arg(joinParams(*this));
     case CoreErrorType::ApkNoDevices:
         return QCoreApplication::translate("CoreError", "No Android devices connected");
     case CoreErrorType::ApkMultipleDevices:

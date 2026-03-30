@@ -1,6 +1,6 @@
 use goblin::Object;
 use log::debug;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::error::PlatformError;
 use qtiva_common::{Arch, Platform, QtVersion};
@@ -11,6 +11,8 @@ pub struct BinaryInfo {
     platform: Platform,
     arch: Arch,
     qt_version: Option<QtVersion>,
+    /// Absolute path to the directory containing Qt shared libraries used by the analyzed binary
+    qt_lib_dir: Option<PathBuf>,
 }
 
 impl BinaryInfo {
@@ -30,6 +32,11 @@ impl BinaryInfo {
             Some(v) => Some(v),
             None => None,
         }
+    }
+
+    #[inline]
+    pub fn qt_lib_dir(&self) -> Option<&Path> {
+        self.qt_lib_dir.as_deref()
     }
 
     /// Analyze a desktop binary (ELF, Mach-O, or PE) and extract platform info.
@@ -92,13 +99,15 @@ fn analyze_elf(
     debug!("  NEEDED: {:?}", needed);
     debug!("  RPATH/RUNPATH: {:?}", rpaths);
 
-    let qt_version = detect_qt_version_from_elf_needed(&needed, &rpaths, path);
+    let (qt_version, qt_lib_dir) = detect_qt_from_elf_needed(&needed, &rpaths, path);
     debug!("  Qt version: {:?}", qt_version);
+    debug!("  Qt lib dir: {:?}", qt_lib_dir);
 
     Ok(BinaryInfo {
         platform: Platform::Linux,
         arch,
         qt_version,
+        qt_lib_dir,
     })
 }
 
@@ -188,10 +197,14 @@ fn analyze_mach(mach: &goblin::mach::Mach, path: &Path) -> Result<BinaryInfo, Pl
     let qt_version = detect_qt_version_from_macho_deps(&libs, &dylib_versions, &rpaths);
     debug!("  Qt version: {:?}", qt_version);
 
+    let qt_lib_dir = resolve_qt_lib_dir_from_macho(&libs, &rpaths, path);
+    debug!("  Qt lib dir: {:?}", qt_lib_dir);
+
     Ok(BinaryInfo {
         platform: Platform::MacOS,
         arch,
         qt_version,
+        qt_lib_dir,
     })
 }
 
@@ -205,23 +218,29 @@ fn analyze_pe(path: &Path) -> Result<BinaryInfo, PlatformError> {
 }
 
 // ==========================================================================
-// Linux: Qt version detection
+// Linux: Qt version and library directory detection
 // ==========================================================================
 
-/// Detect Qt version from ELF NEEDED entries.
-fn detect_qt_version_from_elf_needed(
+/// Detect Qt version and library directory from ELF NEEDED entries.
+///
+/// Search order for locating QtCore:
+/// 1. RPATH/RUNPATH entries from the binary
+/// 2. Standard system library directories
+fn detect_qt_from_elf_needed(
     needed: &[String],
     rpaths: &[String],
     path: &Path,
-) -> Option<QtVersion> {
-    let major = detect_qt_major_from_elf_needed(needed)?;
+) -> (Option<QtVersion>, Option<PathBuf>) {
+    let Some(major) = detect_qt_major_from_elf_needed(needed) else {
+        return (None, None);
+    };
 
-    // Try to determine minor version by resolving the actual Qt library
-    // file through RPATH/RUNPATH.
     let core_soname = format!("libQt{}Core.so.{}", major, major);
-    let minor = resolve_qt_minor_from_elf_rpaths(&core_soname, rpaths, path);
 
-    Some(QtVersion::new(major, minor.unwrap_or(0)))
+    match resolve_qt_core_elf(&core_soname, rpaths, path) {
+        Some((minor, lib_dir)) => (Some(QtVersion::new(major, minor)), Some(lib_dir)),
+        None => (Some(QtVersion::new(major, 0)), None),
+    }
 }
 
 /// Extract Qt major version from ELF NEEDED entries.
@@ -242,12 +261,28 @@ fn detect_qt_major_from_elf_needed(needed: &[String]) -> Option<u32> {
     None
 }
 
-/// Try to resolve the Qt minor version by following RPATH entries.
-fn resolve_qt_minor_from_elf_rpaths(
+/// Find QtCore shared library via RPATH/RUNPATH entries, then fall back to
+/// standard system library directories.  Returns the Qt minor version and
+/// the absolute path to the directory containing QtCore.
+fn resolve_qt_core_elf(
     core_soname: &str,
     rpaths: &[String],
     binary_path: &Path,
-) -> Option<u32> {
+) -> Option<(u32, PathBuf)> {
+    // 1. Try RPATH/RUNPATH entries
+    if let Some(result) = resolve_qt_core_from_elf_rpaths(core_soname, rpaths, binary_path) {
+        return Some(result);
+    }
+    // 2. Fallback: standard system library directories
+    resolve_qt_core_from_system_paths_elf(core_soname)
+}
+
+/// Try to resolve QtCore by following RPATH/RUNPATH entries.
+fn resolve_qt_core_from_elf_rpaths(
+    core_soname: &str,
+    rpaths: &[String],
+    binary_path: &Path,
+) -> Option<(u32, PathBuf)> {
     let binary_dir = binary_path.parent()?;
     for rpath in rpaths {
         // Resolve $ORIGIN / ${ORIGIN} to the binary's directory
@@ -255,7 +290,7 @@ fn resolve_qt_minor_from_elf_rpaths(
             .replace("$ORIGIN", &binary_dir.display().to_string())
             .replace("${ORIGIN}", &binary_dir.display().to_string());
 
-        let lib_path = std::path::Path::new(&resolved).join(core_soname);
+        let lib_path = Path::new(&resolved).join(core_soname);
         if !lib_path.exists() {
             continue;
         }
@@ -268,10 +303,49 @@ fn resolve_qt_minor_from_elf_rpaths(
 
         if let Some(minor) = extract_minor_from_elf_versioned_filename(real.to_str()?, core_soname)
         {
-            return Some(minor);
+            let lib_dir = real.parent()?.to_path_buf();
+            return Some((minor, lib_dir));
         }
     }
 
+    None
+}
+
+/// Standard system library directories to check when RPATH/RUNPATH
+/// does not contain the Qt libraries (e.g. system-installed Qt).
+const LINUX_SYSTEM_LIB_DIRS: &[&str] = &[
+    "/usr/lib",
+    "/usr/lib64",
+    "/usr/lib/x86_64-linux-gnu",
+    "/usr/lib/aarch64-linux-gnu",
+    "/lib",
+    "/lib64",
+];
+
+/// Try to resolve QtCore from standard system library directories.
+fn resolve_qt_core_from_system_paths_elf(core_soname: &str) -> Option<(u32, PathBuf)> {
+    for dir in LINUX_SYSTEM_LIB_DIRS {
+        let lib_path = Path::new(dir).join(core_soname);
+        if !lib_path.exists() {
+            continue;
+        }
+
+        let real = match std::fs::canonicalize(&lib_path) {
+            Ok(p) => p,
+            Err(_) => continue,
+        };
+
+        if let Some(minor) = extract_minor_from_elf_versioned_filename(real.to_str()?, core_soname)
+        {
+            let lib_dir = real.parent()?.to_path_buf();
+            debug!(
+                "  Qt minor detected from system path {}: {}",
+                lib_dir.display(),
+                minor
+            );
+            return Some((minor, lib_dir));
+        }
+    }
     None
 }
 
@@ -420,6 +494,74 @@ fn extract_minor_from_macho_rpath(rpath: &str, qt_major: u32) -> Option<u32> {
             }
         }
     }
+    None
+}
+
+// ==========================================================================
+// macOS: Qt library directory detection
+// ==========================================================================
+
+/// Standard library directories to check on macOS when RPATH
+/// does not resolve the Qt libraries.
+const MACOS_SYSTEM_LIB_DIRS: &[&str] =
+    &["/opt/homebrew/lib", "/usr/local/lib", "/Library/Frameworks"];
+
+/// Resolve the Qt library directory from Mach-O dependency paths and RPATH
+/// entries, with a fallback to standard macOS library paths.
+fn resolve_qt_lib_dir_from_macho(
+    libs: &[String],
+    rpaths: &[String],
+    binary_path: &Path,
+) -> Option<PathBuf> {
+    let qt_core_dep = libs.iter().find(|lib| is_qt_core_dep(lib))?;
+
+    if let Some(rel_path) = qt_core_dep.strip_prefix("@rpath/") {
+        let binary_dir = binary_path.parent();
+
+        // Try each RPATH entry
+        for rpath in rpaths {
+            let resolved_rpath = match binary_dir {
+                Some(dir) => {
+                    let dir_str = dir.display().to_string();
+                    rpath
+                        .replace("@executable_path", &dir_str)
+                        .replace("@loader_path", &dir_str)
+                }
+                None => rpath.clone(),
+            };
+
+            let full_path = Path::new(&resolved_rpath).join(rel_path);
+            if full_path.exists() {
+                return Some(PathBuf::from(&resolved_rpath));
+            }
+        }
+
+        // Fallback: standard macOS library paths
+        for dir in MACOS_SYSTEM_LIB_DIRS {
+            let full_path = Path::new(dir).join(rel_path);
+            if full_path.exists() {
+                return Some(PathBuf::from(*dir));
+            }
+        }
+    } else if !qt_core_dep.starts_with('@') {
+        // Absolute path (uncommon but possible)
+        let dep_path = Path::new(qt_core_dep.as_str());
+        if dep_path.is_file() {
+            if qt_core_dep.contains(".framework/") {
+                // .../QtCore.framework/Versions/A/QtCore → directory containing
+                // the .framework bundle is the Qt lib dir
+                let s = qt_core_dep.as_str();
+                let idx = s.find(".framework/")?;
+                let before_framework = &s[..idx];
+                return Path::new(before_framework)
+                    .parent()
+                    .map(|p| p.to_path_buf());
+            } else {
+                return dep_path.parent().map(|p| p.to_path_buf());
+            }
+        }
+    }
+
     None
 }
 
@@ -656,5 +798,38 @@ mod tests {
             extract_qt_major_from_macho_dylib("@rpath/libQt6Core.6.dylib"),
             Some(6)
         );
+    }
+
+    #[test]
+    fn detect_qt_from_elf_no_qt_deps() {
+        let needed = vec!["libc.so.6".into()];
+        let rpaths = vec![];
+        let (version, lib_dir) =
+            detect_qt_from_elf_needed(&needed, &rpaths, Path::new("/bin/test"));
+        assert!(version.is_none());
+        assert!(lib_dir.is_none());
+    }
+
+    #[test]
+    fn macho_lib_dir_no_qt_core() {
+        let libs = vec!["self".into(), "/usr/lib/libc++.1.dylib".into()];
+        let rpaths = vec![];
+        let dir = resolve_qt_lib_dir_from_macho(&libs, &rpaths, Path::new("/bin/test"));
+        assert!(dir.is_none());
+    }
+
+    #[test]
+    fn macho_lib_dir_absolute_framework_path() {
+        // Absolute path to a framework (not @rpath-based)
+        let libs = vec![
+            "self".into(),
+            "/opt/Qt/6.8.3/lib/QtCore.framework/Versions/A/QtCore".into(),
+        ];
+        // For this test we can't check file existence, so we just verify the
+        // parsing logic handles the case (returns None because file doesn't exist).
+        let rpaths = vec![];
+        let dir = resolve_qt_lib_dir_from_macho(&libs, &rpaths, Path::new("/bin/test"));
+        // File doesn't exist on test system, so None is expected
+        assert!(dir.is_none());
     }
 }

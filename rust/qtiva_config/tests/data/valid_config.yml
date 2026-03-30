@@ -23,6 +23,7 @@ apps:
         apk: ./apks/my_app-release.apk
         architecture: arm64-v8a
         device: ""
+        qt_libs: ${QT_DIR}/android_arm64_v8a/lib
 
   helper_app:
     mapping: ./mappings/helper.yaml

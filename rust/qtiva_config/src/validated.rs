@@ -9,6 +9,9 @@ use qtiva_common::{IntentExtra, Platform};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ValidatedConfig {
     pub project_name: String,
+    /// When `true`, the pack's Qt library directory is used as a last-resort
+    /// fallback for missing Qt dependencies. Default: `false`.
+    pub unsafe_pack_libs_fallback: bool,
     pub apps: BTreeMap<String, ValidatedApp>,
     pub record_profiles: BTreeMap<String, ValidatedRecordProfile>,
     pub playback_profiles: BTreeMap<String, ValidatedPlaybackProfile>,
@@ -34,6 +37,8 @@ pub struct AndroidProfile {
     pub architecture: String,
     pub device: String,
     pub intent_extras: Vec<IntentExtra>,
+    /// Path to the directory with Qt shared libraries used to build the APK.
+    pub qt_libs: PathBuf,
 }
 
 /// Platform-specific profile data.

@@ -49,6 +49,7 @@ pub(crate) fn resolve(
 
     Ok(ValidatedConfig {
         project_name: project_name.into(),
+        unsafe_pack_libs_fallback: raw.unsafe_pack_libs_fallback,
         apps,
         record_profiles,
         playback_profiles,
@@ -147,6 +148,9 @@ fn resolve_profile(
             if !raw.intent_extras.is_empty() {
                 invalid_fields.push("intent_extras");
             }
+            if raw.qt_libs.is_some() {
+                invalid_fields.push("qt_libs");
+            }
         }
     }
 
@@ -188,6 +192,15 @@ fn resolve_profile(
             top_level_info,
         )?;
 
+        let qt_libs_str =
+            raw.qt_libs
+                .as_deref()
+                .ok_or_else(|| ConfigError::MissingProfileField {
+                    app_id: app_id.into(),
+                    profile: name.into(),
+                    field: "qt_libs",
+                })?;
+
         ProfileKind::Android(AndroidProfile {
             apk: substitute_path(apk_str, &profile_env, top_level_info)?,
             architecture: raw
@@ -203,6 +216,7 @@ fn resolve_profile(
                 .transpose()?
                 .unwrap_or_default(),
             intent_extras,
+            qt_libs: substitute_path(qt_libs_str, &profile_env, top_level_info)?,
         })
     } else {
         let path_str = raw
@@ -777,6 +791,10 @@ impl CopyOfMerge for RawApp {
                     if let Some(parent_profile) = merged.get(name) {
                         let merged_profile = RawProfile {
                             path: inherit_opt_cloned!(child_profile.path, parent_profile.path),
+                            qt_libs: inherit_opt_cloned!(
+                                child_profile.qt_libs,
+                                parent_profile.qt_libs
+                            ),
                             env: merged_env!(child_profile.env, parent_profile.env),
                             working_dir: inherit_opt_cloned!(
                                 child_profile.working_dir,

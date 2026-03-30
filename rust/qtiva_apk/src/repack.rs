@@ -21,7 +21,7 @@ pub struct RepackedApk {
 }
 
 impl RepackedApk {
-    /// Repack an APK with the agent and Qt dependencies from a pack.
+    /// Repack an APK with the agent and Qt dependencies.
     pub fn repack(
         apk_path: &Path,
         apk_info: &ApkInfo,
@@ -29,6 +29,8 @@ impl RepackedApk {
         pack: &PackInfo,
         tools: &AndroidTools,
         main_lib_name: &str,
+        qt_libs_dir: &Path,
+        fallback_qt_libs_dir: Option<&Path>,
     ) -> Result<Self, ApkError> {
         let temp_dir = tempfile::tempdir().map_err(ApkError::TempDirFailed)?;
         let work_dir = temp_dir.path();
@@ -54,8 +56,16 @@ impl RepackedApk {
             source: e,
         })?;
 
-        // Step 3: Copy missing Qt dependencies from pack into `lib/{abi}/`
-        copy_missing_qt_deps(pack, &lib_dir, apk_info.qt_libs())?;
+        // Step 3: Copy only the missing Qt dependencies required by the agent.
+        // The list of required deps comes from the pack manifest.
+        // Priority: APK already has it > qt_libs_dir (user) > pack/lib (fallback).
+        copy_required_agent_deps(
+            &pack.manifest.pack.qt_deps,
+            apk_info.qt_libs(),
+            &lib_dir,
+            qt_libs_dir,
+            fallback_qt_libs_dir,
+        )?;
 
         // Step 4: Patch the main app `.so` with `patchelf --add-needed`
         let main_lib_filename = format!("lib{main_lib_name}_{}.so", abi.as_ref());
@@ -130,54 +140,80 @@ fn unzip_apk(apk_path: &Path, dest: &Path) -> Result<(), ApkError> {
 }
 
 // ==========================================================================
-// Step 3: Copy missing Qt deps
+// Step 3: Copy only the required agent Qt dependencies
 // ==========================================================================
 
-fn copy_missing_qt_deps(
-    pack: &PackInfo,
-    lib_dir: &Path,
+/// Copy only the Qt `.so` libraries that the agent needs but the APK lacks.
+fn copy_required_agent_deps(
+    qt_deps: &[String],
     existing_qt_libs: &[String],
+    lib_dir: &Path,
+    qt_libs_dir: &Path,
+    fallback_qt_libs_dir: Option<&Path>,
 ) -> Result<(), ApkError> {
-    let qt_deps_dir = pack.qt_deps_dir();
-    if !qt_deps_dir.is_dir() {
-        debug!("  Pack has no lib/ directory, skipping Qt deps copy");
+    if qt_deps.is_empty() {
+        debug!("  Pack manifest has no qt_deps, skipping deps copy");
         return Ok(());
     }
 
-    let entries = fs::read_dir(&qt_deps_dir).map_err(|e| ApkError::Io {
-        path: qt_deps_dir.clone(),
-        source: e,
-    })?;
+    let mut missing = Vec::new();
 
-    for entry in entries {
-        let entry = match entry {
-            Ok(e) => e,
-            Err(_) => continue,
-        };
-        let path = entry.path();
-        if !path.is_file() {
-            continue;
-        }
-        let filename = match path.file_name().and_then(|n| n.to_str()) {
-            Some(n) => n.to_string(),
-            None => continue,
-        };
-        if !filename.ends_with(".so") {
+    // For each library in `qt_deps`:
+    //   1. If it is already present in the APK (`existing_qt_libs`) - skip.
+    //   2. Try to copy from `qt_libs_dir` (user-provided Qt installation).
+    //   3. If not found there, try `fallback_qt_libs_dir` (pack's `lib/`).
+    //   4. If still not found - collect into the missing list.
+    for dep_name in qt_deps {
+        // Already in the APK
+        if existing_qt_libs.contains(dep_name) {
+            debug!("  Agent dep already in APK, skipping: {}", dep_name);
             continue;
         }
 
-        // Skip if this library already exists in the APK
-        if existing_qt_libs.contains(&filename) {
-            debug!("  Qt dep already in APK, skipping: {}", filename);
+        // Already in lib_dir (e.g. from a previous step)
+        let dst = lib_dir.join(dep_name);
+        if dst.exists() {
+            debug!("  Agent dep already in lib dir, skipping: {}", dep_name);
             continue;
         }
 
-        let dst = lib_dir.join(&filename);
-        debug!("  Copying Qt dep: {} -> {}", path.display(), dst.display());
-        fs::copy(&path, &dst).map_err(|e| ApkError::Io {
-            path: dst,
-            source: e,
-        })?;
+        // Try primary source: user-provided qt_libs directory
+        let primary = qt_libs_dir.join(dep_name);
+        if primary.is_file() {
+            debug!(
+                "  Copying agent dep: {} -> {}",
+                primary.display(),
+                dst.display()
+            );
+            fs::copy(&primary, &dst).map_err(|e| ApkError::Io {
+                path: dst.clone(),
+                source: e,
+            })?;
+            continue;
+        }
+
+        // Try fallback source: pack's lib/ directory
+        if let Some(fallback_dir) = fallback_qt_libs_dir {
+            let fallback = fallback_dir.join(dep_name);
+            if fallback.is_file() {
+                debug!(
+                    "  Copying agent dep (fallback): {} -> {}",
+                    fallback.display(),
+                    dst.display()
+                );
+                fs::copy(&fallback, &dst).map_err(|e| ApkError::Io {
+                    path: dst.clone(),
+                    source: e,
+                })?;
+                continue;
+            }
+        }
+
+        missing.push(dep_name.clone());
+    }
+
+    if !missing.is_empty() {
+        return Err(ApkError::MissingAgentDeps { libs: missing });
     }
 
     Ok(())

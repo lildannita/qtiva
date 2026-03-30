@@ -78,6 +78,16 @@ fn apk_path(test_apps: &Path, qt: &str, abi: &str, app: &str) -> PathBuf {
         .join(format!("{app}.apk"))
 }
 
+/// Qt libs directory from the pack matching the given Qt version and ABI.
+/// `packs/{qtiva-pack-android-{abi}-qt{major}{minor}}/lib`
+fn pack_qt_libs_dir(abi: &str, qt: &str) -> String {
+    let packs_dir = resolve_env_dir("QTIVA_PACKS_DIR");
+    let parts: Vec<&str> = qt.split('.').collect();
+    let tag = format!("qt{}{}", parts[0], parts[1]);
+    let pack_name = format!("qtiva-pack-android-{abi}-{tag}");
+    packs_dir.join(pack_name).join("lib").display().to_string()
+}
+
 // ==========================================================================
 // Helpers: detect connected device ABI
 // ==========================================================================
@@ -125,6 +135,7 @@ struct AppSpec {
     apk_path: Option<PathBuf>,
     android_arch: String,
     android_device: String,
+    android_qt_libs: String,
 }
 
 struct WorkspaceBuilder {
@@ -151,17 +162,26 @@ impl WorkspaceBuilder {
             apk_path: None,
             android_arch: String::new(),
             android_device: String::new(),
+            android_qt_libs: String::new(),
         });
         self
     }
 
-    fn add_android_app(mut self, app_id: &str, apk_path: &Path, arch: &str, device: &str) -> Self {
+    fn add_android_app(
+        mut self,
+        app_id: &str,
+        apk_path: &Path,
+        arch: &str,
+        device: &str,
+        qt_libs: &str,
+    ) -> Self {
         self.apps.push(AppSpec {
             app_id: app_id.into(),
             desktop_path: None,
             apk_path: Some(apk_path.to_path_buf()),
             android_arch: arch.into(),
             android_device: device.into(),
+            android_qt_libs: qt_libs.into(),
         });
         self
     }
@@ -222,6 +242,9 @@ impl WorkspaceBuilder {
                 }
                 if !app.android_device.is_empty() {
                     yaml.push_str(&format!("        device: {}\n", app.android_device));
+                }
+                if !app.android_qt_libs.is_empty() {
+                    yaml.push_str(&format!("        qt_libs: {}\n", app.android_qt_libs));
                 }
             }
         }
@@ -444,9 +467,10 @@ fn launch_android_all_versions_playback() {
     for qt in QT_VERSIONS {
         for app_name in APP_NAMES {
             let apk = apk_path(&test_apps, qt, &abi, app_name);
+            let qt_libs = pack_qt_libs_dir(&abi, qt);
 
             let ws = WorkspaceBuilder::new("test_android")
-                .add_android_app("app", &apk, &abi, &device)
+                .add_android_app("app", &apk, &abi, &device, &qt_libs)
                 .playback_mode(&["test.js"])
                 .build();
 
@@ -488,9 +512,10 @@ fn launch_android_all_versions_record() {
     for qt in QT_VERSIONS {
         for app_name in APP_NAMES {
             let apk = apk_path(&test_apps, qt, &abi, app_name);
+            let qt_libs = pack_qt_libs_dir(&abi, qt);
 
             let ws = WorkspaceBuilder::new("test_android_rec")
-                .add_android_app("app", &apk, &abi, &device)
+                .add_android_app("app", &apk, &abi, &device, &qt_libs)
                 .record_mode()
                 .build();
 
@@ -524,10 +549,11 @@ fn launch_android_multi_app() {
 
     let apk_widgets = apk_path(&test_apps, qt, &abi, "qtwidgets_app");
     let apk_quick = apk_path(&test_apps, qt, &abi, "qtquick_app");
+    let qt_libs = pack_qt_libs_dir(&abi, qt);
 
     let ws = WorkspaceBuilder::new("test_multi_android")
-        .add_android_app("widgets", &apk_widgets, &abi, &device)
-        .add_android_app("quick", &apk_quick, &abi, &device)
+        .add_android_app("widgets", &apk_widgets, &abi, &device, &qt_libs)
+        .add_android_app("quick", &apk_quick, &abi, &device, &qt_libs)
         .playback_mode(&["test.js"])
         .build();
 
@@ -573,10 +599,11 @@ fn launch_mixed_desktop_and_android() {
 
     let bin = desktop_app_path(&test_apps, qt, "qtwidgets_app");
     let apk = apk_path(&test_apps, qt, &abi, "qtwidgets_app");
+    let qt_libs = pack_qt_libs_dir(&abi, qt);
 
     let ws = WorkspaceBuilder::new("test_mixed")
         .add_desktop_app("desktop_app", &bin)
-        .add_android_app("android_app", &apk, &abi, &device)
+        .add_android_app("android_app", &apk, &abi, &device, &qt_libs)
         .playback_mode(&["test.js"])
         .build();
 
