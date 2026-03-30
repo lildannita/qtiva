@@ -40,7 +40,7 @@ RecordController::RecordController(core::Session session, QWidget *parent) noexc
     : QDialog(parent)
     , session_(std::move(session))
 {
-    const auto projectName = session_.project_name();
+    const auto projectName = session_.projectName();
     this->setWindowTitle(QStringLiteral("%1 | qtiva").arg(projectName));
     this->setWindowFlags(Qt::CustomizeWindowHint | Qt::WindowTitleHint);
     this->setWindowIcon(QIcon(":/icons/logo.svg"));
