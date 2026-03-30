@@ -1,0 +1,107 @@
+#pragma once
+
+#include <QByteArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+
+#include <cstdint>
+
+namespace qtiva::ipc {
+
+// ============================================================================
+// Wire format
+// ============================================================================
+//   ┌──────────────────────┬──────────────────────────────────┐
+//   │  4 bytes: length N   │  N bytes: JSON payload (UTF-8)   │
+//   │  (big-endian uint32) │                                  │
+//   └──────────────────────┴──────────────────────────────────┘
+
+namespace protocol {
+
+    /// Header size in bytes (uint32 big-endian payload length).
+    inline constexpr int kHeaderSize = 4;
+
+    /// Maximum allowed payload size (16 MiB, sanity guard).
+    inline constexpr uint32_t kMaxPayloadSize = 16 * 1024 * 1024;
+
+    /// Encode a JSON object into a framed message.
+    inline QByteArray encode(const QJsonObject &msg) noexcept
+    {
+        const QByteArray payload = QJsonDocument(msg).toJson(QJsonDocument::Compact);
+        const uint32_t len = static_cast<uint32_t>(payload.size());
+        assert(len <= kMaxPayloadSize);
+
+        QByteArray frame;
+        frame.reserve(kHeaderSize + payload.size());
+
+        // Big-endian uint32
+        frame.append(static_cast<char>((len >> 24) & 0xFF));
+        frame.append(static_cast<char>((len >> 16) & 0xFF));
+        frame.append(static_cast<char>((len >> 8) & 0xFF));
+        frame.append(static_cast<char>(len & 0xFF));
+        frame.append(payload);
+        return frame;
+    }
+
+    /// Read big-endian uint32 from raw bytes (caller guarantees at least 4 bytes).
+    inline uint32_t readPayloadLength(const char *header) noexcept
+    {
+        return (static_cast<uint32_t>(static_cast<unsigned char>(header[0])) << 24)
+               | (static_cast<uint32_t>(static_cast<unsigned char>(header[1])) << 16)
+               | (static_cast<uint32_t>(static_cast<unsigned char>(header[2])) << 8)
+               | static_cast<uint32_t>(static_cast<unsigned char>(header[3]));
+    }
+
+} // namespace protocol
+
+// ============================================================================
+// JSON field keys
+// ============================================================================
+
+namespace key {
+    inline constexpr char kType[] = "type";
+    inline constexpr char kMode[] = "mode";
+    inline constexpr char kAppId[] = "app_id";
+    inline constexpr char kPid[] = "pid";
+    inline constexpr char kAction[] = "action";
+    inline constexpr char kTargetPath[] = "target_path";
+    inline constexpr char kParams[] = "params";
+    inline constexpr char kElementTree[] = "element_tree";
+    inline constexpr char kSelectedPath[] = "selected_path";
+    inline constexpr char kProperties[] = "properties";
+    inline constexpr char kName[] = "name";
+    inline constexpr char kValue[] = "value";
+    inline constexpr char kObjectName[] = "object_name";
+    inline constexpr char kIndex[] = "index";
+    inline constexpr char kParentIndex[] = "parent_index";
+    inline constexpr char kPath[] = "path";
+    inline constexpr char kText[] = "text";
+} // namespace key
+
+// ============================================================================
+// Message type constants (values of the "type" JSON field)
+// ============================================================================
+
+namespace msg {
+    /// Daemon → Agent
+    inline constexpr char kSetMode[] = "set_mode";
+    inline constexpr char kPauseRecording[] = "pause_recording";
+    inline constexpr char kResumeRecording[] = "resume_recording";
+    inline constexpr char kCloseApp[] = "close_app";
+
+    /// Agent → Daemon
+    inline constexpr char kAgentHello[] = "agent_hello";
+    inline constexpr char kActionRecorded[] = "action_recorded";
+    inline constexpr char kVerificationData[] = "verification_data";
+} // namespace msg
+
+// ============================================================================
+// Mode constants (values of the "mode" JSON field in SET_MODE)
+// ============================================================================
+
+namespace mode {
+    inline constexpr char kRecord[] = "record";
+    inline constexpr char kVerification[] = "verification";
+} // namespace mode
+
+} // namespace qtiva::ipc

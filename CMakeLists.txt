@@ -24,7 +24,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 
 # --- Qt ---
 set(QT_MIN_VERSION 6.8.3)
-find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Widgets)
+find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Widgets Network)
 
 # --- Rust ---
 include(rust_cargo)
@@ -49,14 +49,19 @@ build_library_with_cargo_and_flapigen(
 )
 
 set(qtiva_MOC_HEADERS
+    src/ipc/IpcServer.hpp
+    src/ipc/IpcConnection.hpp
     src/record/RecordController.hpp
     src/record/CommentsPanel.hpp
 )
 set(qtiva_HEADERS
+    common/ipc_protocol.hpp
     src/utils/result.hpp
     src/record/Style.hpp
 )
 set(qtiva_SOURCES
+    src/ipc/IpcServer.cpp
+    src/ipc/IpcConnection.cpp
     src/record/RecordController.cpp
     src/record/CommentsPanel.cpp
     src/CoreError.cpp
@@ -89,9 +94,11 @@ qt6_add_resources(qtiva "icons"
 target_link_libraries(qtiva PRIVATE
     Qt6::Core
     Qt6::Widgets
+    Qt6::Network
     qtiva_rust
 )
 target_include_directories(qtiva PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/common
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
