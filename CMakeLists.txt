@@ -49,8 +49,8 @@ build_library_with_cargo_and_flapigen(
 )
 
 set(qtiva_MOC_HEADERS
-    src/ipc/IpcServer.hpp
     src/ipc/IpcConnection.hpp
+    src/ipc/IpcConnector.hpp
     src/record/RecordController.hpp
     src/record/CommentsPanel.hpp
 )
@@ -60,8 +60,8 @@ set(qtiva_HEADERS
     src/record/Style.hpp
 )
 set(qtiva_SOURCES
-    src/ipc/IpcServer.cpp
     src/ipc/IpcConnection.cpp
+    src/ipc/IpcConnector.cpp
     src/record/RecordController.cpp
     src/record/CommentsPanel.cpp
     src/CoreError.cpp

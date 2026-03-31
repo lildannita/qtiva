@@ -1,41 +1,80 @@
 #include "IpcConnection.hpp"
 
 #include <QIODevice>
+#include <QLocalSocket>
+#include <QTcpSocket>
 #include <QJsonDocument>
 #include <QJsonParseError>
-#include <QLocalSocket>
 #include <QLoggingCategory>
 
 #include "ipc_protocol.hpp"
 
-Q_LOGGING_CATEGORY(lcIpc, "qtiva.ipc")
+Q_LOGGING_CATEGORY(lcIpc, "qtiva.ipc.connection")
 
 namespace qtiva::ipc {
-IpcConnection::IpcConnection(QIODevice *device, QObject *parent) noexcept
+IpcConnection::IpcConnection(QLocalSocket *socket, QObject *parent) noexcept
     : QObject(parent)
-    , device_(device)
 {
-    assert(device_ != nullptr);
+    initDevice(socket);
+    bindLocalSocketSignals(socket);
+}
+
+IpcConnection::IpcConnection(QTcpSocket *socket, QObject *parent) noexcept
+    : QObject(parent)
+{
+    initDevice(socket);
+    bindTcpSocketSignals(socket);
+}
+
+void IpcConnection::initDevice(QIODevice *device) noexcept
+{
+    assert(device != nullptr);
+    device_ = device;
     device_->setParent(this);
-    connect(device_, &QIODevice::readyRead, this, &IpcConnection::onReadyRead);
-    if (auto *localSocket = qobject_cast<QLocalSocket *>(device_)) {
-        connect(localSocket, &QLocalSocket::disconnected, this, &IpcConnection::connectionLost);
-    }
+    connect(device_, &QIODevice::readyRead, this, [this] {
+        if (state_ != State::Open) {
+            return;
+        }
+        buffer_.append(device_->readAll());
+        tryExtractMessages();
+    });
 }
 
-void IpcConnection::sendMessage(const QJsonObject &msg) noexcept
+void IpcConnection::bindLocalSocketSignals(QLocalSocket *socket) noexcept
 {
-    if (!device_ || !device_->isOpen()) {
-        qCWarning(lcIpc) << "Cannot send message: device is not open";
-        return;
-    }
-    device_->write(protocol::encode(msg));
+    connect(socket, &QLocalSocket::errorOccurred, this,
+            [this] { emit errorOccurred(device_->errorString()); });
+    connect(socket, &QLocalSocket::disconnected, this, &IpcConnection::onDisconnected);
 }
 
-void IpcConnection::onReadyRead() noexcept
+void IpcConnection::bindTcpSocketSignals(QTcpSocket *socket) noexcept
 {
-    buffer_.append(device_->readAll());
-    tryExtractMessages();
+    connect(socket, &QTcpSocket::errorOccurred, this,
+            [this] { emit errorOccurred(device_->errorString()); });
+    connect(socket, &QTcpSocket::disconnected, this, &IpcConnection::onDisconnected);
+}
+
+bool IpcConnection::sendMessage(const QJsonObject &message) noexcept
+{
+    if (state_ != State::Open) {
+        qCWarning(lcIpc) << "Cannot send message: connection is not open";
+        return false;
+    }
+    if (!device_->isOpen()) {
+        emit errorOccurred(tr("Cannot send message: device is not open"));
+        return false;
+    }
+    const auto msg = protocol::encode(message);
+    const auto msgLength = msg.length();
+    const auto result = device_->write(msg);
+    if (msgLength != result) {
+        emit errorOccurred(
+            tr("Failed to send message to agent correctly (message length = %1 | bytes sent = %2)")
+                .arg(msgLength)
+                .arg(result));
+        return false;
+    }
+    return true;
 }
 
 void IpcConnection::tryExtractMessages() noexcept
@@ -44,9 +83,8 @@ void IpcConnection::tryExtractMessages() noexcept
         const uint32_t payloadLen = protocol::readPayloadLength(buffer_.constData());
 
         if (payloadLen > protocol::kMaxPayloadSize) {
-            qCCritical(lcIpc) << "Payload too large:" << payloadLen << "bytes, dropping connection";
-            buffer_.clear();
-            emit connectionLost();
+            const auto message = tr("Payload too large: %1 bytes").arg(payloadLen);
+            emit errorOccurred(message);
             return;
         }
 
@@ -62,11 +100,59 @@ void IpcConnection::tryExtractMessages() noexcept
         QJsonParseError parseError;
         const auto doc = QJsonDocument::fromJson(payload, &parseError);
         if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
-            qCWarning(lcIpc) << "Invalid JSON message:" << parseError.errorString();
-            continue;
+            const auto message = tr("Invalid JSON message: %1").arg(parseError.errorString());
+            emit errorOccurred(message);
+            return;
         }
 
         emit messageReceived(doc.object());
     }
+}
+
+void IpcConnection::closeGracefully() noexcept
+{
+    if (state_ != State::Open) {
+        return;
+    }
+    state_ = State::Closing;
+
+    if (auto *socket = qobject_cast<QLocalSocket *>(device_)) {
+        socket->disconnectFromServer();
+        return;
+    }
+
+    if (auto *socket = qobject_cast<QTcpSocket *>(device_)) {
+        socket->disconnectFromHost();
+        return;
+    }
+}
+
+void IpcConnection::abortImmediately() noexcept
+{
+    if (state_ == State::Closed) {
+        return;
+    }
+    state_ = State::Closed;
+
+    if (auto *socket = qobject_cast<QLocalSocket *>(device_)) {
+        socket->abort();
+        return;
+    }
+
+    if (auto *socket = qobject_cast<QTcpSocket *>(device_)) {
+        socket->abort();
+        return;
+    }
+}
+
+void IpcConnection::onDisconnected() noexcept
+{
+    // Avoid double-emit: abortImmediately() already sets Closed
+    // and may still trigger the disconnected signal from the socket.
+    if (state_ == State::Closed) {
+        return;
+    }
+    state_ = State::Closed;
+    emit connectionLost();
 }
 } // namespace qtiva::ipc
