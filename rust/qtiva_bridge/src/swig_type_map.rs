@@ -218,6 +218,41 @@ foreign_typemap!(
 );
 
 // =============================================================================
+// QFsPathRet - &Path -> QString
+// =============================================================================
+// Direction: Rust -> C++ (return value)
+//
+// Chain:
+//   Rust &Path -> .to_str() -> &str
+//     -> CRustStrView {data, len} (no allocation, pointer into Rust data)
+//     -> C++ receives CRustStrView
+//     -> QString::fromUtf8(data, len)
+//     -> QDir::fromNativeSeparators() converts "\" back to "/" on Windows
+//
+// Counterpart of QFsPath (section above), which handles C++ -> Rust.
+// QDir::fromNativeSeparators() is a no-op on Linux and macOS.
+//
+// If the Path contains non-UTF-8 bytes (possible on Unix, rare in practice),
+// to_str() returns None and we substitute a placeholder string.
+// =============================================================================
+foreign_typemap!(
+    ($p:r_type) QFsPathRet => CRustStrView {
+        $out = {
+            let s = $p.to_str().unwrap_or("<invalid utf-8 in Path>");
+            CRustStrView::from_str(s)
+        };
+    };
+    ($p:f_type, unique_prefix = "/*&PathRet*/",
+     req_modules = ["<QString>", "<QDir>"])
+        => "/*&PathRet*/QString" r#"
+          [](auto v) -> QString {
+             const auto qs = QString::fromUtf8(v.data, static_cast<int>(v.len));
+             return QDir::fromNativeSeparators(qs);
+          }($p)
+"#;
+);
+
+// =============================================================================
 // StringList - passing QVector<QString> from C++ to Rust as &[&str]
 // =============================================================================
 // Direction: C++ -> Rust (function argument)

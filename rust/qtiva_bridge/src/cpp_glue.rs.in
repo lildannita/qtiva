@@ -1,12 +1,17 @@
+use qtiva_apk::AndroidLaunch;
 use qtiva_common::Platform;
-use qtiva_session::{AppCatalog, AppProfileEntry, Session, LaunchInfo};
+use qtiva_platform::LaunchCommand;
+use qtiva_session::{AppCatalog, AppProfileEntry, Session, LaunchInfo, LaunchKind};
 use qtiva_recorder::RecordData;
+
+use std::path::Path;
 use log::debug;
 
 /// Marker type aliases for flapigen Qt string conversions
 type QString = String;
 type QRustStrView<'a> = &'a str;
 // type QFsPath<'a> = &'a Path;
+type QFsPathRet<'a> = &'a Path;
 
 foreign_class!(class RustLogger {
     fn init() {
@@ -14,6 +19,26 @@ foreign_class!(class RustLogger {
         debug!("Rust log system was initialized");
     }
 });
+
+foreign_class!(class RustForeignMap {
+    self_type Vec<(String, String)>;
+    constructor Vec::default() -> Vec<(String, String)>;
+    fn Vec::len(&self) -> usize; alias size;
+    fn data_at(&self, index: usize) -> (QRustStrView, QRustStrView) {
+        let data: (&str, &str) = this.get(index).map(|(k, v)| (k.as_str(), v.as_str())).expect("index out of bounds");
+        data
+    }
+});
+
+foreign_enum!(
+    #[derive(EnumClass)]
+    enum Platform {
+        Linux,
+        MacOS,
+        Windows,
+        Android,
+    }
+);
 
 foreign_class!(
     #[derive(camelCaseAliases)]
@@ -23,8 +48,13 @@ foreign_class!(
         fn init(args: &[QRustStrView]) -> Result<Session, CoreError> {
             Session::new(args).map_err(CoreError::from)
         }
-        fn launch(&mut self, app_id: &str, hint: Option<&str>) -> Result<LaunchInfo, CoreError> {
-            this.launch(app_id, hint).map_err(CoreError::from)
+        fn launch(&mut self, app_id: QRustStrView, hint: QRustStrView) -> Result<LaunchInfo, CoreError> {
+            let hint_opt = if hint.is_empty() {
+                None
+            } else {
+                Some(hint)
+            };
+            this.launch(app_id, hint_opt).map_err(CoreError::from)
         }
         fn Session::project_name(&self) -> QRustStrView;
         fn mode(&self) -> CoreLaunchMode { this.mode().into() }
@@ -36,11 +66,61 @@ foreign_class!(
 );
 
 foreign_class!(
-    #[derive(camelCaseAliases)]
+    #[derive(PlainClass, camelCaseAliases)]
+    class LaunchCommand {
+        self_type LaunchCommand;
+        private constructor = empty -> LaunchCommand;
+        fn LaunchCommand::executable(&self) -> QFsPathRet;
+        fn LaunchCommand::working_dir(&self) -> Option<QFsPathRet>;
+        fn LaunchCommand::ipc_server_name(&self) -> QRustStrView;
+        fn args_len(&self) -> usize {
+            this.args().len()
+        }
+        fn arg_at(&self, index: usize) -> QRustStrView {
+            this.args().get(index).expect("index out of bounds")
+        }
+        fn env(&self) -> Vec<(String, String)> {
+            this.env().iter().map(|(k, v)| (k.clone(), v.clone())).collect()
+        }
+    }
+);
+
+foreign_class!(
+    #[derive(PlainClass, camelCaseAliases)]
+    class AndroidLaunch {
+        self_type AndroidLaunch;
+        private constructor = empty -> AndroidLaunch;
+        fn AndroidLaunch::port(&self) -> u16;
+        fn close(&self) -> Result<(), CoreError> {
+            this.close().map_err(CoreError::from)
+        }
+    }
+);
+
+foreign_class!(
+    #[derive(PlainClass, camelCaseAliases)]
     class LaunchInfo {
         self_type LaunchInfo;
         private constructor = empty -> LaunchInfo;
         fn LaunchInfo::app_id(&self) -> QRustStrView;
+        fn platform(&self) -> Platform {
+            match &this.kind() {
+                LaunchKind::Desktop(_) => Platform::host(),
+                LaunchKind::Android(_) => Platform::Android,
+            }
+        }
+        fn desktop_launch_info(&self) -> Option<LaunchCommand> {
+            match &this.kind() {
+                LaunchKind::Desktop(launchCommand) => Some(launchCommand.clone()),
+                LaunchKind::Android(_) => None,
+            }
+        }
+        fn android_launch_info(&self) -> Option<AndroidLaunch> {
+            match &this.kind() {
+                LaunchKind::Desktop(_) => None,
+                LaunchKind::Android(androidLaunch) => Some(androidLaunch.clone()),
+            }
+        }
     }
 );
 
@@ -53,16 +133,6 @@ foreign_class!(
         fn RecordData::add_comment(&mut self, text: QRustStrView, is_block: bool);
         fn RecordData::add_verification(&mut self, instance_id: QRustStrView, target_path: QRustStrView, json_properties: QRustStrView);
         fn RecordData::add_event(&mut self, event_type: QRustStrView, instance_id: QRustStrView, app_id: QRustStrView, profile_key: QRustStrView);
-    }
-);
-
-foreign_enum!(
-    #[derive(EnumClass)]
-    enum Platform {
-        Linux,
-        MacOS,
-        Windows,
-        Android,
     }
 );
 
