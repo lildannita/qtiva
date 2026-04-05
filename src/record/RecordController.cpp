@@ -107,9 +107,10 @@ RecordController::RecordController(core::Session session, QWidget *parent) noexc
 
 void RecordController::onPanelButtonToggled(int id, bool checked) noexcept
 {
+    const auto buttons = panelGroup_->buttons();
     if (checked) {
         // Uncheck other buttons manually (non-exclusive group)
-        for (auto *btn : panelGroup_->buttons()) {
+        for (auto *btn : buttons) {
             if (panelGroup_->id(btn) != id) {
                 btn->setChecked(false);
             }
@@ -121,7 +122,7 @@ void RecordController::onPanelButtonToggled(int id, bool checked) noexcept
     else {
         // Check if any button is still checked
         bool anyChecked = false;
-        for (auto *btn : panelGroup_->buttons()) {
+        for (auto *btn : buttons) {
             if (btn->isChecked()) {
                 anyChecked = true;
                 break;
