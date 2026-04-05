@@ -49,6 +49,8 @@ build_library_with_cargo_and_flapigen(
 )
 
 set(qtiva_MOC_HEADERS
+    src/app/AppManager.hpp
+    src/app/AppInstance.hpp
     src/ipc/IpcConnection.hpp
     src/ipc/IpcConnector.hpp
     src/record/RecordController.hpp
@@ -60,6 +62,8 @@ set(qtiva_HEADERS
     src/record/Style.hpp
 )
 set(qtiva_SOURCES
+    src/app/AppManager.cpp
+    src/app/AppInstance.cpp
     src/ipc/IpcConnection.cpp
     src/ipc/IpcConnector.cpp
     src/record/RecordController.cpp

@@ -8,6 +8,10 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include "ipc_protocol.hpp"
+#include "utils/result.hpp"
+#include "app/AppManager.hpp"
+#include "app/AppInstance.hpp"
 #include "record/CommentsPanel.hpp"
 #include "record/Style.hpp"
 
@@ -39,13 +43,28 @@ namespace qtiva::record {
 RecordController::RecordController(core::Session session, QWidget *parent) noexcept
     : QDialog(parent)
     , session_(std::move(session))
+    , appManager_(session_, this)
 {
+    // ======== Dialog ========
     const auto projectName = session_.projectName();
     this->setWindowTitle(QStringLiteral("%1 | qtiva").arg(projectName));
     this->setWindowFlags(Qt::CustomizeWindowHint | Qt::WindowTitleHint);
     this->setWindowIcon(QIcon(":/icons/logo.svg"));
     this->setMinimumWidth(style::dialogMinWidth());
     this->setStyleSheet(style::dialogStyleSheet());
+
+    // // ======== AppManager ========
+    connect(&appManager_, &app::AppManager::appCriticalError, this,
+            [this](const QString &instanceId, const QString &error) {
+                pendingClose_ = PendingClose::CriticalError;
+                criticalErrorMessage_
+                    = tr("'%1' encountered a critical error:\n%2").arg(instanceId, error);
+                // AppManager is already shutting down all instances.
+            });
+    connect(&appManager_, &app::AppManager::allAppsClosed, this,
+            &RecordController::onAllAppsClosed);
+    connect(&appManager_, &app::AppManager::appAgentMessage, this,
+            &RecordController::onAppAgentMessage);
 
     // ======== Buttons ========
     auto *appsButton = initButton(this, tr("Applications"), ":/icons/apps.svg", true);
@@ -78,8 +97,11 @@ RecordController::RecordController(core::Session session, QWidget *parent) noexc
 
     // ======== Panels ========
     panelStack_ = new QStackedWidget(this);
+    // TODO: Create ApplicationsPanel and VerificationsPanel
     commentsPanel_ = new CommentsPanel(recordData_, panelStack_);
 
+    // TODO: Add ApplicationsPanel (index 0) and VerificationsPanel (index 1)
+    //       once those are wired to AppManager.
     panelStack_->addWidget(commentsPanel_);
 
     panelWidget_ = new QWidget(this);
@@ -138,6 +160,11 @@ void RecordController::onPanelButtonToggled(int id, bool checked) noexcept
 
 void RecordController::onCompleteClicked() noexcept
 {
+    if (pendingClose_ == PendingClose::CriticalError) {
+        // Shutdown already in progress
+        return;
+    }
+
     auto reply = QMessageBox::question(
         this, tr("Complete Recording"),
         tr("Complete the recording session and close all running applications?"),
@@ -146,11 +173,17 @@ void RecordController::onCompleteClicked() noexcept
         return;
     }
 
-    this->accept();
+    pendingClose_ = PendingClose::Complete;
+    appManager_.closeAll();
 }
 
 void RecordController::onCancelClicked() noexcept
 {
+    if (pendingClose_ == PendingClose::CriticalError) {
+        // Shutdown already in progress
+        return;
+    }
+
     auto reply
         = QMessageBox::question(this, tr("Cancel Recording"),
                                 tr("Cancel the recording session? All recorded data will be lost."),
@@ -159,12 +192,79 @@ void RecordController::onCancelClicked() noexcept
         return;
     }
 
-    this->reject();
+    if (!appManager_.hasActiveInstances()) {
+        this->reject();
+        return;
+    }
+
+    pendingClose_ = PendingClose::Cancel;
+    appManager_.closeAll();
 }
 
-void RecordController::onVerificationDataReceived(const QString &instanceId,
-                                                  const QJsonObject &data) noexcept
+void RecordController::onAllAppsClosed() noexcept
 {
-    // TODO: Only update if Verifications panel is active
+    switch (pendingClose_) {
+    case PendingClose::Complete: {
+        pendingClose_ = PendingClose::None;
+        auto flushResult = session_.flushRecorderedData(std::move(recordData_));
+        if (core::hasError(flushResult)) {
+            const auto error = core::takeError(std::move(flushResult));
+            QMessageBox::critical(this, tr("Critical Error"),
+                                  tr("Failed to save recorded data:\n%1\n\nThe recording session "
+                                     "has been terminated.")
+                                      .arg(error.display()));
+            this->reject();
+        }
+        else {
+            this->accept();
+        }
+        return;
+    }
+    case PendingClose::Cancel: {
+        pendingClose_ = PendingClose::None;
+        this->reject();
+        return;
+    }
+    case PendingClose::CriticalError: {
+        pendingClose_ = PendingClose::None;
+        QMessageBox::critical(
+            this, tr("Critical Error"),
+            tr("%1\n\nThe recording session has been terminated.").arg(criticalErrorMessage_));
+        this->reject();
+        return;
+    }
+    case PendingClose::None:
+        // All apps closed on their own (e.g. user closed them manually).
+        // Nothing to do - session continues.
+        // TODO: проверять, что список запущенных приложений очищен
+        return;
+    }
+    Q_UNREACHABLE();
+}
+
+void RecordController::onAppAgentMessage(const QString &instanceId, const QJsonObject &msg) noexcept
+{
+    const auto type = msg.value(QLatin1String(ipc::key::kType)).toString();
+    if (type == QLatin1String(ipc::msg::kActionRecorded)) {
+        auto *inst = appManager_.instance(instanceId);
+        if (inst && !inst->isPaused()) {
+            recordData_.addAction(
+                instanceId, msg.value(QLatin1String(ipc::key::kAction)).toString(),
+                msg.value(QLatin1String(ipc::key::kTargetPath)).toString(),
+                QString::fromUtf8(
+                    QJsonDocument(msg.value(QLatin1String(ipc::key::kParams)).toObject())
+                        .toJson(QJsonDocument::Compact)));
+        }
+    }
+    else if (type == QLatin1String(ipc::msg::kVerificationData)) {
+        // TODO: send to verification panel (if active)
+        // appManager_.clearVerificationFramesExcept(instanceId);
+    }
+    else if (type == QLatin1String(ipc::msg::kVerificationProperties)) {
+        // TODO: update properties in verification panel
+    }
+    else {
+        Q_UNIMPLEMENTED();
+    }
 }
 } // namespace qtiva::record

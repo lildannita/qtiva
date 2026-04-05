@@ -2,6 +2,7 @@
 
 #include <QDialog>
 
+#include "app/AppManager.hpp"
 #include "cpp/Session.hpp"
 #include "cpp/RecordData.hpp"
 
@@ -23,11 +24,17 @@ private slots:
     void onPanelButtonToggled(int id, bool checked) noexcept;
     void onCompleteClicked() noexcept;
     void onCancelClicked() noexcept;
-    void onVerificationDataReceived(const QString &instanceId, const QJsonObject &data) noexcept;
+    void onAppAgentMessage(const QString &instanceId, const QJsonObject &msg) noexcept;
+    void onAllAppsClosed() noexcept;
 
 private:
     core::Session session_;
     core::RecordData recordData_;
+    app::AppManager appManager_;
+
+    enum class PendingClose { None, Complete, Cancel, CriticalError };
+    PendingClose pendingClose_ = PendingClose::None;
+    QString criticalErrorMessage_;
 
     CommentsPanel *commentsPanel_ = nullptr;
 

@@ -1,0 +1,514 @@
+#include "AppInstance.hpp"
+
+#include <QJsonObject>
+#include <QLoggingCategory>
+#include <QProcess>
+#include <QProcessEnvironment>
+
+#include "ipc_protocol.hpp"
+#include "ipc/IpcConnector.hpp"
+#include "utils/result.hpp"
+
+Q_LOGGING_CATEGORY(lcAppInstance, "qtiva.app.instance")
+
+namespace qtiva::app {
+/// Maximum time from run() to Running state (covers process start + IPC connect + handshake).
+static constexpr int kLaunchTimeoutMs = 45000;
+/// Maximum time for graceful shutdown (close_app + IPC close + process exit).
+static constexpr int kCloseTimeoutMs = 10000;
+
+AppInstance::AppInstance(const QString &instanceId, core::LaunchInfo launchInfo,
+                         QObject *parent) noexcept
+    : QObject(parent)
+    , instanceId_(instanceId)
+    , appId_(launchInfo.appId())
+    , profileKey_(launchInfo.profileKey())
+    , platform_(launchInfo.platform())
+{
+    assert(!appId_.isEmpty());
+    assert(!profileKey_.isEmpty());
+
+    desktopLaunchCommand_ = launchInfo.desktopLaunchInfo();
+    assert(desktopLaunchCommand_.has_value() || platform_ == core::Platform::Android);
+
+    androidLaunchInfo_ = launchInfo.androidLaunchInfo();
+    assert(androidLaunchInfo_.has_value() || platform_ != core::Platform::Android);
+
+    ipcConnector_ = new ipc::IpcConnector(std::move(launchInfo), this);
+    connect(ipcConnector_, &ipc::IpcConnector::agentConnected, this,
+            &AppInstance::onAgentConnected);
+    connect(ipcConnector_, &ipc::IpcConnector::agentConnectionError, this,
+            &AppInstance::onAgentConnectionError);
+    connect(ipcConnector_, &ipc::IpcConnector::agentConnectionClosed, this,
+            &AppInstance::onAgentConnectionClosed);
+    connect(ipcConnector_, &ipc::IpcConnector::agentMessageReceived, this,
+            &AppInstance::onAgentMessageReceived);
+
+    launchTimer_.setSingleShot(true);
+    connect(&launchTimer_, &QTimer::timeout, this, &AppInstance::onLaunchTimeout);
+
+    closeTimer_.setSingleShot(true);
+    connect(&closeTimer_, &QTimer::timeout, this, &AppInstance::onCloseTimeout);
+}
+
+AppInstance::~AppInstance() noexcept
+{
+    if (state_ != State::Closed && state_ != State::Failed) {
+        // Ensure cleanup even if the caller forgot to close us.
+        // Use forceClose logic inline (cannot emit signals from destructor).
+        launchTimer_.stop();
+        closeTimer_.stop();
+        if (ipcConnector_) {
+            ipcConnector_->forceStop();
+        }
+        if (process_ && process_->state() != QProcess::NotRunning) {
+            process_->kill();
+            process_->waitForFinished(3000);
+        }
+        cleanupAndroid();
+    }
+}
+
+void AppInstance::run() noexcept
+{
+    launchTimer_.start(kLaunchTimeoutMs);
+
+    switch (platform_) {
+    case core::Platform::Linux:
+    case core::Platform::MacOS: {
+        assert(process_ == nullptr);
+        assert(desktopLaunchCommand_.has_value());
+        process_ = new QProcess(this);
+
+        connect(process_, &QProcess::started, this, &AppInstance::onProcessStarted);
+        connect(process_, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
+                &AppInstance::onProcessFinished);
+        connect(process_, &QProcess::errorOccurred, this, &AppInstance::onProcessError);
+        connect(process_, &QProcess::readyReadStandardOutput, this, [this] {
+            if (process_) {
+                emit processOutput(QString::fromLocal8Bit(process_->readAllStandardOutput()));
+            }
+        });
+        connect(process_, &QProcess::readyReadStandardError, this, [this] {
+            if (process_) {
+                emit processOutput(QString::fromLocal8Bit(process_->readAllStandardError()));
+            }
+        });
+
+        QProcessEnvironment env;
+        const auto envRaw = desktopLaunchCommand_->env();
+        const auto envLen = envRaw.size();
+        for (size_t i = 0; i < envLen; i++) {
+            const auto envPair = envRaw.data_at(i);
+            env.insert(envPair.first, envPair.second);
+        }
+        process_->setProcessEnvironment(env);
+
+        const auto rawWorkingDir = desktopLaunchCommand_->workingDir();
+        if (rawWorkingDir.has_value()) {
+            process_->setWorkingDirectory(*rawWorkingDir);
+        }
+
+        QStringList args;
+        const auto argsLen = desktopLaunchCommand_->argsLen();
+        for (size_t i = 0; i < argsLen; i++) {
+            args.push_back(desktopLaunchCommand_->argAt(i));
+        }
+
+        const auto executable = desktopLaunchCommand_->executable();
+        qCInfo(lcAppInstance) << "Starting" << executable << "with args" << args;
+        state_ = State::Starting;
+        process_->start(executable, args);
+        return;
+    }
+    case core::Platform::Windows: {
+        Q_UNIMPLEMENTED();
+        return;
+    }
+    case core::Platform::Android: {
+        // Android app is already running (launched by Rust before AppInstance creation).
+        // We only need to establish the IPC connection.
+        state_ = State::WaitingForAgent;
+        startIpcConnector();
+        return;
+    }
+    }
+}
+
+void AppInstance::close() noexcept
+{
+    if (state_ == State::Closing || state_ == State::Closed || state_ == State::Failed) {
+        return;
+    }
+
+    qCInfo(lcAppInstance) << "Closing instance" << instanceId_;
+    launchTimer_.stop();
+    state_ = State::Closing;
+    closeTimer_.start(kCloseTimeoutMs);
+
+    // Ask the agent to initiate a clean Qt shutdown (QCoreApplication::quit).
+    // The process should then exit on its own with code 0.
+    // terminate() below is the fallback in case the agent doesn't respond.
+    if (ipcStarted_) {
+        ipcConnector_->sendMessage(
+            QJsonObject{ { QLatin1String(ipc::key::kType), QLatin1String(ipc::msg::kCloseApp) } });
+        ipcConnector_->stop();
+    }
+    else {
+        ipcClosed_ = true;
+    }
+
+    // Request graceful process termination (desktop).
+    // If the agent handles close_app, the process will exit before
+    // SIGTERM arrives and onProcessFinished will fire first.
+    if (process_ && process_->state() != QProcess::NotRunning) {
+        process_->terminate();
+    }
+    else {
+        processClosed_ = true;
+    }
+
+    checkCloseComplete();
+}
+
+void AppInstance::forceClose() noexcept
+{
+    if (state_ == State::Closed) {
+        return;
+    }
+
+    qCInfo(lcAppInstance) << "Force-closing instance" << instanceId_;
+    launchTimer_.stop();
+    closeTimer_.stop();
+
+    if (ipcConnector_) {
+        ipcConnector_->forceStop();
+    }
+    if (process_ && process_->state() != QProcess::NotRunning) {
+        process_->kill();
+    }
+    cleanupAndroid();
+
+    ipcClosed_ = true;
+    processClosed_ = true;
+    state_ = State::Closed;
+    emit closed();
+}
+
+bool AppInstance::sendMessage(const QJsonObject &message) noexcept
+{
+    if (state_ != State::Running || !ipcConnector_) {
+        return false;
+    }
+    return ipcConnector_->sendMessage(message);
+}
+
+void AppInstance::onAgentConnected() noexcept
+{
+    if (state_ != State::WaitingForAgent) {
+        return;
+    }
+
+    qCInfo(lcAppInstance) << "Agent IPC connected for" << instanceId_ << "- awaiting handshake";
+    state_ = State::WaitingForHandshake;
+}
+
+void AppInstance::onAgentConnectionError(const QString &error) noexcept
+{
+    if (state_ == State::Closing || state_ == State::Closed || state_ == State::Failed) {
+        return;
+    }
+
+    qCWarning(lcAppInstance) << "Agent connection error for" << instanceId_ << ":" << error;
+
+    if (state_ == State::Starting || state_ == State::WaitingForAgent
+        || state_ == State::WaitingForHandshake) {
+        // Launch failure: agent never fully connected.
+        launchTimer_.stop();
+        ipcConnector_->forceStop();
+        ipcClosed_ = true;
+
+        if (process_ && process_->state() != QProcess::NotRunning) {
+            process_->kill();
+        }
+        processClosed_ = true;
+        cleanupAndroid();
+
+        state_ = State::Failed;
+        emit launchFailed(error);
+        return;
+    }
+
+    if (state_ == State::Running) {
+        // Critical error: agent connection lost during operation.
+        // IPC is already broken - force-close it.
+        ipcConnector_->forceStop();
+        ipcClosed_ = true;
+
+        // Try graceful process termination with a timeout.
+        if (process_ && process_->state() != QProcess::NotRunning) {
+            state_ = State::Closing;
+            closeTimer_.start(kCloseTimeoutMs);
+            process_->terminate();
+        }
+        else {
+            processClosed_ = true;
+            cleanupAndroid();
+            state_ = State::Failed;
+        }
+
+        emit criticalError(error);
+    }
+}
+
+void AppInstance::onAgentConnectionClosed() noexcept
+{
+    ipcClosed_ = true;
+
+    if (state_ == State::Closing) {
+        checkCloseComplete();
+    }
+}
+
+void AppInstance::onAgentMessageReceived(const QJsonObject &message) noexcept
+{
+    const auto type = message.value(QLatin1String(ipc::key::kType)).toString();
+
+    if (state_ == State::WaitingForHandshake) {
+        if (type != QLatin1String(ipc::msg::kAgentHello)) {
+            qCWarning(lcAppInstance)
+                << "Unexpected message during handshake for" << instanceId_ << "type:" << type;
+            return;
+        }
+
+        qCInfo(lcAppInstance) << "Agent hello from" << instanceId_
+                              << "pid:" << message.value(QLatin1String(ipc::key::kPid)).toInt();
+
+        // Acknowledge the hello so the agent stops resending.
+        const bool sent = ipcConnector_->sendMessage(QJsonObject{
+            { QLatin1String(ipc::key::kType), QLatin1String(ipc::msg::kDaemonHello) } });
+        if (!sent) {
+            qCWarning(lcAppInstance) << "Failed to send daemon_hello for" << instanceId_;
+            launchTimer_.stop();
+            ipcConnector_->forceStop();
+            ipcClosed_ = true;
+
+            if (process_ && process_->state() != QProcess::NotRunning) {
+                process_->kill();
+            }
+            processClosed_ = true;
+            cleanupAndroid();
+
+            state_ = State::Failed;
+            emit launchFailed(tr("Failed to complete handshake with agent"));
+            return;
+        }
+
+        launchTimer_.stop();
+        state_ = State::Running;
+        emit agentConnected();
+        return;
+    }
+
+    if (state_ != State::Running) {
+        return;
+    }
+
+    // Ignore late hello messages after Running.
+    if (type == QLatin1String(ipc::msg::kAgentHello)) {
+        return;
+    }
+
+    // All other messages are forwarded to AppManager for dispatch.
+    emit agentMessage(message);
+}
+
+void AppInstance::onProcessStarted() noexcept
+{
+    if (state_ != State::Starting) {
+        return;
+    }
+
+    qCInfo(lcAppInstance) << "Process started for" << instanceId_
+                          << "pid:" << process_->processId();
+    state_ = State::WaitingForAgent;
+    startIpcConnector();
+}
+
+void AppInstance::onProcessFinished(int exitCode, QProcess::ExitStatus exitStatus) noexcept
+{
+    qCInfo(lcAppInstance) << "Process finished for" << instanceId_ << "exitCode:" << exitCode
+                          << "status:" << exitStatus;
+    processClosed_ = true;
+
+    if (state_ == State::Closing) {
+        // Expected during graceful shutdown
+        checkCloseComplete();
+        return;
+    }
+
+    if (state_ == State::Starting || state_ == State::WaitingForAgent
+        || state_ == State::WaitingForHandshake) {
+        // Process exited before agent handshake completed - launch failure
+        launchTimer_.stop();
+        ipcConnector_->forceStop();
+        ipcClosed_ = true;
+        cleanupAndroid();
+
+        state_ = State::Failed;
+        emit launchFailed(tr("Application exited during startup (exit code: %1)").arg(exitCode));
+        return;
+    }
+
+    if (state_ == State::Running) {
+        // Process is already dead - force-close IPC
+        ipcConnector_->forceStop();
+        ipcClosed_ = true;
+
+        if (exitCode != 0 || exitStatus == QProcess::CrashExit) {
+            // Critical error: application crashed or exited with error
+            state_ = State::Failed;
+            emit criticalError(tr("Application exited unexpectedly (exit code: %1)").arg(exitCode));
+            return;
+        }
+
+        // Application closed on its own with exit code 0 (e.g. user closed the window from inside
+        // the AUT)
+        state_ = State::Closed;
+        emit closed();
+    }
+}
+
+void AppInstance::onProcessError() noexcept
+{
+    if (state_ == State::Closing || state_ == State::Closed || state_ == State::Failed) {
+        return;
+    }
+
+    const auto error = process_ ? process_->errorString() : tr("Unknown process error");
+    qCWarning(lcAppInstance) << "Process error for" << instanceId_ << ":" << error;
+
+    if (state_ == State::Starting) {
+        // Failed to start the process at all.
+        launchTimer_.stop();
+        ipcClosed_ = true; // IPC was not started yet
+        processClosed_ = true;
+        cleanupAndroid();
+
+        state_ = State::Failed;
+        emit launchFailed(error);
+        return;
+    }
+
+    // For WaitingForAgent and Running states QProcess::errorOccurred is followed
+    // by QProcess::finished, so we let onProcessFinished handle those.
+}
+
+void AppInstance::onLaunchTimeout() noexcept
+{
+    qCWarning(lcAppInstance) << "Launch timeout for" << instanceId_ << "in state"
+                             << static_cast<int>(state_);
+
+    ipcConnector_->forceStop();
+    ipcClosed_ = true;
+
+    if (process_ && process_->state() != QProcess::NotRunning) {
+        process_->kill();
+    }
+    processClosed_ = true;
+    cleanupAndroid();
+
+    state_ = State::Failed;
+    emit launchFailed(tr("Application launch timed out"));
+}
+
+void AppInstance::onCloseTimeout() noexcept
+{
+    qCWarning(lcAppInstance) << "Close timeout for" << instanceId_ << "- forcing shutdown";
+    forceClose();
+}
+
+void AppInstance::startIpcConnector() noexcept
+{
+    assert(ipcConnector_ != nullptr);
+    if (!ipcConnector_->start()) {
+        launchTimer_.stop();
+        ipcClosed_ = true;
+
+        if (process_ && process_->state() != QProcess::NotRunning) {
+            process_->kill();
+        }
+        processClosed_ = true;
+        cleanupAndroid();
+
+        state_ = State::Failed;
+        emit launchFailed(tr("Failed to start IPC connector"));
+        return;
+    }
+    ipcStarted_ = true;
+}
+
+void AppInstance::checkCloseComplete() noexcept
+{
+    if (state_ != State::Closing) {
+        return;
+    }
+
+    bool done = ipcClosed_;
+    if (platform_ != core::Platform::Android) {
+        done = done && processClosed_;
+    }
+
+    if (done) {
+        closeTimer_.stop();
+        cleanupAndroid();
+        state_ = State::Closed;
+        emit closed();
+    }
+}
+
+void AppInstance::cleanupAndroid() noexcept
+{
+    if (platform_ != core::Platform::Android) {
+        return;
+    }
+    assert(androidLaunchInfo_.has_value());
+    qCInfo(lcAppInstance) << "Closing Android app for" << instanceId_;
+    auto closeRaw = androidLaunchInfo_->close();
+    if (core::hasError(closeRaw)) {
+        auto err = core::takeError(std::move(closeRaw));
+        qCWarning(lcAppInstance) << "Failed to close Android app:" << err.display();
+    }
+}
+
+QString AppInstance::platformIconPath() const noexcept
+{
+    switch (platform_) {
+    case core::Platform::Linux:
+        return QStringLiteral(":/icons/linux.svg");
+    case core::Platform::MacOS:
+        return QStringLiteral(":/icons/macos.svg");
+    case core::Platform::Windows:
+        return QStringLiteral(":/icons/windows.svg");
+    case core::Platform::Android:
+        return QStringLiteral(":/icons/android.svg");
+    }
+    Q_UNREACHABLE();
+}
+
+QString AppInstance::platformDisplayName() const noexcept
+{
+    switch (platform_) {
+    case core::Platform::Linux:
+        return QStringLiteral("Linux");
+    case core::Platform::MacOS:
+        return QStringLiteral("macOS");
+    case core::Platform::Windows:
+        return QStringLiteral("Windows");
+    case core::Platform::Android:
+        return QStringLiteral("Android");
+    }
+    Q_UNREACHABLE();
+}
+
+} // namespace qtiva::app
