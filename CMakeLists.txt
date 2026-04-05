@@ -70,13 +70,19 @@ set(qtiva_SOURCES
 set(qtiva_RESOURCES
     resources/apps.svg
     resources/cancel.svg
+    resources/checkmark.svg
     resources/comment.svg
     resources/complete.svg
     resources/log.svg
     resources/logo.svg
     resources/pause.svg
     resources/play.svg
+    resources/spinner.svg
     resources/verification.svg
+    resources/linux.svg
+    resources/macos.svg
+    resources/windows.svg
+    resources/android.svg
 )
 
 qt6_wrap_cpp(qtiva_GENERATED ${qtiva_MOC_HEADERS})
