@@ -2,7 +2,7 @@ use qtiva_apk::AndroidLaunch;
 use qtiva_common::Platform;
 use qtiva_platform::LaunchCommand;
 use qtiva_session::{AppCatalog, AppProfileEntry, Session, LaunchInfo, LaunchKind};
-use qtiva_recorder::RecordData;
+use qtiva_recorder::{EventType, RecordData};
 
 use std::path::Path;
 use log::debug;
@@ -124,6 +124,15 @@ foreign_class!(
     }
 );
 
+foreign_enum!(
+    #[derive(EnumClass)]
+    enum EventType {
+        Launch,
+        Close,
+        Use,
+    }
+);
+
 foreign_class!(
     #[derive(PlainClass, camelCaseAliases)]
     class RecordData {
@@ -131,19 +140,8 @@ foreign_class!(
         constructor RecordData::new() -> RecordData;
         fn RecordData::add_action(&mut self, instance_id: QRustStrView, action: QRustStrView, target_path: QRustStrView, json_params: QRustStrView);
         fn RecordData::add_comment(&mut self, text: QRustStrView, is_block: bool);
-        fn RecordData::add_verification(&mut self, instance_id: QRustStrView, target_path: QRustStrView, json_properties: QRustStrView);
-        fn RecordData::add_event(&mut self, event_type: QRustStrView, instance_id: QRustStrView, app_id: QRustStrView, profile_key: QRustStrView);
-    }
-);
-
-foreign_class!(
-    #[derive(PlainClass, camelCaseAliases)]
-    class AppProfileEntry {
-        self_type AppProfileEntry;
-        private constructor = empty -> AppProfileEntry;
-        fn AppProfileEntry::app_id(&self) -> QRustStrView;
-        fn AppProfileEntry::profile_key(&self) -> QRustStrView;
-        fn AppProfileEntry::platform(&self) -> Platform;
+        fn RecordData::add_verification(&mut self, instance_id: QRustStrView, target_path: QRustStrView, property: QRustStrView, value: QRustStrView);
+        fn RecordData::add_event(&mut self, event_type: EventType, instance_id: QRustStrView, app_id: QRustStrView, profile_key: QRustStrView);
     }
 );
 

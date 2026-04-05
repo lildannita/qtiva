@@ -1,5 +1,17 @@
 use log::debug;
+use strum::AsRefStr;
 
+#[derive(Debug, Clone, AsRefStr)]
+pub enum EventType {
+    #[strum(serialize = "launch")]
+    Launch,
+    #[strum(serialize = "close")]
+    Close,
+    #[strum(serialize = "use")]
+    Use,
+}
+
+#[derive(Debug)]
 enum RecordEntry {
     Action(RecordedAction),
     Verification(RecordedVerification),
@@ -7,6 +19,7 @@ enum RecordEntry {
     ScriptEvent(RecordedEvent),
 }
 
+#[derive(Debug)]
 struct RecordedAction {
     pub instance_id: String,
     pub action: String,
@@ -14,24 +27,29 @@ struct RecordedAction {
     pub json_params: String,
 }
 
+#[derive(Debug)]
 struct RecordedVerification {
     pub instance_id: String,
     pub target_path: String,
-    pub json_properties: String,
+    pub property: String,
+    pub value: String,
 }
 
+#[derive(Debug)]
 struct RecordedComment {
     pub text: String,
     pub is_block: bool,
 }
 
+#[derive(Debug)]
 struct RecordedEvent {
-    pub event_type: String,
+    pub event_type: EventType,
     pub instance_id: String,
     pub app_id: String,
     pub profile_key: String,
 }
 
+#[derive(Debug)]
 pub struct RecordData {
     entries: Vec<RecordEntry>,
 }
@@ -70,25 +88,27 @@ impl RecordData {
         &mut self,
         instance_id: &str,
         target_path: &str,
-        json_properties: &str,
+        property: &str,
+        value: &str,
     ) {
         self.entries
             .push(RecordEntry::Verification(RecordedVerification {
                 instance_id: instance_id.into(),
                 target_path: target_path.into(),
-                json_properties: json_properties.into(),
+                property: property.into(),
+                value: value.into(),
             }));
     }
 
     pub fn add_event(
         &mut self,
-        event_type: &str,
+        event_type: EventType,
         instance_id: &str,
         app_id: &str,
         profile_key: &str,
     ) {
         self.entries.push(RecordEntry::ScriptEvent(RecordedEvent {
-            event_type: event_type.into(),
+            event_type,
             instance_id: instance_id.into(),
             app_id: app_id.into(),
             profile_key: profile_key.into(),
