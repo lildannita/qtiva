@@ -2,6 +2,8 @@
 
 #include <QWidget>
 
+#include "cpp/RecordData.hpp"
+
 QT_BEGIN_NAMESPACE
 class QCheckBox;
 class QPlainTextEdit;
@@ -13,12 +15,10 @@ namespace qtiva::record {
 class CommentsPanel : public QWidget {
     Q_OBJECT
 public:
-    explicit CommentsPanel(QWidget *parent = nullptr) noexcept;
-
-signals:
-    void newComment(const QString &comment, bool isBlock);
+    explicit CommentsPanel(core::RecordData &recordData, QWidget *parent = nullptr) noexcept;
 
 private:
+    core::RecordData &recordData_;
     QPlainTextEdit *commentEdit_ = nullptr;
     QCheckBox *blockCheckBox_ = nullptr;
 };

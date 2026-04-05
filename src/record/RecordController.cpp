@@ -78,11 +78,7 @@ RecordController::RecordController(core::Session session, QWidget *parent) noexc
 
     // ======== Panels ========
     panelStack_ = new QStackedWidget(this);
-    commentsPanel_ = new CommentsPanel(panelStack_);
-
-    connect(
-        commentsPanel_, &CommentsPanel::newComment, this,
-        [this](const QString &comment, bool isBlock) { recordData_.addComment(comment, isBlock); });
+    commentsPanel_ = new CommentsPanel(recordData_, panelStack_);
 
     panelStack_->addWidget(commentsPanel_);
 

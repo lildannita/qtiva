@@ -10,8 +10,9 @@
 #include "record/Style.hpp"
 
 namespace qtiva::record {
-CommentsPanel::CommentsPanel(QWidget *parent) noexcept
+CommentsPanel::CommentsPanel(core::RecordData &recordData, QWidget *parent) noexcept
     : QWidget(parent)
+    , recordData_(recordData)
 {
     const auto panelMargin = style::panelMargin();
 
@@ -42,7 +43,7 @@ CommentsPanel::CommentsPanel(QWidget *parent) noexcept
         if (text.isEmpty()) {
             return;
         }
-        emit newComment(text, blockCheckBox_->isChecked());
+        recordData_.addComment(text, blockCheckBox_->isChecked());
         commentEdit_->clear();
     });
 }
