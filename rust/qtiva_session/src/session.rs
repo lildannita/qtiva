@@ -36,6 +36,7 @@ pub struct LaunchInfo {
     kind: LaunchKind,
     mapping: Vec<MappingEntry>,
     app_id: String,
+    profile_key: String,
 }
 
 impl LaunchInfo {
@@ -50,6 +51,10 @@ impl LaunchInfo {
     #[inline]
     pub fn app_id(&self) -> &str {
         &self.app_id
+    }
+    #[inline]
+    pub fn profile_key(&self) -> &str {
+        &self.profile_key
     }
 }
 
@@ -75,6 +80,12 @@ impl Session {
     #[inline]
     pub fn mode(&self) -> &LaunchMode {
         &self.mode
+    }
+    pub fn app_logging_enabled(&self) -> bool {
+        match &self.profile {
+            SessionProfile::Record(_) => true,
+            SessionProfile::Playback(profile) => profile.show_app_log,
+        }
     }
 
     pub fn new(args: &[&str]) -> Result<Self, SessionError> {
@@ -165,10 +176,12 @@ impl Session {
         debug!("Resolved profile '{}' for app '{}'", profile_key, app_id);
 
         match &profile.kind {
-            ProfileKind::Desktop(desktop) => self.launch_desktop(app_id, desktop, &ipc_server_name),
+            ProfileKind::Desktop(desktop) => {
+                self.launch_desktop(app_id, profile_key.as_str(), desktop, &ipc_server_name)
+            }
             ProfileKind::Android(android) => {
                 let android = android.clone();
-                self.launch_android(app_id, &android, &ipc_server_name)
+                self.launch_android(app_id, profile_key.as_str(), &android, &ipc_server_name)
             }
         }
     }
@@ -187,6 +200,7 @@ impl Session {
     fn launch_desktop(
         &self,
         app_id: &str,
+        profile_key: &str,
         desktop: &DesktopProfile,
         ipc_server_name: &str,
     ) -> Result<LaunchInfo, SessionError> {
@@ -226,6 +240,7 @@ impl Session {
             kind: LaunchKind::Desktop(command),
             mapping,
             app_id: app_id.into(),
+            profile_key: profile_key.into(),
         })
     }
 
@@ -233,6 +248,7 @@ impl Session {
     fn launch_android(
         &mut self,
         app_id: &str,
+        profile_key: &str,
         android: &AndroidProfile,
         ipc_server_name: &str,
     ) -> Result<LaunchInfo, SessionError> {
@@ -314,6 +330,7 @@ impl Session {
             kind: LaunchKind::Android(android_info),
             mapping,
             app_id: app_id.into(),
+            profile_key: profile_key.into(),
         })
     }
 
