@@ -1,7 +1,7 @@
 use qtiva_apk::AndroidLaunch;
 use qtiva_common::Platform;
 use qtiva_platform::LaunchCommand;
-use qtiva_session::{AppCatalog, AppProfileEntry, Session, LaunchInfo, LaunchKind};
+use qtiva_session::{AppCatalog, Session, LaunchInfo, LaunchKind};
 use qtiva_recorder::{EventType, RecordData};
 
 use std::path::Path;
@@ -150,11 +150,10 @@ foreign_class!(
     class AppCatalog {
         self_type AppCatalog;
         private constructor = empty -> AppCatalog;
-        fn AppCatalog::count(&self) -> usize;
-        fn app_profile_entry_at(&self, index: usize) -> AppProfileEntry {
-            this.app_profile_entry_at(index).clone()
-        }
-        fn AppCatalog::app_ids_count(&self) -> usize;
+        fn AppCatalog::apps_count(&self) -> usize;
         fn AppCatalog::app_id_at(&self, index: usize) -> QRustStrView;
+        fn AppCatalog::profiles_count_for(&self, app_index: usize) -> (usize, usize);
+        fn AppCatalog::desktop_profile_at(&self, app_index: usize, profile_index: usize) -> QRustStrView;
+        fn AppCatalog::android_profile_at(&self, app_index: usize, profile_index: usize) -> QRustStrView;
     }
 );
