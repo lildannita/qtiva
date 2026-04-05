@@ -76,6 +76,8 @@ namespace key {
     inline constexpr char kParentIndex[] = "parent_index";
     inline constexpr char kPath[] = "path";
     inline constexpr char kText[] = "text";
+    inline constexpr char kClassName[] = "class_name";
+    inline constexpr char kAddress[] = "address";
 } // namespace key
 
 // ============================================================================
@@ -83,16 +85,20 @@ namespace key {
 // ============================================================================
 
 namespace msg {
-    /// Daemon → Agent
+    /// Daemon -> Agent
+    inline constexpr char kDaemonHello[] = "daemon_hello";
     inline constexpr char kSetMode[] = "set_mode";
     inline constexpr char kPauseRecording[] = "pause_recording";
     inline constexpr char kResumeRecording[] = "resume_recording";
+    inline constexpr char kClearVerification[] = "clear_verification";
     inline constexpr char kCloseApp[] = "close_app";
+    inline constexpr char kSelectElement[] = "select_element";
 
-    /// Agent → Daemon
+    /// Agent -> Daemon
     inline constexpr char kAgentHello[] = "agent_hello";
     inline constexpr char kActionRecorded[] = "action_recorded";
     inline constexpr char kVerificationData[] = "verification_data";
+    inline constexpr char kVerificationProperties[] = "verification_properties";
 } // namespace msg
 
 // ============================================================================
