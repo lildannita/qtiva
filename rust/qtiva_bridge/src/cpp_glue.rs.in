@@ -59,8 +59,13 @@ foreign_class!(
         fn Session::project_name(&self) -> QRustStrView;
         fn mode(&self) -> CoreLaunchMode { this.mode().into() }
         fn Session::build_app_catalog(&self) -> AppCatalog;
+        fn Session::app_logging_enabled(&self) -> bool;
         fn try_to_init_android_tools(&mut self) -> Result<(), CoreError> {
             this.try_to_init_android_tools().map_err(CoreError::from)
+        }
+        fn flush_recordered_data(data: RecordData) -> Result<(), CoreError> {
+            debug!("recordered data:\n{:?}", data);
+            Ok(())
         }
     }
 );
@@ -103,6 +108,7 @@ foreign_class!(
         self_type LaunchInfo;
         private constructor = empty -> LaunchInfo;
         fn LaunchInfo::app_id(&self) -> QRustStrView;
+        fn LaunchInfo::profile_key(&self) -> QRustStrView;
         fn platform(&self) -> Platform {
             match &this.kind() {
                 LaunchKind::Desktop(_) => Platform::host(),
