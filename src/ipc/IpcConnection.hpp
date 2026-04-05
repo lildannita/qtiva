@@ -14,9 +14,6 @@ namespace qtiva::ipc {
 class IpcConnection : public QObject {
     Q_OBJECT
 public:
-    enum class State { Open, Closing, Closed };
-    Q_ENUM(State)
-
     explicit IpcConnection(QLocalSocket *socket, QObject *parent = nullptr) noexcept;
     explicit IpcConnection(QTcpSocket *socket, QObject *parent = nullptr) noexcept;
 
@@ -39,9 +36,11 @@ signals:
     void connectionLost();
 
 private:
+    enum class State { Open, Closing, Closed };
+    State state_ = State::Open;
+
     QIODevice *device_ = nullptr;
     QByteArray buffer_;
-    State state_ = State::Open;
 
     void initDevice(QIODevice *device) noexcept;
     void bindLocalSocketSignals(QLocalSocket *socket) noexcept;
