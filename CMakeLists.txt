@@ -54,7 +54,10 @@ set(qtiva_MOC_HEADERS
     src/ipc/IpcConnection.hpp
     src/ipc/IpcConnector.hpp
     src/record/RecordController.hpp
+    src/record/ApplicationsPanel.hpp
+    src/record/RunningAppRow.hpp
     src/record/CommentsPanel.hpp
+    src/utils/QtivaStackWidget.hpp
 )
 set(qtiva_HEADERS
     common/ipc_protocol.hpp
@@ -67,6 +70,8 @@ set(qtiva_SOURCES
     src/ipc/IpcConnection.cpp
     src/ipc/IpcConnector.cpp
     src/record/RecordController.cpp
+    src/record/ApplicationsPanel.cpp
+    src/record/RunningAppRow.cpp
     src/record/CommentsPanel.cpp
     src/CoreError.cpp
     src/main.cpp

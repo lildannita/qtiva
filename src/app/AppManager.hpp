@@ -34,10 +34,8 @@ public:
     void pauseApp(const QString &instanceId) noexcept;
     /// Resume recording for a specific instance.
     void resumeApp(const QString &instanceId) noexcept;
-    /// Pause recording for all running applications.
-    void pauseAll() noexcept;
-    /// Resume recording for all running applications.
-    void resumeAll() noexcept;
+    /// Pause or resume recording for all running applications.
+    void pauseOrResumeAll(bool isResume) noexcept;
     /// Whether all apps are paused.
     bool allPaused() const noexcept;
     /// Whether all apps are recording (none paused).

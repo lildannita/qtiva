@@ -9,12 +9,17 @@
 QT_BEGIN_NAMESPACE
 class QButtonGroup;
 class QFrame;
-class QStackedWidget;
 class QToolButton;
 QT_END_NAMESPACE
 
+namespace qtiva::utils {
+class QtivaStackWidget;
+}
+
 namespace qtiva::record {
+class ApplicationsPanel;
 class CommentsPanel;
+
 class RecordController : public QDialog {
     Q_OBJECT
 public:
@@ -36,10 +41,11 @@ private:
     PendingClose pendingClose_ = PendingClose::None;
     QString criticalErrorMessage_;
 
+    ApplicationsPanel *applicationsPanel_ = nullptr;
     CommentsPanel *commentsPanel_ = nullptr;
 
     QButtonGroup *panelGroup_ = nullptr;
     QWidget *panelWidget_ = nullptr;
-    QStackedWidget *panelStack_ = nullptr;
+    utils::QtivaStackWidget *panelStack_ = nullptr;
 };
 } // namespace qtiva::record

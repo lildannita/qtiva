@@ -34,9 +34,20 @@ int main(int argc, char *argv[])
     switch (mode) {
     case qtiva::core::CoreLaunchMode::Record: {
         QApplication app(argc, argv);
+
         qtiva::record::RecordController controller(std::move(session));
+        QObject::connect(&controller, &QDialog::finished, &app, &QCoreApplication::quit);
+
         controller.show();
-        return app.exec();
+        app.exec();
+
+        switch (controller.result()) {
+        case QDialog::Accepted:
+            return EXIT_SUCCESS;
+        case QDialog::Rejected:
+            return EXIT_FAILURE;
+        }
+        Q_UNREACHABLE();
     }
     case qtiva::core::CoreLaunchMode::Playback: {
         // QCoreApplication app(argc, argv);

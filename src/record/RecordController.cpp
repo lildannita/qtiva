@@ -4,14 +4,16 @@
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QMessageBox>
-#include <QStackedWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QLabel> // TODO: remove
 
 #include "ipc_protocol.hpp"
 #include "utils/result.hpp"
+#include "utils/QtivaStackWidget.hpp"
 #include "app/AppManager.hpp"
 #include "app/AppInstance.hpp"
+#include "record/ApplicationsPanel.hpp"
 #include "record/CommentsPanel.hpp"
 #include "record/Style.hpp"
 
@@ -96,12 +98,16 @@ RecordController::RecordController(core::Session session, QWidget *parent) noexc
     buttonsLayout->addWidget(cancelButton);
 
     // ======== Panels ========
-    panelStack_ = new QStackedWidget(this);
-    // TODO: Create ApplicationsPanel and VerificationsPanel
+    panelStack_ = new utils::QtivaStackWidget(this);
+    applicationsPanel_ = new ApplicationsPanel(appManager_, recordData_, session_, panelStack_);
+    // TODO: Create VerificationsPanel
+    auto *verificationsPlaceholder
+        = new QLabel(tr("Select the Verifications tab to begin."), panelStack_);
+    verificationsPlaceholder->setAlignment(Qt::AlignCenter);
     commentsPanel_ = new CommentsPanel(recordData_, panelStack_);
 
-    // TODO: Add ApplicationsPanel (index 0) and VerificationsPanel (index 1)
-    //       once those are wired to AppManager.
+    panelStack_->addWidget(applicationsPanel_);
+    panelStack_->addWidget(verificationsPlaceholder);
     panelStack_->addWidget(commentsPanel_);
 
     panelWidget_ = new QWidget(this);
@@ -209,11 +215,13 @@ void RecordController::onAllAppsClosed() noexcept
         auto flushResult = session_.flushRecorderedData(std::move(recordData_));
         if (core::hasError(flushResult)) {
             const auto error = core::takeError(std::move(flushResult));
-            QMessageBox::critical(this, tr("Critical Error"),
-                                  tr("Failed to save recorded data:\n%1\n\nThe recording session "
-                                     "has been terminated.")
-                                      .arg(error.display()));
-            this->reject();
+            auto errorStr = tr("Failed to save recorded data:\n%1\n\nThe recording session has "
+                               "been terminated.")
+                                .arg(error.display());
+            QTimer::singleShot(0, this, [this, errorStr = std::move(errorStr)]() {
+                QMessageBox::critical(this, tr("Critical Error"), errorStr);
+                this->reject();
+            });
         }
         else {
             this->accept();
@@ -227,10 +235,12 @@ void RecordController::onAllAppsClosed() noexcept
     }
     case PendingClose::CriticalError: {
         pendingClose_ = PendingClose::None;
-        QMessageBox::critical(
-            this, tr("Critical Error"),
-            tr("%1\n\nThe recording session has been terminated.").arg(criticalErrorMessage_));
-        this->reject();
+        auto errorStr
+            = tr("%1\n\nThe recording session has been terminated.").arg(criticalErrorMessage_);
+        QTimer::singleShot(0, this, [this, errorStr = std::move(errorStr)]() {
+            QMessageBox::critical(this, tr("Critical Error"), errorStr);
+            this->reject();
+        });
         return;
     }
     case PendingClose::None:
@@ -255,6 +265,8 @@ void RecordController::onAppAgentMessage(const QString &instanceId, const QJsonO
                     QJsonDocument(msg.value(QLatin1String(ipc::key::kParams)).toObject())
                         .toJson(QJsonDocument::Compact)));
         }
+        // Notify ApplicationsPanel to update "active" indicator
+        applicationsPanel_->tryToSwitchActiveInstance(instanceId);
     }
     else if (type == QLatin1String(ipc::msg::kVerificationData)) {
         // TODO: send to verification panel (if active)

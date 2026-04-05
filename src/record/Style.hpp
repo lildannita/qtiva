@@ -83,6 +83,12 @@ inline int labelColumnMinWidth() noexcept
     return scaled(6.0);
 }
 
+/// Fixed height for scrollable panel sections (running apps list, tree view).
+inline int fixedPanelHeight() noexcept
+{
+    return scaled(12.0);
+}
+
 // --- Platform-adaptive color tokens ---
 
 namespace color {
@@ -116,6 +122,12 @@ namespace color {
     inline QColor alternateBase() noexcept
     {
         return QApplication::palette().color(QPalette::AlternateBase);
+    }
+
+    /// Slightly darker background for grouped sections (e.g. running apps list).
+    inline QColor sectionBackground() noexcept
+    {
+        return QApplication::palette().color(QPalette::Window).darker(108);
     }
 } // namespace color
 

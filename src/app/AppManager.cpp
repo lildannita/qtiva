@@ -162,8 +162,8 @@ void AppManager::clearVerificationFramesExcept(const QString &instanceId) noexce
 void AppManager::onInstanceLaunchFailed(const QString &instanceId, const QString &error) noexcept
 {
     qCWarning(lcAppMgr) << "Launch failed for" << instanceId << ":" << error;
-    emit appLaunchFailed(instanceId, error);
     removeInstance(instanceId);
+    emit appLaunchFailed(instanceId, error);
 
     if (shuttingDown_) {
         emitAllClosedIfEmpty();
@@ -207,8 +207,8 @@ void AppManager::onInstanceCriticalError(const QString &instanceId, const QStrin
 void AppManager::onInstanceClosed(const QString &instanceId) noexcept
 {
     qCInfo(lcAppMgr) << "Instance closed:" << instanceId;
-    emit appClosed(instanceId);
     removeInstance(instanceId);
+    emit appClosed(instanceId);
     emitAllClosedIfEmpty();
 }
 
@@ -240,8 +240,6 @@ void AppManager::pauseApp(const QString &instanceId) noexcept
 {
     auto *instance = instances_.value(instanceId, nullptr);
     assert(instance != nullptr);
-    assert(instance->isRunning());
-    assert(!instance->isPaused());
     if (!instance || !instance->isRunning() || instance->isPaused()) {
         return;
     }
@@ -258,8 +256,6 @@ void AppManager::resumeApp(const QString &instanceId) noexcept
 {
     auto *instance = instances_.value(instanceId, nullptr);
     assert(instance != nullptr);
-    assert(instance->isRunning());
-    assert(instance->isPaused());
     if (!instance || !instance->isRunning() || !instance->isPaused()) {
         return;
     }
@@ -271,19 +267,16 @@ void AppManager::resumeApp(const QString &instanceId) noexcept
     // TODO: уведомлять, если не получилось
 }
 
-void AppManager::pauseAll() noexcept
+void AppManager::pauseOrResumeAll(bool isResume) noexcept
 {
     const auto keys = instances_.keys();
     for (const auto &id : keys) {
-        pauseApp(id);
-    }
-}
-
-void AppManager::resumeAll() noexcept
-{
-    const auto keys = instances_.keys();
-    for (const auto &id : keys) {
-        resumeApp(id);
+        if (isResume) {
+            resumeApp(id);
+        }
+        else {
+            pauseApp(id);
+        }
     }
 }
 
