@@ -96,6 +96,7 @@ namespace msg {
 
     /// Agent -> Daemon
     inline constexpr char kAgentHello[] = "agent_hello";
+    inline constexpr char kAgentClosing[] = "agent_closing";
     inline constexpr char kActionRecorded[] = "action_recorded";
     inline constexpr char kVerificationData[] = "verification_data";
     inline constexpr char kVerificationProperties[] = "verification_properties";

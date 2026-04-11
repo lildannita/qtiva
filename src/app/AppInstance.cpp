@@ -240,24 +240,68 @@ void AppInstance::onAgentConnectionError(const QString &error) noexcept
     }
 
     if (state_ == State::Running) {
-        // Critical error: agent connection lost during operation.
-        // IPC is already broken - force-close it.
+        // IPC lost during operation. Interpretation depends on whether the
+        // agent explicitly announced its closure via kAgentClosing:
+        //
+        //  - agentClosingReceived_ == true: the agent told us it was about to
+        //    exit. The disconnect is expected. Treat as graceful close.
+        //    (Primary path on Android where there is no QProcess to inspect.)
+        //
+        //  - agentClosingReceived_ == false: we don't know why the IPC broke.
+        //    On desktop we wait for onProcessFinished to decide based on exit
+        //    code. On Android we have no fallback and must report critical.
+        //
+        // In all cases do NOT terminate the process - if it's already exiting
+        // on its own we must not interfere with its exit code.
         ipcConnector_->forceStop();
         ipcClosed_ = true;
 
-        // Try graceful process termination with a timeout.
-        if (process_ && process_->state() != QProcess::NotRunning) {
-            state_ = State::Closing;
-            closeTimer_.start(kCloseTimeoutMs);
-            process_->terminate();
-        }
-        else {
-            processClosed_ = true;
-            cleanupAndroid();
-            state_ = State::Failed;
+        state_ = State::Closing;
+        closeTimer_.start(kCloseTimeoutMs);
+
+        if (agentClosingReceived_) {
+            qCInfo(lcAppInstance) << "Expected graceful close for" << instanceId_;
+            if (platform_ == core::Platform::Android) {
+                // No QProcess on Android - complete the close immediately
+                processClosed_ = true;
+                cleanupAndroid();
+                closeTimer_.stop();
+                state_ = State::Closed;
+                emit closed();
+                return;
+            }
+            // Desktop: wait for onProcessFinished (exit code will be ignored
+            // because agentClosingReceived_ is the authoritative signal)
+            if (!process_ || process_->state() == QProcess::NotRunning) {
+                processClosed_ = true;
+                closeTimer_.stop();
+                cleanupAndroid();
+                state_ = State::Closed;
+                emit closed();
+            }
+            return;
         }
 
-        emit criticalError(error);
+        // Unannounced disconnect - this might be a crash
+        pendingIpcError_ = error;
+        if (platform_ == core::Platform::Android) {
+            // No QProcess on Android - no way to verify, treat as critical
+            processClosed_ = true;
+            cleanupAndroid();
+            closeTimer_.stop();
+            state_ = State::Failed;
+            emit criticalError(error);
+            return;
+        }
+        if (!process_ || process_->state() == QProcess::NotRunning) {
+            // Process already gone, no known exit code - conservatively critical
+            processClosed_ = true;
+            closeTimer_.stop();
+            state_ = State::Failed;
+            emit criticalError(error);
+            return;
+        }
+        // Desktop: process still running, wait for onProcessFinished
     }
 }
 
@@ -284,7 +328,7 @@ void AppInstance::onAgentMessageReceived(const QJsonObject &message) noexcept
         qCInfo(lcAppInstance) << "Agent hello from" << instanceId_
                               << "pid:" << message.value(QLatin1String(ipc::key::kPid)).toInt();
 
-        // Acknowledge the hello so the agent stops resending.
+        // Acknowledge the hello so the agent stops resending
         const bool sent = ipcConnector_->sendMessage(QJsonObject{
             { QLatin1String(ipc::key::kType), QLatin1String(ipc::msg::kDaemonHello) } });
         if (!sent) {
@@ -314,12 +358,18 @@ void AppInstance::onAgentMessageReceived(const QJsonObject &message) noexcept
         return;
     }
 
-    // Ignore late hello messages after Running.
+    // Ignore late hello messages after Running
     if (type == QLatin1String(ipc::msg::kAgentHello)) {
         return;
     }
 
-    // All other messages are forwarded to AppManager for dispatch.
+    if (type == QLatin1String(ipc::msg::kAgentClosing)) {
+        qCInfo(lcAppInstance) << "Agent announced closing for" << instanceId_;
+        agentClosingReceived_ = true;
+        return;
+    }
+
+    // All other messages are forwarded to AppManager for dispatch
     emit agentMessage(message);
 }
 
@@ -342,7 +392,20 @@ void AppInstance::onProcessFinished(int exitCode, QProcess::ExitStatus exitStatu
     processClosed_ = true;
 
     if (state_ == State::Closing) {
-        // Expected during graceful shutdown
+        // Three sub-cases:
+        //   - pendingIpcError_ empty: close() was called explicitly. Success.
+        //   - agentClosingReceived_: agent announced graceful close. Trust it
+        //     regardless of exit code (post-close cleanup issues are noise).
+        //   - Otherwise: closing was triggered by an IPC error without an
+        //     announcement. Exit code decides.
+        if (!pendingIpcError_.isEmpty() && !agentClosingReceived_
+            && (exitCode != 0 || exitStatus == QProcess::CrashExit)) {
+            closeTimer_.stop();
+            cleanupAndroid();
+            state_ = State::Failed;
+            emit criticalError(pendingIpcError_);
+            return;
+        }
         checkCloseComplete();
         return;
     }
@@ -389,7 +452,7 @@ void AppInstance::onProcessError() noexcept
     qCWarning(lcAppInstance) << "Process error for" << instanceId_ << ":" << error;
 
     if (state_ == State::Starting) {
-        // Failed to start the process at all.
+        // Failed to start the process at all
         launchTimer_.stop();
         ipcClosed_ = true; // IPC was not started yet
         processClosed_ = true;
@@ -425,6 +488,24 @@ void AppInstance::onLaunchTimeout() noexcept
 void AppInstance::onCloseTimeout() noexcept
 {
     qCWarning(lcAppInstance) << "Close timeout for" << instanceId_ << "- forcing shutdown";
+
+    // If closing was triggered by an IPC error and the process never exited,
+    // this is a real critical failure - report it before force-killing
+    if (!pendingIpcError_.isEmpty()) {
+        if (ipcConnector_) {
+            ipcConnector_->forceStop();
+        }
+        if (process_ && process_->state() != QProcess::NotRunning) {
+            process_->kill();
+        }
+        cleanupAndroid();
+        ipcClosed_ = true;
+        processClosed_ = true;
+        state_ = State::Failed;
+        emit criticalError(pendingIpcError_);
+        return;
+    }
+
     forceClose();
 }
 

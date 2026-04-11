@@ -125,6 +125,8 @@ private:
     bool ipcStarted_ = false;
     bool ipcClosed_ = false;
     bool processClosed_ = false;
+    QString pendingIpcError_;
+    bool agentClosingReceived_ = false;
     bool paused_ = false;
 
     QProcess *process_ = nullptr;
