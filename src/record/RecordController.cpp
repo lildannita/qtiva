@@ -6,6 +6,7 @@
 #include <QMessageBox>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QCloseEvent>
 #include <QLabel> // TODO: remove
 
 #include "ipc_protocol.hpp"
@@ -278,5 +279,11 @@ void RecordController::onAppAgentMessage(const QString &instanceId, const QJsonO
     else {
         Q_UNIMPLEMENTED();
     }
+}
+
+void RecordController::closeEvent(QCloseEvent *event)
+{
+    // Ignore closing by standard window button
+    event->ignore();
 }
 } // namespace qtiva::record

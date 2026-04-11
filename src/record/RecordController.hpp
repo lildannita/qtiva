@@ -25,6 +25,9 @@ class RecordController : public QDialog {
 public:
     explicit RecordController(core::Session session, QWidget *parent = nullptr) noexcept;
 
+protected:
+    void closeEvent(QCloseEvent *event) override;
+
 private slots:
     void onPanelButtonToggled(int id, bool checked) noexcept;
     void onCompleteClicked() noexcept;
