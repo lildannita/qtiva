@@ -78,7 +78,7 @@ impl AppCatalog {
             .entries
             .get(app_index)
             .expect("index out of range")
-            .desktop_profiles;
+            .android_profiles;
         &android_profiles
             .get(profile_index)
             .expect("index out of range")
