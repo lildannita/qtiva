@@ -27,6 +27,13 @@ public:
     /// Begin listening (desktop) or connecting (Android).
     /// @return false if the underlying server/socket could not be started.
     bool start() noexcept;
+    /// Re-arm the connector for another connection attempt (Android only).
+    /// Recreates the QTcpSocket and re-issues connectToHost. Intended to be
+    /// called from AppInstance during the launch phase when the previous
+    /// attempt was dropped before the agent finished its handshake (typical
+    /// race during cold-start of the AUT process).
+    /// @return false if called on a desktop connector or socket setup failed.
+    bool restart() noexcept;
 
     /// Graceful shutdown: close the IPC connection, wait for peer ack.
     void stop() noexcept
@@ -67,7 +74,6 @@ private:
     QTcpSocket *androidIpcSocket_ = nullptr;
     IpcConnection *connection_ = nullptr;
 
-    QTimer connectTimeoutTimer_;
     QTimer closeTimeoutTimer_;
     IpcConnection *closingConnection_ = nullptr;
 
@@ -76,6 +82,7 @@ private:
 
     void stopDesktopLocalServer() noexcept;
     void abortAndroidTcpSocket() noexcept;
+    void initAndroidTcpSocket() noexcept;
     void doStop(bool force) noexcept;
 };
 } // namespace qtiva::ipc

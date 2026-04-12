@@ -10,23 +10,11 @@
 Q_LOGGING_CATEGORY(lcIpcConnector, "qtiva.ipc.connector")
 
 namespace qtiva::ipc {
-static constexpr int kConnectTimeoutMs = 30000;
 static constexpr int kDisconnectTimeoutMs = 5000;
 IpcConnector::IpcConnector(core::LaunchInfo launchInfo, QObject *parent) noexcept
     : QObject(parent)
     , platform_(launchInfo.platform())
 {
-    connectTimeoutTimer_.setSingleShot(true);
-    connect(&connectTimeoutTimer_, &QTimer::timeout, this, [this] {
-        if (!isStarted_ || connection_) {
-            return;
-        }
-
-        const auto message = tr("Timed out while waiting for agent connection.");
-        emit agentConnectionError(message);
-        forceStop();
-    });
-
     closeTimeoutTimer_.setSingleShot(true);
     connect(&closeTimeoutTimer_, &QTimer::timeout, this, [this] {
         if (!closingConnection_) {
@@ -81,32 +69,7 @@ IpcConnector::IpcConnector(core::LaunchInfo launchInfo, QObject *parent) noexcep
         const auto androidLaunchInfo = std::move(androidLaunchInfoRaw.value());
         ipcServerPort_ = androidLaunchInfo.port();
 
-        androidIpcSocket_ = new QTcpSocket(this);
-        connect(androidIpcSocket_, &QTcpSocket::connected, this, [this]() {
-            if (!isStarted_) {
-                abortAndroidTcpSocket();
-                return;
-            }
-
-            assert(connection_ == nullptr);
-            disconnect(androidIpcSocket_, &QTcpSocket::connected, this, nullptr);
-
-            assert(ipcServerPort_.has_value());
-            qCDebug(lcIpcConnector) << "Connected to Android socket on" << *ipcServerPort_;
-            configureConnection(new IpcConnection(androidIpcSocket_, this));
-        });
-
-        // If initial connect to Android socket failed
-        connect(androidIpcSocket_, &QTcpSocket::errorOccurred, this, [this] {
-            disconnect(androidIpcSocket_, &QTcpSocket::errorOccurred, this, nullptr);
-            if (connection_ == nullptr) {
-                assert(ipcServerPort_.has_value());
-                const auto message = tr("Failed to connect to TCP socket on %1: %2")
-                                         .arg(*ipcServerPort_)
-                                         .arg(androidIpcSocket_->errorString());
-                handleError(message);
-            }
-        });
+        initAndroidTcpSocket();
         break;
     }
     default:
@@ -116,9 +79,17 @@ IpcConnector::IpcConnector(core::LaunchInfo launchInfo, QObject *parent) noexcep
 
 void IpcConnector::configureConnection(IpcConnection *connection) noexcept
 {
-    connectTimeoutTimer_.stop();
     closeTimeoutTimer_.stop();
     closingConnection_ = nullptr;
+
+    // Android-only: the QTcpSocket has just been adopted by IpcConnection
+    // (its parent was reset in IpcConnection::initDevice). Drop our remaining
+    // signal handlers on it and clear our pointer so we don't dereference a
+    // child that IpcConnection's destructor will free.
+    if (platform_ == core::Platform::Android && androidIpcSocket_) {
+        disconnect(androidIpcSocket_, nullptr, this, nullptr);
+        androidIpcSocket_ = nullptr;
+    }
 
     assert(connection != nullptr);
     connection_ = connection;
@@ -150,7 +121,6 @@ bool IpcConnector::start() noexcept
 {
     assert(!isStarted_);
 
-    connectTimeoutTimer_.start(kConnectTimeoutMs);
     switch (platform_) {
     case core::Platform::Linux:
     case core::Platform::MacOS:
@@ -186,7 +156,6 @@ void IpcConnector::doStop(bool force) noexcept
         return;
     }
     isStarted_ = false;
-    connectTimeoutTimer_.stop();
     closeTimeoutTimer_.stop();
 
     switch (platform_) {
@@ -260,6 +229,71 @@ void IpcConnector::abortAndroidTcpSocket() noexcept
             androidIpcSocket_->abort();
         }
     }
+}
+
+void IpcConnector::initAndroidTcpSocket() noexcept
+{
+    assert(platform_ == core::Platform::Android);
+
+    // The previous socket (if any) was adopted by an IpcConnection that has
+    // since been deleted; the pointer is stale. Just overwrite it.
+    androidIpcSocket_ = new QTcpSocket(this);
+    connect(androidIpcSocket_, &QTcpSocket::connected, this, [this]() {
+        if (!isStarted_) {
+            abortAndroidTcpSocket();
+            return;
+        }
+
+        assert(connection_ == nullptr);
+        disconnect(androidIpcSocket_, &QTcpSocket::connected, this, nullptr);
+
+        assert(ipcServerPort_.has_value());
+        qCDebug(lcIpcConnector) << "Connected to Android socket on" << *ipcServerPort_;
+        configureConnection(new IpcConnection(androidIpcSocket_, this));
+    });
+
+    // If initial connect to Android socket failed
+    connect(androidIpcSocket_, &QTcpSocket::errorOccurred, this, [this] {
+        disconnect(androidIpcSocket_, &QTcpSocket::errorOccurred, this, nullptr);
+        if (connection_ == nullptr) {
+            assert(ipcServerPort_.has_value());
+            const auto message = tr("Failed to connect to TCP socket on %1: %2")
+                                     .arg(*ipcServerPort_)
+                                     .arg(androidIpcSocket_->errorString());
+            handleError(message);
+        }
+    });
+}
+
+bool IpcConnector::restart() noexcept
+{
+    // Restart is only valid for Android
+    assert(platform_ == core::Platform::Android);
+    if (platform_ != core::Platform::Android) {
+        return false;
+    }
+
+    // Invariant after configureConnection nulls androidIpcSocket_:
+    //   non-null  -> previous attempt failed before handoff; socket is ours,
+    //                clean it up.
+    //   null      -> socket was adopted by an IpcConnection (now deleted by
+    //                forceStop), we own nothing; just create a fresh one.
+    if (androidIpcSocket_) {
+        disconnect(androidIpcSocket_, nullptr, this, nullptr);
+        androidIpcSocket_->deleteLater();
+        androidIpcSocket_ = nullptr;
+    }
+
+    // connection_ was already nulled by doStop(force=true); nothing to do here.
+    isStarted_ = false;
+
+    initAndroidTcpSocket();
+
+    assert(ipcServerPort_.has_value());
+    androidIpcSocket_->connectToHost(QHostAddress::LocalHost, *ipcServerPort_);
+    isStarted_ = true;
+
+    return true;
 }
 
 bool IpcConnector::sendMessage(const QJsonObject &message) noexcept

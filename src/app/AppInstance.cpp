@@ -16,6 +16,8 @@ namespace qtiva::app {
 static constexpr int kLaunchTimeoutMs = 45000;
 /// Maximum time for graceful shutdown (close_app + IPC close + process exit).
 static constexpr int kCloseTimeoutMs = 10000;
+/// Delay before re-attempting Android IPC connection after a pre-handshake drop.
+static constexpr int kAndroidRetryDelayMs = 500;
 
 AppInstance::AppInstance(const QString &instanceId, core::LaunchInfo launchInfo,
                          QObject *parent) noexcept
@@ -223,6 +225,36 @@ void AppInstance::onAgentConnectionError(const QString &error) noexcept
 
     if (state_ == State::Starting || state_ == State::WaitingForAgent
         || state_ == State::WaitingForHandshake) {
+
+        // Android cold-start race: the host adb-server accepts our TCP
+        // connection immediately, but if the agent inside the AUT has not yet
+        // bound the abstract socket, adb closes the tunneled connection right
+        // after - which arrives here as "remote host closed". Retry on a
+        // delay; the launch-phase umbrella (launchTimer_) caps the total wait.
+        if (platform_ == core::Platform::Android && launchTimer_.isActive()) {
+            qCDebug(lcAppInstance) << "Android IPC dropped pre-handshake for" << instanceId_
+                                   << "- scheduling retry in" << kAndroidRetryDelayMs << "ms";
+            // De-escalate from Handshake back to WaitingForAgent: the previous
+            // TCP attempt is gone, we are again waiting for a fresh connect.
+            state_ = State::WaitingForAgent;
+            // The IpcConnection tied to the dropped socket will be cleaned up
+            // by the connector's own forceStop, which fires synchronously
+            // after this slot returns. The subsequent agentConnectionClosed
+            // signal will set ipcClosed_ = true; reset it so a later close()
+            // still drives a clean shutdown of the new connection.
+            QTimer::singleShot(kAndroidRetryDelayMs, this, [this]() {
+                if (state_ != State::WaitingForAgent || !launchTimer_.isActive()) {
+                    return;
+                }
+                ipcClosed_ = false;
+                if (!ipcConnector_->restart()) {
+                    qCWarning(lcAppInstance) << "IPC restart failed for" << instanceId_;
+                    onLaunchTimeout();
+                }
+            });
+            return;
+        }
+
         // Launch failure: agent never fully connected.
         launchTimer_.stop();
         ipcConnector_->forceStop();
