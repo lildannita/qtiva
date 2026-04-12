@@ -505,12 +505,13 @@ void ApplicationsPanel::onAppLaunchFailed(const QString &instanceId, const QStri
         pendingLaunches_.remove(instanceId);
     }
 
-    // Remove the row
     auto *row = runningRows_.value(instanceId, nullptr);
-    assert(row != nullptr);
-    runningRows_.remove(instanceId);
-    runningRowsLayout_->removeWidget(row);
-    row->deleteLater();
+    if (row) {
+        // Remove the row, if we created it before
+        runningRows_.remove(instanceId);
+        runningRowsLayout_->removeWidget(row);
+        row->deleteLater();
+    }
 
     updateRunningSection();
     updateTransitionState();
