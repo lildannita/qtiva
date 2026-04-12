@@ -335,7 +335,7 @@ void RecordController::onAppAgentMessage(const QString &instanceId, const QJsonO
 
 void RecordController::closeEvent(QCloseEvent *event)
 {
-    // Ignore closing by standard window button
     event->ignore();
+    onCancelClicked();
 }
 } // namespace qtiva::record
