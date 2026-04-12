@@ -146,16 +146,18 @@ void AppManager::wireInstance(const QString &instanceId, AppInstance *instance) 
     }
 }
 
-void AppManager::clearVerificationFramesExcept(const QString &instanceId) noexcept
+void AppManager::broadcastMessage(const QJsonObject &message,
+                                  std::optional<QString> exceptInstance) noexcept
 {
-    const auto clearMsg = QJsonObject{ { QLatin1String(ipc::key::kType),
-                                         QLatin1String(ipc::msg::kClearVerification) } };
-    const auto keys = instances_.keys();
-    for (const auto &id : keys) {
-        if (instanceId == id) {
+    for (auto it = instances_.keyValueBegin(), end = instances_.keyValueEnd(); it != end; ++it) {
+        if (exceptInstance.has_value() && it->first == *exceptInstance) {
             continue;
         }
-        sendMessage(id, clearMsg); // Ignore the failed message sending
+        auto *instance = it->second;
+        assert(instance != nullptr);
+        if (instance) {
+            instance->sendMessage(message); // Ignore the failed message sending
+        }
     }
 }
 

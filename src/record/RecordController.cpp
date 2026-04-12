@@ -7,7 +7,6 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QCloseEvent>
-#include <QLabel> // TODO: remove
 
 #include "ipc_protocol.hpp"
 #include "utils/result.hpp"
@@ -15,6 +14,7 @@
 #include "app/AppManager.hpp"
 #include "app/AppInstance.hpp"
 #include "record/ApplicationsPanel.hpp"
+#include "record/VerificationsPanel.hpp"
 #include "record/CommentsPanel.hpp"
 #include "record/Style.hpp"
 
@@ -53,37 +53,42 @@ RecordController::RecordController(core::Session session, QWidget *parent) noexc
     this->setWindowTitle(QStringLiteral("%1 | qtiva").arg(projectName));
     this->setWindowFlags(Qt::CustomizeWindowHint | Qt::WindowTitleHint);
     this->setWindowIcon(QIcon(":/icons/logo.svg"));
-    this->setMinimumWidth(style::dialogMinWidth());
+    this->setFixedWidth(style::dialogMinWidth());
     this->setStyleSheet(style::dialogStyleSheet());
 
-    // // ======== AppManager ========
+    // ======== AppManager ========
     connect(&appManager_, &app::AppManager::appCriticalError, this,
             [this](const QString &instanceId, const QString &error) {
                 pendingClose_ = PendingClose::CriticalError;
                 criticalErrorMessage_
                     = tr("'%1' encountered a critical error:\n%2").arg(instanceId, error);
-                // AppManager is already shutting down all instances.
+                // AppManager is already shutting down all instances
             });
     connect(&appManager_, &app::AppManager::allAppsClosed, this,
             &RecordController::onAllAppsClosed);
     connect(&appManager_, &app::AppManager::appAgentMessage, this,
             &RecordController::onAppAgentMessage);
+    connect(&appManager_, &app::AppManager::appClosed, this, [this](const QString &instanceId) {
+        if (verificationSourceInstanceId_ == instanceId) {
+            verificationSourceInstanceId_.clear();
+            verificationsPanel_->reset();
+        }
+    });
 
     // ======== Buttons ========
     auto *appsButton = initButton(this, tr("Applications"), ":/icons/apps.svg", true);
-    auto *verificationsButton
-        = initButton(this, tr("Verifications"), ":/icons/verification.svg", true);
-    auto *commentsButton = initButton(this, tr("Comments"), ":/icons/comment.svg", true);
-    auto *completeButton = initButton(this, tr("Complete"), ":/icons/complete.svg");
+    verificationsButton_ = initButton(this, tr("Verifications"), ":/icons/verification.svg", true);
+    commentsButton_ = initButton(this, tr("Comments"), ":/icons/comment.svg", true);
+    completeButton_ = initButton(this, tr("Complete"), ":/icons/complete.svg");
     auto *cancelButton = initButton(this, tr("Cancel"), ":/icons/cancel.svg");
     panelGroup_ = new QButtonGroup(this); // Exclusive button group for panel switching
     panelGroup_->setExclusive(false); // Allow unchecking (to hide all panels)
     panelGroup_->addButton(appsButton, 0);
-    panelGroup_->addButton(verificationsButton, 1);
-    panelGroup_->addButton(commentsButton, 2);
+    panelGroup_->addButton(verificationsButton_, 1);
+    panelGroup_->addButton(commentsButton_, 2);
 
     connect(panelGroup_, &QButtonGroup::idToggled, this, &RecordController::onPanelButtonToggled);
-    connect(completeButton, &QToolButton::clicked, this, &RecordController::onCompleteClicked);
+    connect(completeButton_, &QToolButton::clicked, this, &RecordController::onCompleteClicked);
     connect(cancelButton, &QToolButton::clicked, this, &RecordController::onCancelClicked);
 
     auto *buttons = new QWidget(this);
@@ -92,23 +97,28 @@ RecordController::RecordController(core::Session session, QWidget *parent) noexc
     const auto spacing = style::formSpacing();
     buttonsLayout->setSpacing(spacing);
     buttonsLayout->addWidget(appsButton);
-    buttonsLayout->addWidget(verificationsButton);
-    buttonsLayout->addWidget(commentsButton);
+    buttonsLayout->addWidget(verificationsButton_);
+    buttonsLayout->addWidget(commentsButton_);
     buttonsLayout->addWidget(initSeparator(this));
-    buttonsLayout->addWidget(completeButton);
+    buttonsLayout->addWidget(completeButton_);
     buttonsLayout->addWidget(cancelButton);
 
     // ======== Panels ========
     panelStack_ = new utils::QtivaStackWidget(this);
-    applicationsPanel_ = new ApplicationsPanel(appManager_, recordData_, session_, panelStack_);
-    // TODO: Create VerificationsPanel
-    auto *verificationsPlaceholder
-        = new QLabel(tr("Select the Verifications tab to begin."), panelStack_);
-    verificationsPlaceholder->setAlignment(Qt::AlignCenter);
-    commentsPanel_ = new CommentsPanel(recordData_, panelStack_);
 
+    applicationsPanel_ = new ApplicationsPanel(appManager_, recordData_, session_, panelStack_);
+    connect(applicationsPanel_, &ApplicationsPanel::transitionStateChanged, this,
+            [this](bool hasTransitioning) {
+                verificationsButton_->setEnabled(!hasTransitioning);
+                commentsButton_->setEnabled(!hasTransitioning);
+                completeButton_->setEnabled(!hasTransitioning);
+            });
     panelStack_->addWidget(applicationsPanel_);
-    panelStack_->addWidget(verificationsPlaceholder);
+
+    verificationsPanel_ = new VerificationsPanel(appManager_, recordData_, panelStack_);
+    panelStack_->addWidget(verificationsPanel_);
+
+    commentsPanel_ = new CommentsPanel(recordData_, panelStack_);
     panelStack_->addWidget(commentsPanel_);
 
     panelWidget_ = new QWidget(this);
@@ -136,7 +146,9 @@ RecordController::RecordController(core::Session session, QWidget *parent) noexc
 
 void RecordController::onPanelButtonToggled(int id, bool checked) noexcept
 {
+    const auto wasVerificationActive = verificationModeActive_;
     const auto buttons = panelGroup_->buttons();
+
     if (checked) {
         // Uncheck other buttons manually (non-exclusive group)
         for (auto *btn : buttons) {
@@ -147,6 +159,9 @@ void RecordController::onPanelButtonToggled(int id, bool checked) noexcept
 
         panelStack_->setCurrentIndex(id);
         panelWidget_->setVisible(true);
+
+        // Track verification mode (index 1 = Verifications panel)
+        verificationModeActive_ = (id == 1);
     }
     else {
         // Check if any button is still checked
@@ -160,6 +175,25 @@ void RecordController::onPanelButtonToggled(int id, bool checked) noexcept
         if (!anyChecked) {
             panelWidget_->setVisible(false);
         }
+
+        // Track verification mode (index 1 = Verifications panel)
+        if (id == 1) {
+            verificationModeActive_ = false;
+        }
+    }
+
+    // Send mode change to all agents when verification mode toggles.
+    if (verificationModeActive_ != wasVerificationActive) {
+        const auto modeMsg
+            = QJsonObject{ { QLatin1String(ipc::key::kType), QLatin1String(ipc::msg::kSetMode) },
+                           { QLatin1String(ipc::key::kMode),
+                             QLatin1String(verificationModeActive_ ? ipc::mode::kVerification
+                                                                   : ipc::mode::kRecord) } };
+        appManager_.broadcastMessage(modeMsg, std::nullopt);
+        if (!verificationModeActive_) {
+            verificationSourceInstanceId_.clear();
+            verificationsPanel_->reset();
+        }
     }
 
     this->adjustSize();
@@ -169,6 +203,11 @@ void RecordController::onCompleteClicked() noexcept
 {
     if (pendingClose_ == PendingClose::CriticalError) {
         // Shutdown already in progress
+        return;
+    }
+
+    if (applicationsPanel_ && applicationsPanel_->hasTransitioning()) {
+        // Should not happen since button is disabled, but safety check
         return;
     }
 
@@ -270,11 +309,24 @@ void RecordController::onAppAgentMessage(const QString &instanceId, const QJsonO
         applicationsPanel_->tryToSwitchActiveInstance(instanceId);
     }
     else if (type == QLatin1String(ipc::msg::kVerificationData)) {
-        // TODO: send to verification panel (if active)
-        // appManager_.clearVerificationFramesExcept(instanceId);
+        if (verificationModeActive_) {
+            if (instanceId != verificationSourceInstanceId_) {
+                const auto clearMsg
+                    = QJsonObject{ { QLatin1String(ipc::key::kType),
+                                     QLatin1String(ipc::msg::kClearVerification) } };
+                appManager_.broadcastMessage(clearMsg, instanceId);
+                verificationSourceInstanceId_ = instanceId;
+            }
+            verificationsPanel_->setVerificationData(instanceId, msg);
+        }
     }
     else if (type == QLatin1String(ipc::msg::kVerificationProperties)) {
-        // TODO: update properties in verification panel
+        if (verificationModeActive_) {
+            assert(instanceId == verificationSourceInstanceId_);
+            if (instanceId == verificationSourceInstanceId_) {
+                verificationsPanel_->updateProperties(msg);
+            }
+        }
     }
     else {
         Q_UNIMPLEMENTED();

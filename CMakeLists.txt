@@ -56,6 +56,7 @@ set(qtiva_MOC_HEADERS
     src/record/RecordController.hpp
     src/record/ApplicationsPanel.hpp
     src/record/RunningAppRow.hpp
+    src/record/VerificationsPanel.hpp
     src/record/CommentsPanel.hpp
     src/utils/QtivaStackWidget.hpp
 )
@@ -72,6 +73,7 @@ set(qtiva_SOURCES
     src/record/RecordController.cpp
     src/record/ApplicationsPanel.cpp
     src/record/RunningAppRow.cpp
+    src/record/VerificationsPanel.cpp
     src/record/CommentsPanel.cpp
     src/CoreError.cpp
     src/main.cpp

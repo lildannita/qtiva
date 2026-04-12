@@ -45,8 +45,9 @@ public:
     /// @return true if the message was delivered to the IPC layer,
     ///         false if the instance was not found or not running.
     bool sendMessage(const QString &instanceId, const QJsonObject &message) noexcept;
-    /// Send message to all instances (except specified) to clean their verification frames.
-    void clearVerificationFramesExcept(const QString &instanceId) noexcept;
+    /// Broadcast a JSON message to all running instances.
+    void broadcastMessage(const QJsonObject &message,
+                          std::optional<QString> exceptInstance) noexcept;
 
     /// Check if an instance ID is already in use.
     bool isInstanceIdUsed(const QString &instanceId) const noexcept;

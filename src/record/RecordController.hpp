@@ -19,6 +19,7 @@ class QtivaStackWidget;
 namespace qtiva::record {
 class ApplicationsPanel;
 class CommentsPanel;
+class VerificationsPanel;
 
 class RecordController : public QDialog {
     Q_OBJECT
@@ -43,9 +44,16 @@ private:
     enum class PendingClose { None, Complete, Cancel, CriticalError };
     PendingClose pendingClose_ = PendingClose::None;
     QString criticalErrorMessage_;
+    bool verificationModeActive_ = false;
+    QString verificationSourceInstanceId_;
 
     ApplicationsPanel *applicationsPanel_ = nullptr;
+    VerificationsPanel *verificationsPanel_ = nullptr;
     CommentsPanel *commentsPanel_ = nullptr;
+
+    QToolButton *verificationsButton_ = nullptr;
+    QToolButton *commentsButton_ = nullptr;
+    QToolButton *completeButton_ = nullptr;
 
     QButtonGroup *panelGroup_ = nullptr;
     QWidget *panelWidget_ = nullptr;
