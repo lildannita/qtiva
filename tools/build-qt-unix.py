@@ -67,6 +67,7 @@ INSTALL_QT_ANDROID_SUFFIX_DIRNAME: Final[str] = "-Android"
 
 # --- Module lists -------------------------------------------------------------
 QT5_MODULES_LIST: Final[Tuple[str, ...]] = (
+    "qtandroidextras",
     "qtbase",
     "qtdeclarative",
     "qtgraphicaleffects",
