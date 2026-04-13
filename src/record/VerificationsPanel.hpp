@@ -10,7 +10,6 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 class QSortFilterProxyModel;
-class QStackedWidget;
 class QStandardItemModel;
 class QTreeView;
 class QTableView;
@@ -19,6 +18,10 @@ QT_END_NAMESPACE
 namespace qtiva::app {
 class AppManager;
 } // namespace qtiva::app
+
+namespace qtiva::utils {
+class QtivaStackWidget;
+}
 
 namespace qtiva::record {
 /// Panel for inspecting GUI element properties and adding verification steps
@@ -38,7 +41,6 @@ public:
                                 QWidget *parent = nullptr) noexcept;
 
     /// Populate the tree and properties from a kVerificationData message.
-    /// Switches from the placeholder to the main UI.
     void setVerificationData(const QString &instanceId, const QJsonObject &msg) noexcept;
 
     /// Update only the properties table from a kVerificationProperties message.
@@ -47,9 +49,47 @@ public:
     /// Reset to the placeholder state (e.g. source app closed, mode switched).
     void reset() noexcept;
 
+private slots:
+    void onTreeItemClicked(const QModelIndex &index) noexcept;
+    void onPropertiesRowClicked(const QModelIndex &index) noexcept;
+    void onAcceptClicked() noexcept;
+
 private:
+    enum TreeDataRole {
+        PathRole = Qt::UserRole,
+        AddressRole,
+        ClassNameRole,
+        ObjectNameRole,
+    };
+
     app::AppManager &appManager_;
     core::RecordData &recordData_;
-};
 
+    utils::QtivaStackWidget *mainStack_ = nullptr;
+
+    // Page 0: placeholder
+    QLabel *placeholderLabel_ = nullptr;
+
+    // Page 1: main verification UI
+    QTreeView *treeView_ = nullptr;
+    QStandardItemModel *treeModel_ = nullptr;
+    QLineEdit *filterEdit_ = nullptr;
+    QTableView *propsTableView_ = nullptr;
+    QStandardItemModel *propsModel_ = nullptr;
+    QSortFilterProxyModel *propsProxy_ = nullptr;
+    QPushButton *selectAllButton_ = nullptr;
+    QPushButton *clearSelectionButton_ = nullptr;
+    QPushButton *acceptButton_ = nullptr;
+
+    // State: which app/element is currently being inspected.
+    QString currentInstanceId_;
+    QString currentElementPath_;
+
+    // Just for init manual resizing of first column
+    bool propsColumnsInitialized_ = false;
+
+    void handleMassiveSelection(bool isSelected) noexcept;
+    void populateTree(const QJsonArray &elements) noexcept;
+    void populateProperties(const QJsonObject &properties) noexcept;
+};
 } // namespace qtiva::record
