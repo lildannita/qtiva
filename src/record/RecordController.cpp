@@ -1,7 +1,6 @@
 #include "RecordController.hpp"
 
 #include <QButtonGroup>
-#include <QFrame>
 #include <QHBoxLayout>
 #include <QMessageBox>
 #include <QToolButton>
@@ -19,14 +18,6 @@
 #include "record/Style.hpp"
 
 namespace {
-QFrame *initSeparator(QWidget *parent, bool isHorizontal = false) noexcept
-{
-    auto *separator = new QFrame(parent);
-    separator->setFrameShape(isHorizontal ? QFrame::HLine : QFrame::VLine);
-    separator->setFrameShadow(QFrame::Plain);
-    return separator;
-}
-
 QToolButton *initButton(QWidget *dlg, const QString &text, const QString &iconPath,
                         bool checkable = false) noexcept
 {
@@ -99,7 +90,7 @@ RecordController::RecordController(core::Session session, QWidget *parent) noexc
     buttonsLayout->addWidget(appsButton);
     buttonsLayout->addWidget(verificationsButton_);
     buttonsLayout->addWidget(commentsButton_);
-    buttonsLayout->addWidget(initSeparator(this));
+    buttonsLayout->addWidget(style::initSeparator(this));
     buttonsLayout->addWidget(completeButton_);
     buttonsLayout->addWidget(cancelButton);
 
@@ -125,7 +116,7 @@ RecordController::RecordController(core::Session session, QWidget *parent) noexc
     auto *panelLayout = new QVBoxLayout(panelWidget_);
     panelLayout->setContentsMargins(0, 0, 0, 0);
     panelLayout->setSpacing(0);
-    panelLayout->addWidget(initSeparator(this, true));
+    panelLayout->addWidget(style::initSeparator(this, true));
     panelLayout->addWidget(panelStack_);
 
     // Initially hide panel stack (no panel selected)

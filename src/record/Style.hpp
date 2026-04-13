@@ -4,8 +4,18 @@
 #include <QFontMetrics>
 #include <QPalette>
 #include <QString>
+#include <QFrame>
 
 namespace qtiva::record::style {
+/// Thin separator initializer.
+inline QFrame *initSeparator(QWidget *parent, bool isHorizontal = false) noexcept
+{
+    auto *separator = new QFrame(parent);
+    separator->setFrameShape(isHorizontal ? QFrame::HLine : QFrame::VLine);
+    separator->setFrameShadow(QFrame::Plain);
+    return separator;
+}
+
 /// Base unit derived from the default font height.
 inline int baseUnit() noexcept
 {

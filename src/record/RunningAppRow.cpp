@@ -1,6 +1,5 @@
 #include "RunningAppRow.hpp"
 
-#include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPainter>
@@ -12,14 +11,6 @@
 namespace {
 static constexpr int kSpinnerPage = 0;
 static constexpr int kButtonPage = 1;
-
-QFrame *createRowSeparator(QWidget *parent) noexcept
-{
-    auto *sep = new QFrame(parent);
-    sep->setFrameShape(QFrame::VLine);
-    sep->setFrameShadow(QFrame::Plain);
-    return sep;
-}
 
 QToolButton *createIconButton(const QString &iconPath, const QString &tooltip,
                               QWidget *parent) noexcept
@@ -89,22 +80,22 @@ RunningAppRow::RunningAppRow(const QString &instanceId, const QString &appId,
     activeIcon_->setAlignment(Qt::AlignCenter);
     activeIcon_->setPixmap(QPixmap()); // initially empty
     row->addWidget(activeIcon_);
-    row->addWidget(createRowSeparator(this));
+    row->addWidget(style::initSeparator(this));
 
     // --- Instance ID ---
     instanceIdLabel_ = createTextCell(instanceId, tr("Instance ID"), cellWidth, this);
     row->addWidget(instanceIdLabel_);
-    row->addWidget(createRowSeparator(this));
+    row->addWidget(style::initSeparator(this));
 
     // --- App ID ---
     appIdLabel_ = createTextCell(appId, tr("App ID"), cellWidth, this);
     row->addWidget(appIdLabel_);
-    row->addWidget(createRowSeparator(this));
+    row->addWidget(style::initSeparator(this));
 
     // --- Profile ---
     profileLabel_ = createTextCell(profileKey, tr("Profile"), cellWidth, this);
     row->addWidget(profileLabel_);
-    row->addWidget(createRowSeparator(this));
+    row->addWidget(style::initSeparator(this));
 
     // --- Platform icon ---
     platformIconLabel_ = new QLabel(this);
@@ -112,7 +103,7 @@ RunningAppRow::RunningAppRow(const QString &instanceId, const QString &appId,
     platformIconLabel_->setAlignment(Qt::AlignCenter);
     platformIconLabel_->setPixmap(QIcon(platformIconPath).pixmap(tinyIcon, tinyIcon));
     row->addWidget(platformIconLabel_);
-    row->addWidget(createRowSeparator(this));
+    row->addWidget(style::initSeparator(this));
 
     // --- Play/Pause area ---
     playPauseStack_ = new QStackedWidget(this);
@@ -137,7 +128,7 @@ RunningAppRow::RunningAppRow(const QString &instanceId, const QString &appId,
     });
 
     row->addWidget(playPauseStack_);
-    row->addWidget(createRowSeparator(this));
+    row->addWidget(style::initSeparator(this));
 
     // --- Close area ---
     closeStack_ = new QStackedWidget(this);
