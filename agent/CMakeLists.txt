@@ -6,10 +6,14 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+set(CMAKE_AUTOMOC OFF)
+set(CMAKE_AUTOUIC OFF)
+set(CMAKE_AUTORCC OFF)
+
 # By default hiding all symbols
 set(CMAKE_C_VISIBILITY_PRESET hidden)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
-set(CMAKE_VISIBILITY_INLINES_HIDDEN true)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 foreach(CFG IN ITEMS DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
@@ -33,28 +37,6 @@ if(NOT Qt6_FOUND)
     )
 endif()
 
-if(Qt6_FOUND)
-    set(QT_VERSION_MAJOR 6)
-    message(STATUS "Found Qt 6 (${Qt6_VERSION})")
-    find_package(Qt6 REQUIRED CONFIG
-        PATHS "${CMAKE_PREFIX_PATH}"
-        NO_DEFAULT_PATH
-        COMPONENTS Core Widgets Quick
-    )
-    set(_QT_VERSION "${Qt6_VERSION}")
-elseif(Qt5_FOUND)
-    set(QT_VERSION_MAJOR 5)
-    message(STATUS "Found Qt 5 (${Qt5_VERSION})")
-    find_package(Qt5 5.15 REQUIRED CONFIG
-        PATHS "${CMAKE_PREFIX_PATH}"
-        NO_DEFAULT_PATH
-        COMPONENTS Core Widgets Quick
-    )
-    set(_QT_VERSION "${Qt5_VERSION}")
-else()
-    message(FATAL_ERROR "Qt not found")
-endif()
-
 # Platform
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(_PLATFORM "linux")
@@ -66,6 +48,38 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Android")
     set(_PLATFORM "android")
 else()
     message(FATAL_ERROR "Unsupported platform: ${CMAKE_SYSTEM_NAME}")
+endif()
+
+set(IS_ANDROID_QT5 OFF)
+
+if(Qt6_FOUND)
+    set(QT_VERSION_MAJOR 6)
+    message(STATUS "Found Qt 6 (${Qt6_VERSION})")
+    find_package(Qt6 REQUIRED CONFIG
+        PATHS "${CMAKE_PREFIX_PATH}"
+        NO_DEFAULT_PATH
+        COMPONENTS Core Widgets Quick Network
+    )
+    set(_QT_VERSION "${Qt6_VERSION}")
+elseif(Qt5_FOUND)
+    set(QT_VERSION_MAJOR 5)
+    message(STATUS "Found Qt 5 (${Qt5_VERSION})")
+    find_package(Qt5 5.15 REQUIRED CONFIG
+        PATHS "${CMAKE_PREFIX_PATH}"
+        NO_DEFAULT_PATH
+        COMPONENTS Core Widgets Quick Network
+    )
+    if(_PLATFORM STREQUAL "android")
+        set(IS_ANDROID_QT5 ON)
+        find_package(Qt5 5.15 REQUIRED CONFIG
+            PATHS "${CMAKE_PREFIX_PATH}"
+            NO_DEFAULT_PATH
+            COMPONENTS AndroidExtras
+        )
+    endif()
+    set(_QT_VERSION "${Qt5_VERSION}")
+else()
+    message(FATAL_ERROR "Qt not found")
 endif()
 
 # Architecture
@@ -94,10 +108,28 @@ set(_QT_TAG "qt${CMAKE_MATCH_1}${CMAKE_MATCH_2}")
 set(_LIB_SUFFIX "${_PLATFORM}-${_ARCH}-${_QT_TAG}")
 message(STATUS "Agent library suffix: ${_LIB_SUFFIX}")
 
+set(agent_MOC_HEADERS
+)
+set(agent_HEADERS
+)
+set(agent_SOURCES
+    probe/hooks.cpp
+)
+
+if(QT_VERSION_MAJOR EQUAL 6)
+    qt6_wrap_cpp(agent_GENERATED ${agent_MOC_HEADERS})
+elseif(QT_VERSION_MAJOR EQUAL 5)
+    qt5_wrap_cpp(agent_GENERATED ${agent_MOC_HEADERS})
+else()
+    message(FATAL_ERROR "Unknown Qt major version: ${QT_VERSION_MAJOR}")
+endif()
 
 # Agent shared library
 add_library(qtiva_agent SHARED
-    probe/hooks.cpp
+    ${agent_GENERATED}
+    ${agent_MOC_HEADERS}
+    ${agent_HEADERS}
+    ${agent_SOURCES}
 )
 
 target_link_libraries(qtiva_agent PRIVATE
@@ -105,14 +137,18 @@ target_link_libraries(qtiva_agent PRIVATE
     Qt${QT_VERSION_MAJOR}::CorePrivate # needed for <private/qhooks_p.h>
     Qt${QT_VERSION_MAJOR}::Widgets
     Qt${QT_VERSION_MAJOR}::Quick
+    Qt${QT_VERSION_MAJOR}::Network
 )
+if(IS_ANDROID_QT5)
+    target_link_libraries(qtiva_agent PRIVATE Qt5::AndroidExtras)
+endif()
 
 # Output: [lib]qtiva-agent.{ext} (platform/arch/Qt version is encoded in the
 # pack directory name, not the library name)
 set_target_properties(qtiva_agent PROPERTIES
     OUTPUT_NAME "qtiva-agent"
 )
-# Qt5 Android appends _<ABI> to SUFFIX - override it
-if(_PLATFORM STREQUAL "android" AND QT_VERSION_MAJOR EQUAL 5)
+if(IS_ANDROID_QT5)
+    # Qt5 Android appends _<ABI> to SUFFIX - override it
     set_target_properties(qtiva_agent PROPERTIES SUFFIX ".so")
 endif()
