@@ -97,7 +97,7 @@ void AppInstance::run() noexcept
             }
         });
 
-        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        QProcessEnvironment env;
         const auto envRaw = desktopLaunchCommand_->env();
         const auto envLen = envRaw.size();
         for (size_t i = 0; i < envLen; i++) {

@@ -1,4 +1,4 @@
-use log::debug;
+use log::{debug, warn};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -67,13 +67,20 @@ impl LaunchCommand {
 // Linux
 // ==========================================================================
 
+const LINUX_LOADER_VARS: &[(&str, &str)] = &[
+    ("LD_PRELOAD", "QTIVA_ORIG_LD_PRELOAD"),
+    ("LD_LIBRARY_PATH", "QTIVA_ORIG_LD_LIBRARY_PATH"),
+];
+
 fn build_linux_launch(params: &LaunchParams) -> Result<LaunchCommand, PlatformError> {
     let agent_lib = params.pack.agent_lib_path();
     if !agent_lib.exists() {
         return Err(PlatformError::AgentNotFound(agent_lib));
     }
 
-    let mut env = params.env.clone();
+    // Base env: system + config (config overrides)
+    let mut env = assemble_base_env(params.env);
+    snapshot_loader_originals(env.clone(), LINUX_LOADER_VARS, &mut env);
 
     // LD_PRELOAD: inject the agent
     let agent_str = agent_lib.display().to_string();
@@ -120,13 +127,21 @@ fn build_linux_launch(params: &LaunchParams) -> Result<LaunchCommand, PlatformEr
 // macOS
 // ==========================================================================
 
+const MACOS_LOADER_VARS: &[(&str, &str)] = &[
+    ("DYLD_INSERT_LIBRARIES", "QTIVA_ORIG_DYLD_INSERT_LIBRARIES"),
+    ("DYLD_LIBRARY_PATH", "QTIVA_ORIG_DYLD_LIBRARY_PATH"),
+    ("DYLD_FRAMEWORK_PATH", "QTIVA_ORIG_DYLD_FRAMEWORK_PATH"),
+];
+
 fn build_macos_launch(params: &LaunchParams) -> Result<LaunchCommand, PlatformError> {
     let agent_lib = params.pack.agent_lib_path();
     if !agent_lib.exists() {
         return Err(PlatformError::AgentNotFound(agent_lib));
     }
 
-    let mut env = params.env.clone();
+    // Base env: system + config (config overrides)
+    let mut env = assemble_base_env(params.env);
+    snapshot_loader_originals(env.clone(), MACOS_LOADER_VARS, &mut env);
 
     // DYLD_INSERT_LIBRARIES: inject the agent
     let agent_str = agent_lib.display().to_string();
@@ -190,6 +205,44 @@ fn build_windows_launch(_params: &LaunchParams) -> Result<LaunchCommand, Platfor
 // Helpers
 // ==========================================================================
 
+// System env + config env
+fn assemble_base_env(config_env: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let mut env = BTreeMap::new();
+    for (k, v) in std::env::vars_os() {
+        match (k.into_string(), v.into_string()) {
+            (Ok(ks), Ok(vs)) => {
+                env.insert(ks, vs);
+            }
+            // TODO: non-utf values must be tested
+            (Ok(ks), Err(_)) => {
+                warn!("dropping non-UTF8 value for env var {ks}");
+            }
+            (Err(_), _) => {
+                warn!("dropping non-UTF8 env key");
+            }
+        }
+    }
+    for (k, v) in config_env {
+        env.insert(k.clone(), v.clone());
+    }
+    env
+}
+
+// Save original non-qtiva vars for backuping them by agent after injection
+fn snapshot_loader_originals(
+    source: BTreeMap<String, String>,
+    vars: &[(&str, &str)],
+    dest: &mut BTreeMap<String, String>,
+) {
+    for (name, orig_key) in vars {
+        if let Some(value) = source.get(*name) {
+            if !value.is_empty() {
+                dest.insert((*orig_key).into(), value.clone());
+            }
+        }
+    }
+}
+
 /// Prepend a value to a PATH-like environment variable (colon-separated on Unix).
 fn prepend_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str) {
     let separator = if cfg!(windows) { ";" } else { ":" };
@@ -203,7 +256,7 @@ fn prepend_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str) 
     }
 }
 
-/// Append a value to a PATH-like environment variable  (colon-separated on Unix).
+/// Append a value to a PATH-like environment variable (colon-separated on Unix).
 fn append_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str) {
     let separator = if cfg!(windows) { ";" } else { ":" };
     match env.get(key) {
@@ -292,6 +345,7 @@ fn set_agent_env(env: &mut BTreeMap<String, String>, params: &LaunchParams) {
         "QTIVA_LAUNCH_MODE".into(),
         params.launch_mode.as_ref().into(),
     );
+    // TODO: remove, if we will not use it in agent
     env.insert("QTIVA_APP_ID".into(), params.app_id.into());
 }
 
@@ -406,7 +460,7 @@ mod tests {
 
     #[test]
     fn preload_asan_not_first() {
-        // ASan is present but NOT the first entry — agent goes first
+        // ASan is present but NOT the first entry - agent goes first
         let mut env = BTreeMap::new();
         env.insert(
             "LD_PRELOAD".into(),
@@ -417,6 +471,65 @@ mod tests {
             env["LD_PRELOAD"],
             "/agent.so:/user/lib.so:/usr/lib/libasan.so.8"
         );
+    }
+
+    #[test]
+    fn base_env_merges_system_and_config() {
+        let base = assemble_base_env(&BTreeMap::new());
+        if let Some(system_path) = std::env::var_os("PATH").and_then(|v| v.into_string().ok()) {
+            assert_eq!(base.get("PATH"), Some(&system_path));
+        }
+
+        let mut config = BTreeMap::new();
+        config.insert("PATH".into(), "/override".into());
+        let base = assemble_base_env(&config);
+        assert_eq!(base["PATH"], "/override");
+    }
+
+    #[test]
+    fn base_env_config_wins_on_conflict() {
+        // Pick an env key that definitely exists in system env, override it
+        let mut config = BTreeMap::new();
+        config.insert("HOME".into(), "/custom/home".into());
+        let base = assemble_base_env(&config);
+        assert_eq!(base["HOME"], "/custom/home");
+    }
+
+    #[test]
+    fn snapshot_saves_nonempty() {
+        let mut env = BTreeMap::new();
+        env.insert("LD_PRELOAD".into(), "/existing.so".into());
+        snapshot_loader_originals(env.clone(), LINUX_LOADER_VARS, &mut env);
+        assert_eq!(env["QTIVA_ORIG_LD_PRELOAD"], "/existing.so");
+        // LD_LIBRARY_PATH was absent - no QTIVA_ORIG key for it
+        assert!(!env.contains_key("QTIVA_ORIG_LD_LIBRARY_PATH"));
+    }
+
+    #[test]
+    fn snapshot_skips_empty() {
+        let mut env = BTreeMap::new();
+        env.insert("LD_PRELOAD".into(), "".into());
+        snapshot_loader_originals(env.clone(), LINUX_LOADER_VARS, &mut env);
+        assert!(!env.contains_key("QTIVA_ORIG_LD_PRELOAD"));
+    }
+
+    #[test]
+    fn snapshot_skips_missing() {
+        let mut env = BTreeMap::new();
+        snapshot_loader_originals(env.clone(), LINUX_LOADER_VARS, &mut env);
+        assert!(!env.contains_key("QTIVA_ORIG_LD_PRELOAD"));
+        assert!(!env.contains_key("QTIVA_ORIG_LD_LIBRARY_PATH"));
+    }
+
+    #[test]
+    fn snapshot_macos_vars() {
+        let mut env = BTreeMap::new();
+        env.insert("DYLD_INSERT_LIBRARIES".into(), "/existing.dylib".into());
+        env.insert("DYLD_FRAMEWORK_PATH".into(), "/Frameworks".into());
+        snapshot_loader_originals(env.clone(), MACOS_LOADER_VARS, &mut env);
+        assert_eq!(env["QTIVA_ORIG_DYLD_INSERT_LIBRARIES"], "/existing.dylib");
+        assert_eq!(env["QTIVA_ORIG_DYLD_FRAMEWORK_PATH"], "/Frameworks");
+        assert!(!env.contains_key("QTIVA_ORIG_DYLD_LIBRARY_PATH"));
     }
 
     #[test]
