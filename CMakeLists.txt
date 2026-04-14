@@ -94,6 +94,7 @@ set(qtiva_RESOURCES
     resources/macos.svg
     resources/windows.svg
     resources/android.svg
+    resources/warning.svg
 )
 
 qt6_wrap_cpp(qtiva_GENERATED ${qtiva_MOC_HEADERS})

@@ -110,7 +110,9 @@ private:
     QComboBox *profileCombo_ = nullptr;
     QLineEdit *instanceIdEdit_ = nullptr;
     QPushButton *launchButton_ = nullptr;
+    QWidget *warningContainer_ = nullptr;
     QLabel *warningLabel_ = nullptr;
+    QLabel *warningHelpIcon_ = nullptr;
 
     // --- Lower section: running apps ---
     QWidget *runningSection_ = nullptr;

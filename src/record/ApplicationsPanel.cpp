@@ -185,13 +185,28 @@ ApplicationsPanel::ApplicationsPanel(app::AppManager &appManager, core::RecordDa
     launchButton_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::MinimumExpanding);
     grid->addWidget(launchButton_, 0, 1, 2, 1);
 
-    // A3+B3: Warning label
-    warningLabel_ = new QLabel(launchControls);
-    warningLabel_->setWordWrap(true);
+    // A3+B3: Warning row (static label + help icon with detailed tooltip)
+    warningContainer_ = new QWidget(launchControls);
+    auto *warningLayout = new QHBoxLayout(warningContainer_);
+    warningLayout->setContentsMargins(0, 0, 0, 0);
+    warningLayout->setSpacing(style::compactSpacing());
+
+    warningLabel_ = new QLabel(tr("Previous launch with this profile failed"), warningContainer_);
     warningLabel_->setStyleSheet(
         QStringLiteral("QLabel { color: %1; }").arg(style::color::error().name()));
-    warningLabel_->setVisible(false);
-    grid->addWidget(warningLabel_, 2, 0, 1, 2);
+
+    warningHelpIcon_ = new QLabel(warningContainer_);
+    const auto helpIconSize = style::tinyIconSize();
+    warningHelpIcon_->setFixedSize(helpIconSize, helpIconSize);
+    warningHelpIcon_->setPixmap(
+        QIcon(QStringLiteral(":/icons/warning.svg")).pixmap(helpIconSize, helpIconSize));
+    warningHelpIcon_->setCursor(Qt::WhatsThisCursor);
+    warningLayout->addWidget(warningLabel_);
+    warningLayout->addWidget(warningHelpIcon_);
+    warningLayout->addStretch();
+
+    warningContainer_->setVisible(false);
+    grid->addWidget(warningContainer_, 2, 0, 1, 2);
 
     grid->setColumnStretch(0, 1);
     launchStack_->addWidget(launchControls);
@@ -625,22 +640,21 @@ void ApplicationsPanel::updateWarningDisplay() noexcept
     const auto profileKey = currentProfileKey();
 
     if (appId.isEmpty() || profileKey.isEmpty()) {
-        warningLabel_->setVisible(false);
-        // updateGeometry();
+        warningContainer_->setVisible(false);
+        warningHelpIcon_->setToolTip(QString());
         return;
     }
 
     const auto wKey = warningKey(appId, profileKey);
     auto it = profileWarnings_.find(wKey);
     if (it != profileWarnings_.end()) {
-        warningLabel_->setText(
-            tr("Warning: previous launch with this profile failed:\n%1").arg(*it));
-        warningLabel_->setVisible(true);
+        warningHelpIcon_->setToolTip(it->toHtmlEscaped());
+        warningContainer_->setVisible(true);
     }
     else {
-        warningLabel_->setVisible(false);
+        warningContainer_->setVisible(false);
+        warningHelpIcon_->setToolTip(QString());
     }
-    // updateGeometry();
 }
 
 void ApplicationsPanel::updateProfileWarningColors() noexcept
