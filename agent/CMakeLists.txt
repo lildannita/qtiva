@@ -109,10 +109,19 @@ set(_LIB_SUFFIX "${_PLATFORM}-${_ARCH}-${_QT_TAG}")
 message(STATUS "Agent library suffix: ${_LIB_SUFFIX}")
 
 set(agent_MOC_HEADERS
+    probe/Agent.hpp
+    probe/AgentInitializer.hpp
 )
 set(agent_HEADERS
+    ${CMAKE_CURRENT_SOURCE_DIR}/../common/ipc_protocol.hpp
+    probe/AgentGuard.hpp
+    probe/Watchdog.hpp
 )
 set(agent_SOURCES
+    probe/AgentInitializer.cpp
+    probe/AgentGuard.cpp
+    probe/Watchdog.cpp
+    probe/Agent.cpp
     probe/hooks.cpp
 )
 
@@ -152,3 +161,8 @@ if(IS_ANDROID_QT5)
     # Qt5 Android appends _<ABI> to SUFFIX - override it
     set_target_properties(qtiva_agent PROPERTIES SUFFIX ".so")
 endif()
+
+target_include_directories(qtiva_agent PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../common
+)

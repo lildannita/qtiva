@@ -1,67 +1,65 @@
 #include <QCoreApplication>
 #include <QLoggingCategory>
-#include <QQuickItem>
-#include <QWidget>
-
 #include <private/qhooks_p.h>
-#include <iostream>
+
+#include "Agent.hpp"
+#include "AgentInitializer.hpp"
+#include "Watchdog.hpp"
 
 Q_LOGGING_CATEGORY(lcAgent, "qtiva.agent")
 
-static void (*next_startupHook)() = nullptr;
-static void (*next_objectAddedHook)(QObject *) = nullptr;
-static void (*next_objectRemovedHook)(QObject *) = nullptr;
+static void (*qtivaNextStartupHook)() = nullptr;
+static void (*qtivaNextObjectAddedHook)(QObject *) = nullptr;
+static void (*qtivaNextObjectRemovedHook)(QObject *) = nullptr;
 
-extern "C" Q_DECL_EXPORT void startupHook()
+extern "C" Q_DECL_EXPORT void qtivaStartupHook()
 {
-    std::cout << "Startup hook called." << std::endl;
-    if (next_startupHook != nullptr) {
-        next_startupHook();
+    qtiva::agent::Watchdog::markQAppAlive();
+
+    qtiva::agent::Agent::startup();
+    new qtiva::agent::AgentInitializer();
+    if (qtivaNextStartupHook != nullptr) {
+        qtivaNextStartupHook();
     }
 }
 
-extern "C" Q_DECL_EXPORT void objectAddedHook(QObject *obj)
+extern "C" Q_DECL_EXPORT void qtivaObjectAddedHook(QObject *obj)
 {
-    std::cout << "AddQObject hook called: " << static_cast<void *>(obj) << std::endl;
-    if (next_objectAddedHook != nullptr) {
-        next_objectAddedHook(obj);
+    qtiva::agent::Agent::addObject(obj, true);
+    if (qtivaNextObjectAddedHook != nullptr) {
+        qtivaNextObjectAddedHook(obj);
     }
 }
 
-extern "C" Q_DECL_EXPORT void objectRemovedHook(QObject *obj)
+extern "C" Q_DECL_EXPORT void qtivaObjectRemovedHook(QObject *obj)
 {
-    std::cout << "RemoveQObject hook called: " << static_cast<void *>(obj) << std::endl;
-    if (next_objectRemovedHook != nullptr) {
-        next_objectRemovedHook(obj);
+    qtiva::agent::Agent::removeObject(obj);
+    if (qtivaNextObjectRemovedHook != nullptr) {
+        qtivaNextObjectRemovedHook(obj);
     }
 }
 
-static void internalHooksInstall()
+static void qtivaInternalHooksInstall()
 {
-    qCInfo(lcAgent) << "Agent loaded. Installing Qt hooks...";
-
-    qCDebug(lcAgent) << "QtWidgets meta:" << QWidget::staticMetaObject.className();
-    qCDebug(lcAgent) << "QtQuick meta:" << QQuickItem::staticMetaObject.className();
-
     Q_ASSERT(qtHookData[QHooks::HookDataVersion] >= 1);
     Q_ASSERT(qtHookData[QHooks::HookDataSize] >= 6);
 
-    next_startupHook = reinterpret_cast<QHooks::StartupCallback>(qtHookData[QHooks::Startup]);
-    next_objectAddedHook
+    qtivaNextStartupHook = reinterpret_cast<QHooks::StartupCallback>(qtHookData[QHooks::Startup]);
+    qtivaNextObjectAddedHook
         = reinterpret_cast<QHooks::AddQObjectCallback>(qtHookData[QHooks::AddQObject]);
-    next_objectRemovedHook
+    qtivaNextObjectRemovedHook
         = reinterpret_cast<QHooks::RemoveQObjectCallback>(qtHookData[QHooks::RemoveQObject]);
 
-    qtHookData[QHooks::Startup] = reinterpret_cast<quintptr>(&startupHook);
-    qtHookData[QHooks::AddQObject] = reinterpret_cast<quintptr>(&objectAddedHook);
-    qtHookData[QHooks::RemoveQObject] = reinterpret_cast<quintptr>(&objectRemovedHook);
+    qtHookData[QHooks::Startup] = reinterpret_cast<quintptr>(&qtivaStartupHook);
+    qtHookData[QHooks::AddQObject] = reinterpret_cast<quintptr>(&qtivaObjectAddedHook);
+    qtHookData[QHooks::RemoveQObject] = reinterpret_cast<quintptr>(&qtivaObjectRemovedHook);
 
-    qCInfo(lcAgent) << "Qt hooks installed.";
+    qCDebug(lcAgent) << "Qt hooks installed.";
 }
 
 static bool hooksInstalled()
 {
-    return qtHookData[QHooks::Startup] == reinterpret_cast<quintptr>(&startupHook);
+    return qtHookData[QHooks::Startup] == reinterpret_cast<quintptr>(&qtivaStartupHook);
 }
 
 static void installHooks()
@@ -69,6 +67,7 @@ static void installHooks()
     if (hooksInstalled()) {
         return;
     }
-    internalHooksInstall();
+    qtivaInternalHooksInstall();
+    qtiva::agent::Watchdog::start();
 }
 Q_COREAPP_STARTUP_FUNCTION(installHooks)

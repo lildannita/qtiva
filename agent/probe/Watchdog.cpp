@@ -20,13 +20,12 @@ void Watchdog::start() noexcept
     // Agent construction is broken, this watchdog must still fire
     std::thread([] {
         std::this_thread::sleep_for(std::chrono::milliseconds(kTimeoutMsec));
-        if (s_eventLoopAlive_.load(std::memory_order_acquire)) {
+        if (s_qAppAlive_.load(std::memory_order_acquire)) {
             return;
         }
         std::fprintf(stderr,
-                     "[qtiva-agent] FATAL: Qt event loop not observed within %d "
-                     "milliseconds of agent load. The AUT likely never calls "
-                     "QCoreApplication::exec(). Aborting.\n",
+                     "[qtiva-agent] FATAL: Qt event loop not observed within %d milliseconds of "
+                     "agent load. The AUT likely never calls QCoreApplication::exec(). Aborting.\n",
                      kTimeoutMsec);
         std::fflush(stderr);
         // _Exit bypasses atexit and static destructors on purpose - we do
@@ -35,8 +34,8 @@ void Watchdog::start() noexcept
     }).detach();
 }
 
-void Watchdog::markEventLoopAlive() noexcept
+void Watchdog::markQAppAlive() noexcept
 {
-    s_eventLoopAlive_.store(true, std::memory_order_release);
+    s_qAppAlive_.store(true, std::memory_order_release);
 }
 } // namespace qtiva::agent

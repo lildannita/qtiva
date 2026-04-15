@@ -7,7 +7,6 @@
 #include <cstdint>
 
 namespace qtiva::ipc {
-
 // ============================================================================
 // Wire format
 // ============================================================================
@@ -111,4 +110,15 @@ namespace mode {
     inline constexpr char kVerification[] = "verification";
 } // namespace mode
 
+namespace env {
+#ifdef Q_OS_LINUX
+    inline constexpr char kOrigLdPreload[] = "QTIVA_ORIG_LD_PRELOAD";
+    inline constexpr char kOrigLdLibraryPath[] = "QTIVA_ORIG_LD_LIBRARY_PATH";
+#elif Q_OS_MACOS
+    inline constexpr char kOrigDyldInsertLibs[] = "QTIVA_ORIG_DYLD_INSERT_LIBRARIES";
+    inline constexpr char kOrigDyldLibraryPath[] = "QTIVA_ORIG_DYLD_LIBRARY_PATH";
+    inline constexpr char kOrigDyldFrameworkPath[] = "QTIVA_ORIG_DYLD_FRAMEWORK_PATH";
+#endif
+    inline constexpr char kServerName[] = "QTIVA_IPC_SERVER_NAME";
+} // namespace env
 } // namespace qtiva::ipc

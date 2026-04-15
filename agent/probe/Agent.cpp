@@ -1,0 +1,486 @@
+#include "Agent.hpp"
+
+#include <QCoreApplication>
+#include <QGuiApplication>
+#include <QWindow>
+#include <QEvent>
+#include <QChildEvent>
+#include <QMetaObject>
+#include <QMetaMethod>
+#include <QThread>
+#include <QTimer>
+#include <QMutexLocker>
+#include <QRecursiveMutex>
+
+#include <private/qhooks_p.h>
+
+#include "AgentGuard.hpp"
+
+Q_LOGGING_CATEGORY(lcAgentProbe, "qtiva.agent.probe")
+
+namespace qtiva::agent {
+struct LilAgent {
+    LilAgent() = default;
+
+    std::vector<QObject *> objsAddedBeforeAgentInit;
+    bool hooksInstalled = false;
+    bool agentInitialized = false; // just for double check
+};
+Q_GLOBAL_STATIC(LilAgent, s_lilAgent)
+
+QAtomicPointer<Agent> Agent::s_agentInstance_ = QAtomicPointer<Agent>(nullptr);
+Q_GLOBAL_STATIC(QRecursiveMutex, s_mutex)
+
+static constexpr size_t kLoopDetectionCount = 100;
+
+Agent::Agent() noexcept
+    : QObject(nullptr)
+    , queueTimer_{ new QTimer(this) }
+{
+    Q_ASSERT(qApp != nullptr);
+    Q_ASSERT(thread() == qApp->thread());
+
+    queueTimer_->setSingleShot(false);
+    queueTimer_->setInterval(0);
+    connect(queueTimer_, &QTimer::timeout, this, &Agent::handleObjectsQueue);
+
+    // TODO: create objects for IPC connection
+}
+
+Agent::~Agent() noexcept
+{
+    Q_ASSERT(s_lilAgent()->agentInitialized);
+
+    qtHookData[QHooks::AddQObject] = 0;
+    qtHookData[QHooks::RemoveQObject] = 0;
+    qtHookData[QHooks::Startup] = 0;
+
+    s_lilAgent()->agentInitialized = false;
+    s_agentInstance_ = QAtomicPointer<Agent>(nullptr);
+}
+
+void Agent::harakiri() noexcept
+{
+    delete this;
+}
+
+void Agent::startup() noexcept
+{
+    Q_ASSERT(!s_lilAgent()->hooksInstalled);
+    s_lilAgent()->hooksInstalled = true;
+}
+
+Agent *Agent::instance() noexcept
+{
+    return s_agentInstance_.loadRelaxed();
+}
+
+bool Agent::initialized() noexcept
+{
+    Q_ASSERT(s_lilAgent()->agentInitialized || instance() == nullptr);
+    return instance() != nullptr;
+}
+
+void Agent::initializeAgent() noexcept
+{
+    Q_ASSERT(qApp != nullptr);
+    Q_ASSERT(!initialized());
+    Q_ASSERT(!s_lilAgent()->agentInitialized);
+
+    Agent *agent = nullptr;
+    {
+        AgentGuard guard;
+        agent = new Agent();
+    }
+
+    connect(qApp, &QCoreApplication::aboutToQuit, agent, &Agent::harakiri);
+    connect(qApp, &QCoreApplication::destroyed, agent, &Agent::harakiri);
+
+    {
+        QMutexLocker lock(s_mutex());
+
+        Q_ASSERT(instance() == nullptr);
+        s_agentInstance_ = QAtomicPointer<Agent>(agent);
+        s_lilAgent()->agentInitialized = true;
+
+        for (QObject *obj : s_lilAgent()->objsAddedBeforeAgentInit) {
+            addObject(obj, false);
+        }
+        s_lilAgent()->objsAddedBeforeAgentInit.clear();
+
+        agent->findObjectsFromAUTGui();
+    }
+
+    QMetaObject::invokeMethod(agent, "finishInitialization", Qt::QueuedConnection);
+}
+
+void Agent::finishInitialization() noexcept
+{
+    QCoreApplication::instance()->installEventFilter(this);
+    // TODO: install IPC connection + handshake (?)
+}
+
+bool Agent::isKnownObject(QObject *obj) const noexcept
+{
+    return obj != nullptr && knownObjects_.find(obj) != knownObjects_.end();
+}
+
+bool Agent::isInternalObject(QObject *obj) const noexcept
+{
+    if (obj == nullptr) {
+        return false;
+    }
+
+    std::set<QObject *> checked; // only for loop detection
+    size_t iteration = 0;
+    auto *current = obj;
+
+    do {
+        if (iteration > kLoopDetectionCount) {
+            // Seems like loop, so we break loop, if we already checked current object
+            if (checked.find(current) != checked.end()) {
+                return true;
+            }
+            checked.insert(current);
+        }
+        ++iteration;
+
+        if (current == this || (qstrncmp(current->metaObject()->className(), "qtiva::", 7) == 0)) {
+            return true;
+        }
+        current = current->parent();
+    } while (current);
+
+    return false;
+}
+
+bool Agent::isIgnoredObject(QObject *obj) const noexcept
+{
+    if (obj == nullptr) {
+        return false;
+    }
+
+    static const std::array<const char *, 1> ignoredClasses = {
+        "QWidgetWindow",
+    };
+
+    // TODO: может быть сделать как-то надежнее?
+    const char *objClassName = obj->metaObject()->className();
+    for (const char *ignoredClass : ignoredClasses) {
+        if (qstrcmp(objClassName, ignoredClass) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void Agent::introduceObjectAndItsChildren(QObject *obj) noexcept
+{
+    if (obj == nullptr) {
+        return;
+    }
+
+    QMutexLocker lock(s_mutex());
+    if (isKnownObject(obj)) {
+        return;
+    }
+
+    addObject(obj, false);
+    for (auto *childObj : obj->children()) {
+        introduceObjectAndItsChildren(childObj);
+    }
+}
+
+void Agent::findObjectsFromAUTGui() noexcept
+{
+    introduceObjectAndItsChildren(QCoreApplication::instance());
+
+    if (auto guiApp = qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
+        const auto windows = guiApp->allWindows();
+        for (auto *window : windows) {
+            introduceObjectAndItsChildren(window);
+        }
+    }
+}
+
+void Agent::addObject(QObject *obj, bool embryo) noexcept
+{
+    if (obj == nullptr) {
+        return;
+    }
+
+    QMutexLocker lock(s_mutex());
+
+    // Attempt to ignore qtiva::agent::Agent creation
+    if (AgentGuard::locked() && obj->thread() == QThread::currentThread()) {
+        return;
+    }
+    // Global static destroyed -> app closing -> ignore obj
+    if (s_lilAgent.isDestroyed()) {
+        return;
+    }
+    if (!initialized()) {
+        s_lilAgent()->objsAddedBeforeAgentInit.push_back(obj);
+        return;
+    }
+    if (instance()->isInternalObject(obj) || instance()->isKnownObject(obj)) {
+        return;
+    }
+
+    auto *parent = obj->parent();
+    if (parent && !instance()->isKnownObject(parent)) {
+        addObject(parent, embryo);
+    }
+    Q_ASSERT(!parent || instance()->isKnownObject(parent));
+
+    instance()->knownObjects_.insert(obj);
+
+    if (!embryo && parent && instance()->isObjectInCreationQueue(parent)) {
+        // If parent is not fully constructed we must put current object in the queue
+        embryo = true;
+    }
+
+    if (embryo) {
+        instance()->addObjectToQueue(obj, QueuedObject::Type::Create);
+    }
+    else {
+        instance()->explicitObjectCreation(obj);
+    }
+}
+
+void Agent::removeObject(QObject *obj) noexcept
+{
+    QMutexLocker lock(s_mutex());
+
+    if (!initialized()) {
+        if (!s_lilAgent()) {
+            return;
+        }
+
+        auto &beforeObjects = s_lilAgent()->objsAddedBeforeAgentInit;
+        beforeObjects.erase(std::remove(beforeObjects.begin(), beforeObjects.end(), obj),
+                            beforeObjects.end());
+        return;
+    }
+
+    bool successErase = instance()->knownObjects_.erase(obj);
+    if (!successErase) {
+        // If obj is not known, so it's maybe qtiva object -> additional check:
+        Q_ASSERT(!instance()->isObjectInCreationQueue(obj));
+        return;
+    }
+
+    instance()->removeObjectCreationFromQueue(obj);
+    Q_ASSERT(!instance()->isObjectInCreationQueue(obj));
+
+    if (instance()->thread() == QThread::currentThread()) {
+        emit instance() -> objectDestroyed(obj);
+    }
+    else {
+        instance()->addObjectToQueue(obj, QueuedObject::Type::Destroy);
+    }
+}
+
+void Agent::addObjectToQueue(QObject *obj, QueuedObject::Type type) noexcept
+{
+    Q_ASSERT(type != QueuedObject::Type::Create || !isObjectInCreationQueue(obj));
+    queuedObjects_.push_back({ obj, type });
+    notifyQueueTimer();
+}
+
+void Agent::removeObjectCreationFromQueue(QObject *obj) noexcept
+{
+    auto it = std::find_if(queuedObjects_.begin(), queuedObjects_.end(),
+                           [obj](const QueuedObject &qObj) {
+                               return qObj.obj == obj && qObj.type == QueuedObject::Create;
+                           });
+    if (it != queuedObjects_.end()) {
+        queuedObjects_.erase(it);
+    }
+}
+
+bool Agent::isObjectInCreationQueue(QObject *obj) const noexcept
+{
+    auto it = std::find_if(queuedObjects_.begin(), queuedObjects_.end(),
+                           [obj](const QueuedObject &qObj) {
+                               return qObj.obj == obj && qObj.type == QueuedObject::Create;
+                           });
+    return it != queuedObjects_.end();
+}
+
+void Agent::explicitObjectCreation(QObject *obj) noexcept
+{
+    assert(thread() == QThread::currentThread());
+
+    if (!isKnownObject(obj)) {
+        return;
+    }
+
+    if (isInternalObject(obj)) {
+        const auto successErase = knownObjects_.erase(obj);
+        Q_ASSERT(successErase == true);
+        return;
+    }
+
+    for (auto *parent = obj->parent(); parent != nullptr; parent = parent->parent()) {
+        if (!isKnownObject(parent)) {
+            addObject(parent, false);
+            break;
+        }
+    }
+    Q_ASSERT(!obj->parent() || isKnownObject(obj->parent()));
+
+    emit objectCreated(obj);
+}
+
+void Agent::notifyQueueTimer() noexcept
+{
+    if (queueTimer_->isActive()) {
+        return;
+    }
+
+    if (thread() == QThread::currentThread()) {
+        queueTimer_->start();
+    }
+    else {
+        static QMetaMethod startMethod;
+        if (startMethod.methodIndex() < 0) {
+            const auto methodIdx = QTimer::staticMetaObject.indexOfMethod("start()");
+            Q_ASSERT(methodIdx >= 0);
+            startMethod = QTimer::staticMetaObject.method(methodIdx);
+            Q_ASSERT(startMethod.methodIndex() >= 0);
+        }
+        startMethod.invoke(queueTimer_, Qt::QueuedConnection);
+    }
+}
+
+void Agent::handleObjectsQueue() noexcept
+{
+    QMutexLocker lock(s_mutex());
+    Q_ASSERT(thread() == QThread::currentThread());
+
+    const auto queuedObjects = queuedObjects_;
+    for (const auto &o : queuedObjects) {
+        switch (o.type) {
+        case QueuedObject::Create:
+            explicitObjectCreation(o.obj);
+            continue;
+        case QueuedObject::Destroy:
+            emit objectDestroyed(o.obj);
+            continue;
+        }
+        Q_UNREACHABLE();
+    }
+    queuedObjects_.clear();
+
+    const auto reparentedObjects = reparentedObjects_;
+    for (auto *obj : reparentedObjects_) {
+        if (!isKnownObject(obj)) {
+            continue;
+        }
+        else if (isInternalObject(obj)) {
+            removeObject(obj);
+        }
+        else {
+            emit objectReparented(obj);
+        }
+    }
+    reparentedObjects_.clear();
+}
+
+bool Agent::eventFilter(QObject *receiver, QEvent *event)
+{
+    if (AgentGuard::locked() && receiver->thread() == QThread::currentThread()) {
+        return QObject::eventFilter(receiver, event);
+    }
+
+    const auto eventType = event->type();
+
+    if (eventType == QEvent::ChildAdded || eventType == QEvent::ChildRemoved) {
+        auto *childEvent = static_cast<QChildEvent *>(event);
+        auto *childObj = childEvent->child();
+
+        QMutexLocker lock(s_mutex());
+        if (!isInternalObject(childObj) && childEvent->added()) {
+            if (!isKnownObject(childObj)) {
+                // This happens when we learn about a new object earlier than through the
+                // QHooks::AddQObject hook, because the QEvent::ChildAdded event is delivered
+                // before the hook is triggered.
+                addObject(childObj, true);
+            }
+            else if (!isObjectInCreationQueue(childObj)
+                     && !isObjectInCreationQueue(childObj->parent())
+                     && isKnownObject(childObj->parent())) {
+                // This happens when both the object and its new parent have already been
+                // initialized. In this case, we only need to update the object's position
+                // in the element tree.
+                reparentedObjects_.erase(
+                    std::remove(reparentedObjects_.begin(), reparentedObjects_.end(), childObj),
+                    reparentedObjects_.end());
+                emit objectReparented(childObj);
+            }
+            else if (!isKnownObject(childObj->parent())) {
+                // This happens when the object gets a new parent that was previously unknown
+                // to us. Therefore, we need to add the new parent and update the object's
+                // position in the element
+                addObject(childObj->parent(), false);
+                reparentedObjects_.push_back(childObj);
+                notifyQueueTimer();
+            }
+        }
+        else if (isKnownObject(childObj)) {
+            // For now, we cannot determine the final position of the object in the tree,
+            // so we postpone its processing.
+            reparentedObjects_.push_back(childObj);
+            notifyQueueTimer();
+        }
+    }
+
+    // Works only for QtWidgets
+    if (eventType == QEvent::ParentChange) {
+        QMutexLocker lock(s_mutex());
+        const auto parentIsKnown = isKnownObject(receiver->parent());
+        if (!isInternalObject(receiver) && isKnownObject(receiver) && parentIsKnown
+            && !isObjectInCreationQueue(receiver) && !isObjectInCreationQueue(receiver->parent())) {
+            // This happens when both the object and its new parent have already been
+            // initialized. In this case, we only need to update the object's position
+            // in the element tree.
+            reparentedObjects_.erase(
+                std::remove(reparentedObjects_.begin(), reparentedObjects_.end(), receiver),
+                reparentedObjects_.end());
+            emit objectReparented(receiver);
+        }
+        else if (!parentIsKnown) {
+            // This happens when the object gets a new parent that was previously unknown
+            // to us. Therefore, we need to add the new parent and update the object's
+            // position in the element tree.
+            addObject(receiver->parent(), false);
+            reparentedObjects_.push_back(receiver);
+            notifyQueueTimer();
+        }
+    }
+
+    /*
+     * If hook overriding is not installed, addObject/removeObject will not work either,
+     * so we have to build the element tree based on the received signals. In theory,
+     * this situation should not happen, but it may still be useful in the future,
+     * for example when writing unit tests.
+     */
+    if (!s_lilAgent()->hooksInstalled
+        // Events that have already been handled
+        && eventType != QEvent::ChildAdded && eventType != QEvent::ChildRemoved
+        && eventType != QEvent::ParentChange
+        // Signals emitted by destructors that are pointless to handle
+        && eventType != QEvent::Destroy
+        && eventType != QEvent::WinIdChange
+        // Do not process internal objects
+        && !isInternalObject(receiver)) {
+        QMutexLocker lock(s_mutex());
+        if (!isKnownObject(receiver)) {
+            introduceObjectAndItsChildren(receiver);
+        }
+    }
+
+    return QObject::eventFilter(receiver, event);
+}
+} // namespace qtiva::agent
