@@ -28,7 +28,7 @@ void restoreLoaderVar(const char *name, const char *origName) noexcept
 
 void restorePreInjectionEnv() noexcept
 {
-#if defined(Q_OS_LINUX) || defined(Q_OS_ANDROID)
+#if defined(Q_OS_LINUX)
     restoreLoaderVar("LD_PRELOAD", qtiva::ipc::env::kOrigLdPreload);
     restoreLoaderVar("LD_LIBRARY_PATH", qtiva::ipc::env::kOrigLdLibraryPath);
 #elif defined(Q_OS_MACOS)
@@ -36,7 +36,7 @@ void restorePreInjectionEnv() noexcept
     restoreLoaderVar("DYLD_LIBRARY_PATH", env::kOrigDyldLibraryPath);
     restoreLoaderVar("DYLD_FRAMEWORK_PATH", env::kOrigDyldFrameworkPath);
 #endif
-    // TODO: expected, that for Windows injection no env vars to restore
+    // TODO: expected, that for Android and Windows injection no env vars to restore
 }
 } // namespace
 
