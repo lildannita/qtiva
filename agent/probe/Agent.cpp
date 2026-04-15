@@ -164,10 +164,8 @@ bool Agent::isIgnoredObject(QObject *obj) const noexcept
         "QWidgetWindow",
     };
 
-    // TODO: может быть сделать как-то надежнее?
-    const char *objClassName = obj->metaObject()->className();
-    for (const char *ignoredClass : ignoredClasses) {
-        if (qstrcmp(objClassName, ignoredClass) == 0) {
+    for (const char *name : ignoredClasses) {
+        if (obj->inherits(name)) {
             return true;
         }
     }
