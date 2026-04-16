@@ -1,6 +1,5 @@
 #pragma once
 
-#include <QLoggingCategory>
 #include <QObject>
 
 #include <set>
@@ -13,7 +12,9 @@ QT_BEGIN_NAMESPACE
 class QTimer;
 QT_END_NAMESPACE
 
-Q_DECLARE_LOGGING_CATEGORY(lcAgentProbe)
+namespace qtiva::agent::ipc {
+class IpcClient;
+} // namespace qtiva::agent::ipc
 
 namespace qtiva::agent {
 class Agent final : public QObject {
@@ -38,6 +39,7 @@ protected:
 private slots:
     void finishInitialization() noexcept;
     void handleObjectsQueue() noexcept;
+    void handleCloseRequest() noexcept;
     void harakiri() noexcept;
 
 private:
@@ -48,14 +50,21 @@ private:
 
     static QAtomicPointer<Agent> s_agentInstance_;
 
-    LaunchEnv launchEnv_;
+    LaunchMode mode_;
     QTimer *queueTimer_ = nullptr;
 
+    ipc::IpcClient *ipcClient_ = nullptr;
+
+    // Object tracking
     std::set<const QObject *> knownObjects_;
     std::vector<QueuedObject> queuedObjects_;
     std::vector<QObject *> reparentedObjects_;
 
+    // Agent state
+    bool verificationMode_ = false;
+    bool paused_ = false;
     std::atomic<bool> closeInitiatedOutside_{ false };
+    std::atomic<bool> ipcErrorOccured_{ false };
 
     static Agent *instance() noexcept;
 

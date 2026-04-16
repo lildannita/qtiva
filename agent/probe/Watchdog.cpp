@@ -30,7 +30,7 @@ void Watchdog::start() noexcept
         std::fflush(stderr);
         // _Exit bypasses atexit and static destructors on purpose - we do
         // not trust global state in this failure mode
-        std::_Exit(2);
+        std::_Exit(9220);
     }).detach();
 }
 

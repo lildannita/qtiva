@@ -101,7 +101,7 @@ void AgentInitializer::initAgent() noexcept
         // _Exit bypasses atexit and static destructors on purpose - the
         // agent is already wired into Qt hooks and tearing down through
         // the normal path would touch state we no longer trust
-        std::_Exit(3);
+        std::_Exit(9221);
     }
 
     Agent::initializeAgent(std::move(*launchEnv));

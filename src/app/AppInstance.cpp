@@ -160,16 +160,9 @@ void AppInstance::close() noexcept
         ipcClosed_ = true;
     }
 
-    // Request graceful process termination (desktop).
-    // If the agent handles close_app, the process will exit before
-    // SIGTERM arrives and onProcessFinished will fire first.
-    if (process_ && process_->state() != QProcess::NotRunning) {
-        process_->terminate();
-    }
-    else {
+    if (!process_ || process_->state() == QProcess::NotRunning) {
         processClosed_ = true;
     }
-
     checkCloseComplete();
 }
 

@@ -1,10 +1,12 @@
 #include "Agent.hpp"
 
+#include <QLoggingCategory>
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QWindow>
 #include <QEvent>
 #include <QChildEvent>
+#include <QJsonObject>
 #include <QMetaObject>
 #include <QMetaMethod>
 #include <QThread>
@@ -15,6 +17,7 @@
 #include <private/qhooks_p.h>
 
 #include "AgentGuard.hpp"
+#include "ipc/IpcClient.hpp"
 
 Q_LOGGING_CATEGORY(lcAgentProbe, "qtiva.agent.probe")
 
@@ -35,7 +38,7 @@ static constexpr size_t kLoopDetectionCount = 100;
 
 Agent::Agent(LaunchEnv launchEnv) noexcept
     : QObject(nullptr)
-    , launchEnv_(std::move(launchEnv))
+    , mode_(launchEnv.mode)
     , queueTimer_{ new QTimer(this) }
 {
     Q_ASSERT(qApp != nullptr);
@@ -45,7 +48,34 @@ Agent::Agent(LaunchEnv launchEnv) noexcept
     queueTimer_->setInterval(0);
     connect(queueTimer_, &QTimer::timeout, this, &Agent::handleObjectsQueue);
 
-    // TODO: create objects for IPC connection
+    ipcClient_ = new ipc::IpcClient(this);
+    connect(ipcClient_, &ipc::IpcClient::connected, this, [this] {
+        qCDebug(lcAgentProbe) << "Handshake complete, agent ready";
+        // TODO: do we need to handle pre-handshake actions?
+    });
+    connect(ipcClient_, &ipc::IpcClient::modeUpdated, this, [this](bool isVerificationMode) {
+        verificationMode_ = isVerificationMode;
+        qCDebug(lcAgentProbe) << "Mode changed:" << (verificationMode_ ? "verification" : "record");
+    });
+    connect(ipcClient_, &ipc::IpcClient::pauseOrResumeRecording, this, [this](bool isResume) {
+        paused_ = !isResume;
+        qCDebug(lcAgentProbe) << "Recording" << (paused_ ? "paused" : "resumed");
+    });
+    connect(ipcClient_, &ipc::IpcClient::clearVerification, this,
+            [this] { qCDebug(lcAgentProbe) << "Clear verification"; });
+    connect(ipcClient_, &ipc::IpcClient::selectElement, this,
+            [this](const QJsonObject &msg) { qCDebug(lcAgentProbe) << "Select element:" << msg; });
+    connect(ipcClient_, &ipc::IpcClient::disconnected, this, &Agent::handleCloseRequest);
+    connect(ipcClient_, &ipc::IpcClient::closingRequired, this, [this] {
+        closeInitiatedOutside_.store(true, std::memory_order_release);
+        handleCloseRequest();
+    });
+    connect(ipcClient_, &ipc::IpcClient::errorOccured, this, [this] {
+        ipcErrorOccured_.store(true, std::memory_order_release);
+        handleCloseRequest();
+    });
+
+    ipcClient_->start(launchEnv.ipcServerName);
 }
 
 Agent::~Agent() noexcept
@@ -60,8 +90,42 @@ Agent::~Agent() noexcept
     s_agentInstance_ = QAtomicPointer<Agent>(nullptr);
 }
 
+void Agent::handleCloseRequest() noexcept
+{
+    bool kill = false;
+    if (ipcErrorOccured_.load(std::memory_order_acquire)) {
+        qCDebug(lcAgentProbe) << "Manually closing app: after error";
+        kill = true;
+    }
+    else if (closeInitiatedOutside_.load(std::memory_order_acquire)) {
+        qCDebug(lcAgentProbe) << "Manually closing app: after request";
+    }
+    else {
+        // TODO: this situation can be if IPC disconnected, but do we need
+        // handle it on AUT's side?
+        qCDebug(lcAgentProbe) << "Manually closing app: unknown reason";
+    }
+
+    if (!qApp) {
+        std::_Exit(9223);
+    }
+    else if (kill) {
+        qApp->exit(9222);
+    }
+    else {
+        qApp->quit();
+    }
+}
+
 void Agent::harakiri() noexcept
 {
+    // Notify before tearing down if the AUT is closing on its own
+    if (!closeInitiatedOutside_.load(std::memory_order_acquire) && ipcClient_
+        && ipcClient_->isReady()) {
+        ipcClient_->sendAgentClosing();
+        ipcClient_->flushOutgoing();
+    }
+
     delete this;
 }
 
@@ -118,7 +182,6 @@ void Agent::initializeAgent(LaunchEnv launchEnv) noexcept
 void Agent::finishInitialization() noexcept
 {
     QCoreApplication::instance()->installEventFilter(this);
-    // TODO: install IPC connection + handshake (?)
 }
 
 bool Agent::isKnownObject(QObject *obj) const noexcept

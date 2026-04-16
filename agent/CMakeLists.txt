@@ -111,6 +111,8 @@ message(STATUS "Agent library suffix: ${_LIB_SUFFIX}")
 set(agent_MOC_HEADERS
     probe/Agent.hpp
     probe/AgentInitializer.hpp
+    ipc/IpcClient.hpp
+    ipc/IpcTransport.hpp
 )
 set(agent_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/../common/ipc_protocol.hpp
@@ -125,7 +127,17 @@ set(agent_SOURCES
     probe/Watchdog.cpp
     probe/Agent.cpp
     probe/hooks.cpp
+    ipc/IpcClient.cpp
+    ipc/IpcTransport.cpp
 )
+if(_PLATFORM STREQUAL "android")
+    list(APPEND agent_MOC_HEADERS
+        ipc/AbstractSocketListener.hpp
+    )
+    list(APPEND agent_SOURCES
+        ipc/AbstractSocketListener.cpp
+    )
+endif()
 
 if(QT_VERSION_MAJOR EQUAL 6)
     qt6_wrap_cpp(agent_GENERATED ${agent_MOC_HEADERS})
