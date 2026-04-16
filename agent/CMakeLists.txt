@@ -116,11 +116,15 @@ set(agent_MOC_HEADERS
 )
 set(agent_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/../common/ipc_protocol.hpp
+    utils/object_path.hpp
+    utils/property_serializer.hpp
     probe/AgentGuard.hpp
     probe/LaunchEnv.hpp
     probe/Watchdog.hpp
 )
 set(agent_SOURCES
+    utils/object_path.cpp
+    utils/property_serializer.cpp
     probe/AgentInitializer.cpp
     probe/AgentGuard.cpp
     probe/LaunchEnv.cpp
