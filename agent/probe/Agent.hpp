@@ -7,6 +7,8 @@
 #include <vector>
 #include <atomic>
 
+#include "LaunchEnv.hpp"
+
 QT_BEGIN_NAMESPACE
 class QTimer;
 QT_END_NAMESPACE
@@ -18,7 +20,7 @@ class Agent final : public QObject {
     Q_OBJECT
 public:
     static bool initialized() noexcept;
-    static void initializeAgent() noexcept;
+    static void initializeAgent(LaunchEnv launchEnv) noexcept;
 
     static void startup() noexcept;
 
@@ -46,6 +48,7 @@ private:
 
     static QAtomicPointer<Agent> s_agentInstance_;
 
+    LaunchEnv launchEnv_;
     QTimer *queueTimer_ = nullptr;
 
     std::set<const QObject *> knownObjects_;
@@ -56,7 +59,7 @@ private:
 
     static Agent *instance() noexcept;
 
-    Agent() noexcept;
+    explicit Agent(LaunchEnv launchEnv) noexcept;
     ~Agent() noexcept override;
     Agent(const Agent &) = delete;
     Agent &operator=(const Agent &) = delete;

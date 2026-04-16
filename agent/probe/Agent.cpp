@@ -33,8 +33,9 @@ Q_GLOBAL_STATIC(QRecursiveMutex, s_mutex)
 
 static constexpr size_t kLoopDetectionCount = 100;
 
-Agent::Agent() noexcept
+Agent::Agent(LaunchEnv launchEnv) noexcept
     : QObject(nullptr)
+    , launchEnv_(std::move(launchEnv))
     , queueTimer_{ new QTimer(this) }
 {
     Q_ASSERT(qApp != nullptr);
@@ -81,7 +82,7 @@ bool Agent::initialized() noexcept
     return instance() != nullptr;
 }
 
-void Agent::initializeAgent() noexcept
+void Agent::initializeAgent(LaunchEnv launchEnv) noexcept
 {
     Q_ASSERT(qApp != nullptr);
     Q_ASSERT(!initialized());
@@ -90,7 +91,7 @@ void Agent::initializeAgent() noexcept
     Agent *agent = nullptr;
     {
         AgentGuard guard;
-        agent = new Agent();
+        agent = new Agent(std::move(launchEnv));
     }
 
     connect(qApp, &QCoreApplication::aboutToQuit, agent, &Agent::harakiri);

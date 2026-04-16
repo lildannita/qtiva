@@ -111,14 +111,18 @@ namespace mode {
 } // namespace mode
 
 namespace env {
-#ifdef Q_OS_LINUX
+#if defined(Q_OS_LINUX)
     inline constexpr char kOrigLdPreload[] = "QTIVA_ORIG_LD_PRELOAD";
     inline constexpr char kOrigLdLibraryPath[] = "QTIVA_ORIG_LD_LIBRARY_PATH";
-#elif Q_OS_MACOS
+#elif defined(Q_OS_MACOS)
     inline constexpr char kOrigDyldInsertLibs[] = "QTIVA_ORIG_DYLD_INSERT_LIBRARIES";
     inline constexpr char kOrigDyldLibraryPath[] = "QTIVA_ORIG_DYLD_LIBRARY_PATH";
     inline constexpr char kOrigDyldFrameworkPath[] = "QTIVA_ORIG_DYLD_FRAMEWORK_PATH";
 #endif
     inline constexpr char kServerName[] = "QTIVA_IPC_SERVER_NAME";
+    inline constexpr char kAppId[] = "QTIVA_APP_ID";
+    inline constexpr char kLaunchType[] = "QTIVA_LAUNCH_MODE";
+    inline constexpr char kRecordType[] = "record";
+    inline constexpr char kPlaybackType[] = "playback";
 } // namespace env
 } // namespace qtiva::ipc

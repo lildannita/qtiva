@@ -206,7 +206,7 @@ impl AndroidLaunch {
         let extras = [
             ("QTIVA_LAUNCH_MODE", launch_mode.to_string()),
             ("QTIVA_APP_ID", app_id.to_string()),
-            ("QTIVA_ADB_ABSTRACT_NAME", abstract_name.to_string()),
+            ("QTIVA_IPC_SERVER_NAME", abstract_name.to_string()),
         ];
         for (key, value) in &extras {
             args.push("--es".to_string());
