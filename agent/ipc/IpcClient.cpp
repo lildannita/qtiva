@@ -165,6 +165,13 @@ bool IpcClient::sendActionRecorded(const QJsonObject &payload) noexcept
     return sendTyped(msg::kActionRecorded, payload);
 }
 
+bool IpcClient::sendCommentRecorded(const QString &text) noexcept
+{
+    QJsonObject payload;
+    payload.insert(QLatin1String(key::kComment), text);
+    return sendTyped(msg::kCommentRecorded, payload);
+}
+
 bool IpcClient::sendVerificationData(const QJsonObject &payload) noexcept
 {
     return sendTyped(msg::kVerificationData, payload);

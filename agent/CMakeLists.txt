@@ -113,6 +113,8 @@ set(agent_MOC_HEADERS
     probe/AgentInitializer.hpp
     ipc/IpcClient.hpp
     ipc/IpcTransport.hpp
+    record/WatchDogs.hpp
+    record/WheelAggregator.hpp
 )
 set(agent_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/../common/ipc_protocol.hpp
@@ -121,6 +123,10 @@ set(agent_HEADERS
     probe/AgentGuard.hpp
     probe/LaunchEnv.hpp
     probe/Watchdog.hpp
+    record/action_builder.hpp
+    record/analyzer_utils.hpp
+    record/EventDedup.hpp
+    record/RecordTypes.hpp
 )
 set(agent_SOURCES
     utils/object_path.cpp
@@ -133,6 +139,12 @@ set(agent_SOURCES
     probe/hooks.cpp
     ipc/IpcClient.cpp
     ipc/IpcTransport.cpp
+    record/action_builder.cpp
+    record/analyzer_utils.cpp
+    record/EventDedup.cpp
+    record/RecordTypes.cpp
+    record/WatchDogs.cpp
+    record/WheelAggregator.cpp
 )
 if(_PLATFORM STREQUAL "android")
     list(APPEND agent_MOC_HEADERS

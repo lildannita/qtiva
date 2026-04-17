@@ -1,0 +1,94 @@
+#pragma once
+
+#include <QJsonObject>
+#include <QString>
+#include <optional>
+
+#include "RecordTypes.hpp"
+
+QT_BEGIN_NAMESPACE
+class QEvent;
+class QMouseEvent;
+class QObject;
+QT_END_NAMESPACE
+
+namespace qtiva::agent::record::builder {
+// ---------------------------------------------------------------------------
+// Mouse / touch fallback
+// ---------------------------------------------------------------------------
+QJsonObject mouseClick(const QObject *target, const QMouseEvent *event,
+                       const QString &targetPathOverride = QString()) noexcept;
+QJsonObject touchClick(const QObject *target, const QMouseEvent *synthesized,
+                       const QString &targetPathOverride = QString()) noexcept;
+
+// ---------------------------------------------------------------------------
+// Buttons
+// ---------------------------------------------------------------------------
+QJsonObject buttonClick(const QObject *target, const QEvent *event, bool isReleaseInside,
+                        const QString &buttonText) noexcept;
+QJsonObject mouseAreaClick(const QObject *target, const QEvent *event,
+                           bool isReleaseInside) noexcept;
+QJsonObject checkButton(const QObject *target, bool isChecked, const QString &buttonText) noexcept;
+
+// ---------------------------------------------------------------------------
+// Selection / list-like
+// ---------------------------------------------------------------------------
+QJsonObject selectItem(const QObject *target, int index, const QString &text = QString()) noexcept;
+QJsonObject selectTabItem(const QObject *target, int index,
+                          const QString &text = QString()) noexcept;
+QJsonObject selectViewItem(const QObject *target, int index) noexcept;
+
+// ---------------------------------------------------------------------------
+// Delegates / trees
+// ---------------------------------------------------------------------------
+QJsonObject delegateClick(const QObject *target, const QString &indexPath, bool isDouble,
+                          const QString &text = QString()) noexcept;
+QJsonObject expandDelegate(const QObject *target, const QString &indexPath,
+                           const QString &text = QString()) noexcept;
+QJsonObject collapseDelegate(const QObject *target, const QString &indexPath,
+                             const QString &text = QString()) noexcept;
+QJsonObject undoCommand(const QObject *target, int index, const QString &text = QString()) noexcept;
+QJsonObject setSelection(const QObject *target, const QString &cells) noexcept;
+QJsonObject clearSelection(const QObject *target) noexcept;
+
+// ---------------------------------------------------------------------------
+// Values / scalars
+// ---------------------------------------------------------------------------
+QJsonObject setValueInt(const QObject *target, qint64 value) noexcept;
+QJsonObject setValueDouble(const QObject *target, double value) noexcept;
+QJsonObject setValueString(const QObject *target, const QString &value) noexcept;
+QJsonObject setValueRange(const QObject *target, double first, double second) noexcept;
+QJsonObject changeValue(const QObject *target, ChangeType type) noexcept;
+QJsonObject setDelayProgress(const QObject *target, double progress) noexcept;
+
+// ---------------------------------------------------------------------------
+// Text editing
+// ---------------------------------------------------------------------------
+QJsonObject setText(const QObject *target, const QString &text,
+                    const QString &indexPath = QString()) noexcept;
+QJsonObject keyEvent(const QObject *target, int key, const QString &text) noexcept;
+
+// ---------------------------------------------------------------------------
+// Menus / actions
+// ---------------------------------------------------------------------------
+QJsonObject triggerAction(const QObject *action, const QString &text, bool isSeparator, bool isMenu,
+                          std::optional<bool> checked) noexcept;
+
+// ---------------------------------------------------------------------------
+// Windows
+// ---------------------------------------------------------------------------
+QJsonObject closeWindow(const QObject *target) noexcept;
+QJsonObject closeDialog(const QObject *target) noexcept;
+
+// ---------------------------------------------------------------------------
+// Wheel
+// ---------------------------------------------------------------------------
+QJsonObject wheelEvent(const QObject *target, int pixelDx, int pixelDy, int angleDx,
+                       int angleDy) noexcept;
+
+// ---------------------------------------------------------------------------
+// Modifier
+// ---------------------------------------------------------------------------
+void markCommented(QJsonObject &action) noexcept;
+void markHint(QJsonObject &action, const QString &hint) noexcept;
+} // namespace qtiva::agent::record::builder

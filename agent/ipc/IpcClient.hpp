@@ -22,6 +22,7 @@ public:
     }
 
     bool sendActionRecorded(const QJsonObject &payload) noexcept;
+    bool sendCommentRecorded(const QString &text) noexcept;
     bool sendVerificationData(const QJsonObject &payload) noexcept;
     bool sendVerificationProperties(const QJsonObject &payload) noexcept;
     bool sendAgentClosing() noexcept;

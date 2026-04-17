@@ -64,6 +64,7 @@ namespace key {
     inline constexpr char kPid[] = "pid";
     inline constexpr char kAction[] = "action";
     inline constexpr char kTargetPath[] = "target_path";
+    inline constexpr char kTargetHint[] = "target_hint";
     inline constexpr char kParams[] = "params";
     inline constexpr char kElementTree[] = "element_tree";
     inline constexpr char kSelectedPath[] = "selected_path";
@@ -77,6 +78,8 @@ namespace key {
     inline constexpr char kText[] = "text";
     inline constexpr char kClassName[] = "class_name";
     inline constexpr char kAddress[] = "address";
+    inline constexpr char kComment[] = "comment";
+    inline constexpr char kCommented[] = "commented";
 } // namespace key
 
 // ============================================================================
@@ -97,6 +100,7 @@ namespace msg {
     inline constexpr char kAgentHello[] = "agent_hello";
     inline constexpr char kAgentClosing[] = "agent_closing";
     inline constexpr char kActionRecorded[] = "action_recorded";
+    inline constexpr char kCommentRecorded[] = "comment_recorded";
     inline constexpr char kVerificationData[] = "verification_data";
     inline constexpr char kVerificationProperties[] = "verification_properties";
 } // namespace msg
