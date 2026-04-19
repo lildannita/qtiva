@@ -115,6 +115,9 @@ set(agent_MOC_HEADERS
     ipc/IpcTransport.hpp
     record/WatchDogs.hpp
     record/WheelAggregator.hpp
+    record/QuickAnalyzer.hpp
+    record/WidgetAnalyzer.hpp
+    record/ActionRecorder.hpp
 )
 set(agent_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/../common/ipc_protocol.hpp
@@ -145,6 +148,9 @@ set(agent_SOURCES
     record/RecordTypes.cpp
     record/WatchDogs.cpp
     record/WheelAggregator.cpp
+    record/QuickAnalyzer.cpp
+    record/WidgetAnalyzer.cpp
+    record/ActionRecorder.cpp
 )
 if(_PLATFORM STREQUAL "android")
     list(APPEND agent_MOC_HEADERS

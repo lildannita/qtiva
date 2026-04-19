@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QJsonObject>
 #include <QLatin1String>
 #include <QModelIndex>
 #include <QString>
@@ -95,6 +96,45 @@ QString changeTypeToString(ChangeType type) noexcept;
 struct MouseEventInfo {
     bool isContinuous = false;
     QString targetPath; // path captured at release time
+};
+
+// Outcome of any single recording analysis step. A non-trivial result always
+// travels as one unit: the optional comment precedes the ordered actions.
+struct FilterResult {
+    using Actions = QVarLengthArray<QJsonObject, 2>;
+
+    QString comment;
+    Actions actions;
+
+    FilterResult() = default;
+    explicit FilterResult(QString c)
+        : comment(std::move(c))
+    {
+    }
+    explicit FilterResult(QJsonObject action1)
+    {
+        actions.append(std::move(action1));
+    }
+    explicit FilterResult(QJsonObject action1, QJsonObject action2)
+    {
+        actions.append(std::move(action1));
+        actions.append(std::move(action2));
+    }
+    explicit FilterResult(QString c, QJsonObject action1)
+        : comment(std::move(c))
+    {
+        actions.append(std::move(action1));
+    }
+    explicit FilterResult(QString c, QJsonObject action1, QJsonObject action2)
+        : comment(std::move(c))
+    {
+        actions.append(std::move(action1));
+        actions.append(std::move(action2));
+    }
+    bool isEmpty() const noexcept
+    {
+        return comment.isEmpty() && actions.isEmpty();
+    }
 };
 
 // Extra data accumulated between setMousePressFilter (at press) and the

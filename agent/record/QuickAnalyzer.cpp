@@ -1,0 +1,731 @@
+#include "QuickAnalyzer.hpp"
+
+#include <QEvent>
+#include <QJSValue>
+#include <QJsonObject>
+#include <QKeyEvent>
+#include <QLocale>
+#include <QMouseEvent>
+#include <QQmlEngine>
+#include <QQmlProperty>
+#include <QQuickItem>
+#include <QQuickWindow>
+
+#include "action_builder.hpp"
+#include "analyzer_utils.hpp"
+
+namespace {
+constexpr int kPostReleaseTimeoutMs = 500;
+using namespace qtiva::agent::record;
+
+// ===========================================================================
+// Mouse filters (release-time)
+// ===========================================================================
+
+FilterResult qButtonsFilter(const QQuickItem *item, const QMouseEvent *event) noexcept
+{
+    if (!utils::mouseEventCanBeFiltered(item, event)) {
+        return {};
+    }
+
+    static const std::vector<QuickClass> ordered = {
+        QuickClass::MouseArea, QuickClass::TabButton, QuickClass::RadioButton,
+        QuickClass::CheckBox,  QuickClass::Switch,    QuickClass::MenuBarItem,
+        QuickClass::MenuItem,
+        QuickClass::Button, // must stay last
+    };
+
+    QuickClass cls = QuickClass::None;
+    const QQuickItem *cur = nullptr;
+    for (auto c : ordered) {
+        cur = utils::searchSpecificComponent(item, quickMetaMap().at(c));
+        if (cur != nullptr) {
+            cls = c;
+            break;
+        }
+    }
+    if (cls == QuickClass::None) {
+        return {};
+    }
+
+    const auto rect = cur->boundingRect();
+    const auto local = cur->mapFromGlobal(utils::mouseGlobalPosF(event));
+    const auto rectContains = rect.contains(local);
+
+    if (cls == QuickClass::MouseArea) {
+        return FilterResult(builder::mouseAreaClick(cur, event, rectContains));
+    }
+
+    // RadioButton/TabButton: always "checked" on press, so skip checkable path
+    const auto isCheckable = (cls != QuickClass::RadioButton && cls != QuickClass::TabButton)
+                                 ? utils::fromVariant<bool>(QQmlProperty::read(cur, "checkable"))
+                                 : false;
+    const auto incomingChecked = !utils::fromVariant<bool>(QQmlProperty::read(cur, "checked"));
+    const auto text = utils::fromVariant<QString>(QQmlProperty::read(cur, "text"));
+
+    if (rectContains && isCheckable) {
+        return FilterResult(builder::checkButton(cur, incomingChecked, text));
+    }
+    return FilterResult(builder::buttonClick(cur, event, rectContains, text));
+}
+
+FilterResult qDelayButtonFilter(const QQuickItem *item, const QMouseEvent *event) noexcept
+{
+    if (!utils::mouseEventCanBeFiltered(item, event)) {
+        return {};
+    }
+    item = utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::DelayButton));
+    if (item == nullptr) {
+        return {};
+    }
+
+    const auto rect = item->boundingRect();
+    const auto local = item->mapFromGlobal(utils::mouseGlobalPosF(event));
+    if (rect.contains(local)) {
+        return FilterResult(builder::setDelayProgress(
+            item, utils::fromVariant<double>(QQmlProperty::read(item, "progress"))));
+    }
+    return FilterResult(builder::mouseClick(item, event));
+}
+
+FilterResult qSliderFilter(const QQuickItem *item, const QMouseEvent *event,
+                           const ExtraInfoForDelayed &) noexcept
+{
+    if (!utils::mouseEventCanBeFiltered(item, event)) {
+        return {};
+    }
+    const QQuickItem *found = nullptr;
+    for (auto c : processedQuickSliders()) {
+        if (c == QuickClass::RangeSlider) {
+            continue;
+        }
+        found = utils::searchSpecificComponent(item, quickMetaMap().at(c));
+        if (found != nullptr) {
+            break;
+        }
+    }
+    if (found == nullptr) {
+        return {};
+    }
+    return FilterResult(builder::setValueDouble(
+        found, utils::fromVariant<double>(QQmlProperty::read(found, "value"))));
+}
+
+FilterResult qRangeSliderFilter(const QQuickItem *item, const QMouseEvent *event,
+                                const ExtraInfoForDelayed &) noexcept
+{
+    if (!utils::mouseEventCanBeFiltered(item, event)) {
+        return {};
+    }
+    item = utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::RangeSlider));
+    if (item == nullptr) {
+        return {};
+    }
+    const auto first = utils::fromVariant<double>(QQmlProperty::read(item, "first.value"));
+    const auto second = utils::fromVariant<double>(QQmlProperty::read(item, "second.value"));
+    return FilterResult(builder::setValueRange(item, first, second));
+}
+
+FilterResult qScrollBarFilter(const QQuickItem *item, const QMouseEvent *event) noexcept
+{
+    if (!utils::mouseEventCanBeFiltered(item, event)) {
+        return {};
+    }
+    item = utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::ScrollBar));
+    if (item == nullptr) {
+        return {};
+    }
+    return FilterResult(builder::setValueDouble(
+        item, utils::fromVariant<double>(QQmlProperty::read(item, "position"))));
+}
+
+FilterResult qSpinBoxFilter(const QQuickItem *item, const QMouseEvent *event,
+                            const ExtraInfoForDelayed &extra) noexcept
+{
+    if (!utils::mouseEventCanBeFiltered(item, event)) {
+        return {};
+    }
+    item = utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::SpinBox));
+    if (item == nullptr) {
+        return {};
+    }
+
+    if (!extra.isContinuous) {
+        const auto upHover = utils::fromVariant<bool>(QQmlProperty::read(item, "up.hovered"));
+        const auto downHover = utils::fromVariant<bool>(QQmlProperty::read(item, "down.hovered"));
+        const auto isDbl = event->type() == QEvent::MouseButtonDblClick;
+        if (upHover) {
+            return FilterResult(
+                builder::changeValue(item, isDbl ? ChangeType::DblUp : ChangeType::Up));
+        }
+        if (downHover) {
+            return FilterResult(
+                builder::changeValue(item, isDbl ? ChangeType::DblDown : ChangeType::Down));
+        }
+    }
+
+    const auto value = utils::fromVariant<int>(QQmlProperty::read(item, "value"));
+    const auto raw = QQmlProperty::read(item, "textFromValue");
+    if (raw.canConvert<QJSValue>()) {
+        auto jsVal = raw.value<QJSValue>();
+        if (jsVal.isCallable()) {
+            if (auto *engine = qmlEngine(item)) {
+                auto jsLocale = engine->toScriptValue(QLocale::system());
+                auto mapped = jsVal.call(QJSValueList() << value << jsLocale).toVariant();
+                if (mapped.canConvert<double>()) {
+                    return FilterResult(
+                        builder::setValueDouble(item, utils::fromVariant<double>(mapped)));
+                }
+                if (mapped.canConvert<int>()) {
+                    return FilterResult(
+                        builder::setValueInt(item, utils::fromVariant<int>(mapped)));
+                }
+                if (mapped.canConvert<QString>()) {
+                    return FilterResult(
+                        builder::setValueString(item, utils::fromVariant<QString>(mapped)));
+                }
+            }
+        }
+    }
+    return FilterResult(builder::setValueInt(item, value));
+}
+
+FilterResult qComboBoxContainerFilter(const QQuickItem *item, const QMouseEvent *event) noexcept
+{
+    if (!utils::mouseEventCanBeFiltered(item, event)) {
+        return {};
+    }
+    item = utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::ComboBox));
+    if (item == nullptr) {
+        return {};
+    }
+    const auto rect = item->boundingRect();
+    const auto local = item->mapFromGlobal(utils::mouseGlobalPosF(event));
+    if (!rect.contains(local)) {
+        return {};
+    }
+    auto action = builder::mouseClick(item, event);
+    builder::markCommented(action);
+    return FilterResult(QStringLiteral("Looks like QComboBox container clicked"),
+                        std::move(action));
+}
+
+FilterResult qComboBoxFilter(const QQuickItem *item, const QMouseEvent *event,
+                             const ExtraInfoForDelayed &extra) noexcept
+{
+    if (!utils::mouseEventCanBeFiltered(item, event, /*shouldBePressEvent=*/true)) {
+        return {};
+    }
+    item = utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::ComboBox));
+    if (item == nullptr || !extra.changeIndex.has_value()) {
+        return {};
+    }
+    const auto count = utils::fromVariant<int>(QQmlProperty::read(item, "count"));
+    if (*extra.changeIndex < 0 || *extra.changeIndex >= count) {
+        return {};
+    }
+    QString text;
+    QMetaObject::invokeMethod(const_cast<QQuickItem *>(item), "textAt", Q_RETURN_ARG(QString, text),
+                              Q_ARG(int, *extra.changeIndex));
+    return FilterResult(builder::selectItem(item, *extra.changeIndex, text));
+}
+
+FilterResult qTumblerFilter(const QQuickItem *item, const QMouseEvent *event) noexcept
+{
+    if (!utils::mouseEventCanBeFiltered(item, event)) {
+        return {};
+    }
+    item = utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::Tumbler));
+    if (item == nullptr) {
+        return {};
+    }
+    const auto idx = utils::fromVariant<int>(QQmlProperty::read(item, "currentIndex"));
+    return FilterResult(builder::selectItem(item, idx));
+}
+
+FilterResult qItemViewFilter(const QQuickItem *item, const QMouseEvent *event) noexcept
+{
+    if (!utils::mouseEventCanBeFiltered(item, event)) {
+        return {};
+    }
+    item = utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::ItemView));
+    if (item == nullptr) {
+        return {};
+    }
+    const auto local = item->mapFromGlobal(utils::mouseGlobalPosF(event));
+    int index = -1;
+    QMetaObject::invokeMethod(const_cast<QQuickItem *>(item), "indexAt", Q_RETURN_ARG(int, index),
+                              Q_ARG(double, local.x()), Q_ARG(double, local.y()));
+    if (index == -1) {
+        return FilterResult(builder::mouseClick(item, event));
+    }
+    return FilterResult(builder::delegateClick(item, QString::number(index),
+                                               event->type() == QEvent::MouseButtonDblClick));
+}
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+FilterResult qTableViewFilter(const QQuickItem *item, const QMouseEvent *event) noexcept
+{
+    if (!utils::mouseEventCanBeFiltered(item, event)) {
+        return {};
+    }
+    item = utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::TableView));
+    if (item == nullptr) {
+        return {};
+    }
+    const auto local = item->mapFromGlobal(utils::mouseGlobalPosF(event));
+    // QQuickTableView provides cellAtPosition() in Qt6
+    QPoint cell(-1, -1);
+    QMetaObject::invokeMethod(const_cast<QQuickItem *>(item), "cellAtPosition",
+                              Q_RETURN_ARG(QPoint, cell), Q_ARG(QPointF, local));
+    if (cell.x() < 0 || cell.y() < 0) {
+        return FilterResult(builder::mouseClick(item, event));
+    }
+    const auto cellPath = QStringLiteral("%1, %2").arg(cell.y()).arg(cell.x());
+    return FilterResult(
+        builder::delegateClick(item, cellPath, event->type() == QEvent::MouseButtonDblClick));
+}
+#endif
+
+FilterResult qPathViewFilter(const QQuickItem *item, const QMouseEvent *event,
+                             const ExtraInfoForDelayed &) noexcept
+{
+    if (!utils::mouseEventCanBeFiltered(item, event, /*shouldBePressEvent=*/true)) {
+        return {};
+    }
+    item = utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::PathView));
+    if (item == nullptr) {
+        return {};
+    }
+    const auto idx = utils::fromVariant<int>(QQmlProperty::read(item, "currentIndex"));
+    const auto count = utils::fromVariant<int>(QQmlProperty::read(item, "count"));
+    if (idx < 0 || idx >= count) {
+        return {};
+    }
+    return FilterResult(builder::selectViewItem(item, idx));
+}
+
+FilterResult qSwipeViewFilter(const QQuickItem *item, const QMouseEvent *event) noexcept
+{
+    if (!utils::mouseEventCanBeFiltered(item, event)) {
+        return {};
+    }
+    item = utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::SwipeView));
+    if (item == nullptr) {
+        return {};
+    }
+    const auto idx = utils::fromVariant<int>(QQmlProperty::read(item, "currentIndex"));
+    const auto count = utils::fromVariant<int>(QQmlProperty::read(item, "count"));
+    if (idx < 0 || idx >= count) {
+        return {};
+    }
+    return FilterResult(QStringLiteral("It's better to check the set SwipeView index"),
+                        builder::selectViewItem(item, idx));
+}
+
+FilterResult qTextFocusFilter(const QQuickItem *item, const QMouseEvent *event) noexcept
+{
+    for (auto c : processedTextItems()) {
+        if (auto *found = utils::searchSpecificComponent(item, quickMetaMap().at(c))) {
+            QLatin1String name;
+            switch (c) {
+            case QuickClass::TextInput:
+                name = QLatin1String("TextInput");
+                break;
+            case QuickClass::TextEdit:
+                name = QLatin1String("TextEdit");
+                break;
+            default:
+                name = QLatin1String("<unknown>");
+                break;
+            }
+            auto action = builder::mouseClick(found, event);
+            builder::markCommented(action);
+            return FilterResult(QStringLiteral("Looks like focus click on %1").arg(QString(name)),
+                                std::move(action));
+        }
+    }
+    return {};
+}
+
+// ===========================================================================
+// Text extraction from a Quick editor
+// ===========================================================================
+
+QString pullCurrentText(const QQuickItem *editor, QuickClass cls) noexcept
+{
+    switch (cls) {
+    case QuickClass::TextInput:
+    case QuickClass::TextEdit:
+        return utils::fromVariant<QString>(QQmlProperty::read(editor, "text"));
+    default:
+        return {};
+    }
+}
+
+// Build a setText action for an armed Quick editor. Inner text inputs of
+// QQuickSpinBox/QQuickComboBox retarget setText to the enclosing component
+// (setting text on contentItem breaks those widgets).
+FilterResult buildArmedEditorSetText(const QQuickItem *editor, QuickClass cls) noexcept
+{
+    const auto text = pullCurrentText(editor, cls);
+    const auto &comboExt = quickMetaMap().at(QuickClass::ExtComboBox);
+    const auto &spinExt = quickMetaMap().at(QuickClass::ExtSpinBox);
+    auto comboSearch = utils::searchSpecificComponentWithIteration(editor, comboExt);
+    auto spinSearch = utils::searchSpecificComponentWithIteration(editor, spinExt);
+    const auto useParent
+        = (comboSearch.first != nullptr || spinSearch.first != nullptr)
+          && (comboSearch.second == comboExt.second || spinSearch.second == spinExt.second);
+    const auto *target = useParent ? editor->parent() : qobject_cast<const QObject *>(editor);
+    return FilterResult(builder::setText(target, utils::escapeText(text)));
+}
+} // anonymous namespace
+
+namespace qtiva::agent::record {
+QuickAnalyzer::QuickAnalyzer(QObject *parent) noexcept
+    : QObject(parent)
+{
+    mouseFilters_ = {
+        qDelayButtonFilter, qScrollBarFilter, qComboBoxContainerFilter, qTumblerFilter,
+        qButtonsFilter, // must stay in this position
+        qSwipeViewFilter,   qItemViewFilter,
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        qTableViewFilter,
+#endif
+        qTextFocusFilter,
+    };
+
+    signalFilters_ = {
+        { QuickClass::Slider, qSliderFilter },     { QuickClass::RangeSlider, qRangeSliderFilter },
+        { QuickClass::Dial, qSliderFilter },       { QuickClass::SpinBox, qSpinBoxFilter },
+        { QuickClass::ComboBox, qComboBoxFilter }, { QuickClass::PathView, qPathViewFilter },
+    };
+
+    postRelease_.timer.setSingleShot(true);
+    postRelease_.timer.setInterval(kPostReleaseTimeoutMs);
+    connect(&postRelease_.timer, &QTimer::timeout, this, &QuickAnalyzer::handlePostReleaseTimeout);
+
+    keyWatchDog_ = new KeyWatchDog(this);
+    connect(keyWatchDog_, &KeyWatchDog::flushRequested, this, &QuickAnalyzer::flushPendingText);
+}
+
+void QuickAnalyzer::setMousePressFilter(QObject *obj, const QEvent *event) noexcept
+{
+    auto *item = qobject_cast<QQuickItem *>(obj);
+    auto *mouseEvent = static_cast<const QMouseEvent *>(event);
+    if (mouseEvent == nullptr || item == nullptr) {
+        return;
+    }
+    if (delayed_.isClobberingDblClick(item, mouseEvent)) {
+        return;
+    }
+
+    delayed_.clear();
+    if (postRelease_.isInitialized() && !postRelease_.needsTimer) {
+        postRelease_.clear();
+    }
+
+    PressKind pressKind = PressKind::Default;
+    QuickClass found = QuickClass::None;
+    std::vector<QMetaObject::Connection> connections;
+
+    const QQuickItem *slider = nullptr;
+    for (auto c : processedQuickSliders()) {
+        slider = utils::searchSpecificComponent(item, quickMetaMap().at(c));
+        if (slider != nullptr) {
+            found = c;
+            break;
+        }
+    }
+
+    switch (found) {
+    case QuickClass::Slider:
+    case QuickClass::Dial:
+        connections.push_back(
+            utils::connectObject(slider, SIGNAL(moved()), this, SLOT(processDelayedSignal())));
+        break;
+    case QuickClass::RangeSlider: {
+        auto *first = QQmlProperty::read(slider, "first").value<QObject *>();
+        auto *second = QQmlProperty::read(slider, "second").value<QObject *>();
+        if (first != nullptr) {
+            connections.push_back(
+                utils::connectObject(first, SIGNAL(moved()), this, SLOT(processDelayedSignal())));
+        }
+        if (second != nullptr) {
+            connections.push_back(
+                utils::connectObject(second, SIGNAL(moved()), this, SLOT(processDelayedSignal())));
+        }
+        break;
+    }
+    case QuickClass::None:
+        if (utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::SpinBox))) {
+            // QQuickSpinBox signals arrive off-phase - use fake delay
+            found = QuickClass::SpinBox;
+            pressKind = PressKind::Fake;
+        }
+        else if (auto *combo
+                 = utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::ComboBox))) {
+            found = QuickClass::ComboBox;
+            pressKind = PressKind::PostReleaseWithTimer;
+            connections.push_back(utils::connectObject(combo, SIGNAL(activated(int)), this,
+                                                       SLOT(handlePostReleaseIntArg(int))));
+        }
+        else if (auto *path
+                 = utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::PathView))) {
+            found = QuickClass::PathView;
+            pressKind = PressKind::PostReleaseWithoutTimer;
+            connections.push_back(utils::connectObject(path, SIGNAL(movementEnded()), this,
+                                                       SLOT(handlePostReleaseNoArgs())));
+        }
+        break;
+    default:
+        break;
+    }
+
+    if (found == QuickClass::None) {
+        return;
+    }
+
+    switch (pressKind) {
+    case PressKind::Default:
+        if (utils::connectionsAreLive(connections)) {
+            delayed_.initDelay(item, event, signalFilters_.at(found), connections);
+        }
+        break;
+    case PressKind::Fake:
+        delayed_.initFakeDelay(item, event, signalFilters_.at(found));
+        break;
+    case PressKind::PostReleaseWithTimer:
+    case PressKind::PostReleaseWithoutTimer:
+        if (utils::connectionsAreLive(connections)) {
+            postRelease_.initPostRelease(item, event, signalFilters_.at(found), connections,
+                                         pressKind == PressKind::PostReleaseWithTimer);
+        }
+        break;
+    }
+}
+
+std::pair<FilterResult, bool> QuickAnalyzer::callMouseFilters(QObject *obj, const QEvent *event,
+                                                              bool isContinuous) noexcept
+{
+    auto *item = qobject_cast<QQuickItem *>(obj);
+    if (item == nullptr) {
+        return { {}, false };
+    }
+
+    flushPendingText();
+
+    auto *mouseEvent = static_cast<const QMouseEvent *>(event);
+    if (mouseEvent == nullptr) {
+        return { {}, false };
+    }
+
+    auto delayedResult = delayed_.callDelayed(item, mouseEvent, isContinuous);
+    if (delayedResult.has_value() && !delayedResult->isEmpty()) {
+        return { *delayedResult, false };
+    }
+
+    for (auto &f : mouseFilters_) {
+        auto result = f(item, mouseEvent);
+        if (!result.isEmpty()) {
+            return { result, false };
+        }
+    }
+
+    // PostRelease pathway: decide whether to skip release (wait for signal),
+    // emit a "useless" click, or fall through
+    if (postRelease_.isInitialized()) {
+        if (!postRelease_.needsTimer) {
+            return { {}, true };
+        }
+        const auto clickInfo = utils::getClickInformation(
+            item, mouseEvent, quickMetaMap().at(QuickClass::ItemDelegate));
+        switch (clickInfo) {
+        case utils::ClickInformation::ClickInsideComponent:
+            if (!postRelease_.timerActive()) {
+                postRelease_.startTimer();
+                return { {}, true };
+            }
+            return { {}, false };
+        case utils::ClickInformation::ClickOutsideComponent: {
+            auto action = builder::mouseClick(item, mouseEvent);
+            builder::markCommented(action);
+            return { FilterResult(std::move(action)), false };
+        }
+        case utils::ClickInformation::ClickOnAnotherComponent: {
+            if (utils::isObjectAncestor(postRelease_.causedComponent, item)) {
+                auto action = builder::mouseClick(item, mouseEvent);
+                builder::markCommented(action);
+                return { FilterResult(std::move(action)), false };
+            }
+            postRelease_.clear();
+            return { {}, false };
+        }
+        case utils::ClickInformation::None:
+            break;
+        }
+    }
+
+    return { {}, false };
+}
+
+std::optional<FilterResult> QuickAnalyzer::handleMouseEvent(QObject *obj, const QEvent *event,
+                                                            bool isContinuous,
+                                                            const QString &targetPath,
+                                                            bool sourceIsTouch) noexcept
+{
+    auto [result, skip] = callMouseFilters(obj, event, isContinuous);
+
+    if (skip) {
+        return std::nullopt;
+    }
+    if (!result.isEmpty()) {
+        return result;
+    }
+
+    auto *mouseEvent = static_cast<const QMouseEvent *>(event);
+    if (mouseEvent == nullptr) {
+        return std::nullopt;
+    }
+
+    // Fallback: build a click on a meaningful target. If the event reached
+    // us as a QQuickWindow (empty QML area - Qt routes input to the window
+    // first), fall back to its contentItem so we still get a placeholder
+    // click on "background"
+    QObject *target = obj;
+    if (qobject_cast<QQuickItem *>(obj) == nullptr) {
+        if (auto *win = qobject_cast<QQuickWindow *>(obj)) {
+            target = win->contentItem();
+            if (target == nullptr) {
+                return std::nullopt;
+            }
+        }
+        else {
+            return std::nullopt;
+        }
+    }
+    auto fallback = sourceIsTouch ? builder::touchClick(target, mouseEvent, targetPath)
+                                  : builder::mouseClick(target, mouseEvent, targetPath);
+    return FilterResult(std::move(fallback));
+}
+
+void QuickAnalyzer::handleKeyEvent(QObject *obj, const QEvent *event) noexcept
+{
+    auto *item = qobject_cast<const QQuickItem *>(obj);
+    if (item == nullptr || event == nullptr) {
+        return;
+    }
+
+    if (event->type() == QEvent::FocusAboutToChange && item == keyWatchDog_->armedEditor()) {
+        flushPendingText();
+    }
+
+    if (event->type() != QEvent::KeyPress) {
+        return;
+    }
+    // If focus moved to a different editor, flush the previous one first
+    if (keyWatchDog_->armedEditor() != item) {
+        flushPendingText();
+    }
+
+    for (auto cls : processedTextItems()) {
+        if (auto *found = utils::searchSpecificComponent(item, quickMetaMap().at(cls))) {
+            keyWatchDog_->armForQuickItem(found, cls);
+            return;
+        }
+    }
+
+    auto *keyEvent = static_cast<const QKeyEvent *>(event);
+    if (keyEvent == nullptr) {
+        return;
+    }
+    emit keyResultReady(FilterResult(builder::keyEvent(item, keyEvent->key(), keyEvent->text())));
+}
+
+void QuickAnalyzer::flushPendingText() noexcept
+{
+    if (!keyWatchDog_->isArmed()) {
+        return;
+    }
+    auto *editor = qobject_cast<const QQuickItem *>(keyWatchDog_->armedEditor());
+    if (editor == nullptr) {
+        keyWatchDog_->disarm();
+        return;
+    }
+    emit keyResultReady(buildArmedEditorSetText(editor, keyWatchDog_->quickClass()));
+    keyWatchDog_->disarm();
+}
+
+void QuickAnalyzer::processDelayedSignal() noexcept
+{
+    delayed_.processSignal();
+}
+
+void QuickAnalyzer::callPostRelease(std::optional<QVariant> forExtra) noexcept
+{
+    auto result = postRelease_.callPostRelease(forExtra);
+    if (result.has_value() && !result->isEmpty()) {
+        emit postReleaseResultReady(*result);
+    }
+    postRelease_.clear();
+}
+
+void QuickAnalyzer::handlePostReleaseNoArgs() noexcept
+{
+    callPostRelease(std::nullopt);
+}
+
+void QuickAnalyzer::handlePostReleaseIntArg(int data) noexcept
+{
+    callPostRelease(QVariant::fromValue(data));
+}
+
+void QuickAnalyzer::handlePostReleaseTimeout() noexcept
+{
+    if (postRelease_.causedComponent != nullptr && postRelease_.causedEvent != nullptr) {
+        emit postReleaseResultReady(FilterResult(
+            builder::mouseClick(postRelease_.causedComponent, postRelease_.causedEvent.get())));
+    }
+    postRelease_.clear();
+}
+
+std::optional<FilterResult> QuickAnalyzer::handleCloseEvent(QObject *obj,
+                                                            const QEvent *event) noexcept
+{
+    if (obj == nullptr || event == nullptr || event->type() != QEvent::Close) {
+        return std::nullopt;
+    }
+    if (utils::metaObjectWatcher(obj->metaObject(), quickMetaMap().at(QuickClass::Dialog).first)) {
+        return FilterResult(builder::closeDialog(obj));
+    }
+    if (utils::metaObjectWatcher(obj->metaObject(), quickMetaMap().at(QuickClass::Window).first)) {
+        return FilterResult(builder::closeWindow(obj));
+    }
+    return std::nullopt;
+}
+
+std::vector<FilterResult> QuickAnalyzer::reset() noexcept
+{
+    std::vector<FilterResult> out;
+
+    // post-release: if signal already fired or we can still synthesize a
+    // fallback mouseClick from the stashed event, emit it
+    if (postRelease_.isInitialized() && postRelease_.causedComponent != nullptr
+        && postRelease_.causedEvent != nullptr) {
+        out.push_back(FilterResult(
+            builder::mouseClick(postRelease_.causedComponent, postRelease_.causedEvent.get())));
+    }
+    postRelease_.clear();
+
+    delayed_.clear();
+
+    if (keyWatchDog_ != nullptr && keyWatchDog_->isArmed()) {
+        if (auto *editor = qobject_cast<const QQuickItem *>(keyWatchDog_->armedEditor())) {
+            out.push_back(buildArmedEditorSetText(editor, keyWatchDog_->quickClass()));
+        }
+        keyWatchDog_->disarm();
+    }
+
+    return out;
+}
+} // namespace qtiva::agent::record

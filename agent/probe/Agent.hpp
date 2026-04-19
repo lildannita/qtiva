@@ -16,6 +16,10 @@ namespace qtiva::agent::ipc {
 class IpcClient;
 } // namespace qtiva::agent::ipc
 
+namespace qtiva::agent::record {
+class ActionRecorder;
+} // namespace qtiva::agent::record
+
 namespace qtiva::agent {
 class Agent final : public QObject {
     Q_OBJECT
@@ -54,6 +58,7 @@ private:
     QTimer *queueTimer_ = nullptr;
 
     ipc::IpcClient *ipcClient_ = nullptr;
+    record::ActionRecorder *recorder_ = nullptr;
 
     // Object tracking
     std::set<const QObject *> knownObjects_;

@@ -17,7 +17,6 @@ QJsonObject makeShell(const QString &actionName, const QString &targetPath) noex
 {
     using namespace qtiva::ipc;
     QJsonObject msg;
-    msg.insert(QLatin1String(key::kType), QLatin1String(msg::kActionRecorded));
     msg.insert(QLatin1String(key::kAction), actionName);
     msg.insert(QLatin1String(key::kTargetPath), targetPath);
     msg.insert(QLatin1String(key::kParams), QJsonObject{});

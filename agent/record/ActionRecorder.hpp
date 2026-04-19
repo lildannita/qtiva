@@ -1,0 +1,89 @@
+#pragma once
+
+#include <QJsonObject>
+#include <QObject>
+#include <QTimer>
+
+#include <memory>
+#include <optional>
+
+#include "EventDedup.hpp"
+#include "RecordTypes.hpp"
+#include "WatchDogs.hpp"
+
+QT_BEGIN_NAMESPACE
+class QEvent;
+class QMouseEvent;
+QT_END_NAMESPACE
+
+namespace qtiva::agent::record {
+class QuickAnalyzer;
+class WheelAggregator;
+class WidgetAnalyzer;
+
+class ActionRecorder : public QObject {
+    Q_OBJECT
+public:
+    explicit ActionRecorder(QObject *parent = nullptr) noexcept;
+
+    void handleEvent(QObject *watched, QEvent *event) noexcept;
+    void resetAll() noexcept;
+
+signals:
+    void actionRecorded(const QJsonObject &action);
+    void commentRecorded(const QString &text);
+
+private:
+    enum class TargetKind { Widget, Quick, Neither };
+
+    struct LastPress {
+        const QEvent *event = nullptr;
+        qint64 timestampMs = 0;
+        QString targetPath;
+    };
+
+    struct LastRelease {
+        qint64 timestampMs = 0;
+        QString targetPath;
+    };
+
+    TargetKind classify(QObject *receiver) const noexcept;
+    bool isContinuousPressRelease() const noexcept;
+
+    void handleMousePress(QObject *receiver, QMouseEvent *event, TargetKind kind) noexcept;
+    void handleMouseRelease(QObject *receiver, QMouseEvent *event, TargetKind kind,
+                            bool sourceIsTouch) noexcept;
+    void handleMouseDblClick(QObject *receiver, QMouseEvent *event, TargetKind kind) noexcept;
+    void handleKeyEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept;
+    void handleCloseEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept;
+    void handleTouchEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept;
+    void handleWheelEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept;
+
+    void forwardMouseForAnalyzer(QObject *receiver, QEvent *event, TargetKind kind,
+                                 bool isContinuous, const QString &targetPath,
+                                 bool sourceIsTouch) noexcept;
+
+    void emitFilterResult(const FilterResult &result) noexcept;
+    void emitAction(const QJsonObject &action) noexcept;
+
+    EventDedup dedup_;
+
+    WidgetAnalyzer *widgetAnalyzer_ = nullptr;
+    QuickAnalyzer *quickAnalyzer_ = nullptr;
+    WheelAggregator *wheelAggregator_ = nullptr;
+
+    QTimer doubleClickTimer_;
+    // Held transactionally while the double-click window is open. Emitted
+    // whole on timeout; dropped whole on DblClick arrival.
+    std::optional<FilterResult> delayedResult_;
+    std::unique_ptr<QMouseEvent> delayedMouseEvent_;
+    bool doubleClickDetected_ = false;
+
+    LastPress lastPress_;
+    LastRelease lastRelease_;
+
+    // Touch double-click detection (Qt does not synthesize TouchEndDblClick)
+    qint64 lastTouchEndMs_ = 0;
+    QPoint lastTouchEndPos_;
+};
+} // namespace qtiva::agent::record

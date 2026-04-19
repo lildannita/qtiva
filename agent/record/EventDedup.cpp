@@ -23,7 +23,7 @@ bool EventDedup::shouldProcess(QObject *receiver, const QEvent *event) noexcept
     // Non-GUI receiver: do not consume the QEvent* slot; let a later
     // bubble level (which will cast to QWidget/QQuickItem) handle it
     if (qobject_cast<QWidget *>(receiver) == nullptr
-        && qobject_cast<QQuickItem *>(receiver) == nullptr && !receiver->inherits("QQuickWindow")) {
+        && qobject_cast<QQuickItem *>(receiver) == nullptr) {
         return false;
     }
 

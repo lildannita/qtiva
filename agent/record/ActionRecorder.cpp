@@ -1,0 +1,503 @@
+#include "ActionRecorder.hpp"
+
+#include <QAbstractItemView>
+#include <QAbstractSlider>
+#include <QAbstractSpinBox>
+#include <QApplication>
+#include <QGuiApplication>
+#include <QDateTime>
+#include <QEvent>
+#include <QFocusEvent>
+#include <QKeyEvent>
+#include <QMouseEvent>
+#include <QQuickItem>
+#include <QScrollArea>
+#include <QTouchEvent>
+#include <QWheelEvent>
+#include <QWidget>
+
+#include "action_builder.hpp"
+#include "analyzer_utils.hpp"
+#include "QuickAnalyzer.hpp"
+#include "RecordTypes.hpp"
+#include "WheelAggregator.hpp"
+#include "WidgetAnalyzer.hpp"
+#include "utils/object_path.hpp"
+
+namespace {
+constexpr qint64 kPressReleaseHoldMs = 100;
+constexpr int kTouchDblClickDistancePx = 10;
+
+bool isQQuickFlickable(QObject *obj) noexcept
+{
+    // QtQuick scroll containers inherit from QQuickFlickable
+    return obj != nullptr && obj->inherits("QQuickFlickable");
+}
+
+bool wheelTargetShouldBeIgnored(QObject *receiver) noexcept
+{
+    if (receiver == nullptr) {
+        return true;
+    }
+
+    // TODO: currently, we handle events for the elements listed below only via
+    // mouse clicks, but in the future we will need to do so via QWheelEvent
+
+    // Widgets that absorb wheel into value changes - signal pipeline catches
+    // the state via setMousePressFilter equivalents, we don't want a separate
+    // wheelEvent action
+    if (qobject_cast<QAbstractSpinBox *>(receiver) != nullptr
+        || qobject_cast<QAbstractSlider *>(receiver) != nullptr) {
+        return true;
+    }
+    // Navigation surfaces - wheel is just scrolling, not a recordable step
+    if (qobject_cast<QAbstractItemView *>(receiver) != nullptr
+        || qobject_cast<QScrollArea *>(receiver) != nullptr || isQQuickFlickable(receiver)) {
+        return true;
+    }
+    // Quick counterparts of the above via metaObject names
+    const char *name = receiver->metaObject()->className();
+    if (qstrcmp(name, "QQuickSlider") == 0 || qstrcmp(name, "QQuickDial") == 0
+        || qstrcmp(name, "QQuickRangeSlider") == 0 || qstrcmp(name, "QQuickSpinBox") == 0
+        || qstrcmp(name, "QQuickScrollBar") == 0 || qstrcmp(name, "QQuickScrollView") == 0) {
+        return true;
+    }
+    return false;
+}
+} // namespace
+
+namespace qtiva::agent::record {
+ActionRecorder::ActionRecorder(QObject *parent) noexcept
+    : QObject(parent)
+{
+    widgetAnalyzer_ = new WidgetAnalyzer(this);
+    quickAnalyzer_ = new QuickAnalyzer(this);
+    wheelAggregator_ = new WheelAggregator(this);
+
+    connect(widgetAnalyzer_, &WidgetAnalyzer::keyResultReady, this,
+            &ActionRecorder::emitFilterResult);
+    connect(quickAnalyzer_, &QuickAnalyzer::keyResultReady, this,
+            &ActionRecorder::emitFilterResult);
+    connect(quickAnalyzer_, &QuickAnalyzer::postReleaseResultReady, this,
+            &ActionRecorder::emitFilterResult);
+    connect(wheelAggregator_, &WheelAggregator::actionReady, this, &ActionRecorder::emitAction);
+
+    doubleClickTimer_.setSingleShot(true);
+    connect(&doubleClickTimer_, &QTimer::timeout, this, [this] {
+        if (delayedResult_.has_value()) {
+            emitFilterResult(*delayedResult_);
+        }
+        delayedResult_.reset();
+        delayedMouseEvent_.reset();
+        doubleClickDetected_ = false;
+    });
+}
+
+void ActionRecorder::resetAll() noexcept
+{
+    // Flush any pending double-click delayed result first - it's a fully
+    // formed (comment + actions) unit that was waiting for a potential DblClick.
+    if (delayedResult_.has_value()) {
+        emitFilterResult(*delayedResult_);
+    }
+
+    if (widgetAnalyzer_ != nullptr) {
+        const auto fr = widgetAnalyzer_->reset();
+        for (const auto &r : fr) {
+            emitFilterResult(r);
+        }
+    }
+    if (quickAnalyzer_ != nullptr) {
+        const auto fr = quickAnalyzer_->reset();
+        for (const auto &r : fr) {
+            emitFilterResult(r);
+        }
+    }
+    if (wheelAggregator_ != nullptr) {
+        wheelAggregator_->flush();
+    }
+
+    dedup_.reset();
+    doubleClickTimer_.stop();
+    delayedResult_.reset();
+    delayedMouseEvent_.reset();
+    doubleClickDetected_ = false;
+    lastPress_ = {};
+    lastRelease_ = {};
+    lastTouchEndMs_ = 0;
+    lastTouchEndPos_ = {};
+}
+
+ActionRecorder::TargetKind ActionRecorder::classify(QObject *receiver) const noexcept
+{
+    if (qobject_cast<QWidget *>(receiver) != nullptr) {
+        Q_ASSERT(qobject_cast<QQuickItem *>(receiver) == nullptr);
+        return TargetKind::Widget;
+    }
+    if (qobject_cast<QQuickItem *>(receiver) != nullptr) {
+        return TargetKind::Quick;
+    }
+    // QQuickWindow is a QWindow, not a QQuickItem - but its Close event
+    // must reach QuickAnalyzer::handleCloseEvent for QML window/dialog
+    // close recording
+    if (receiver != nullptr && receiver->inherits("QQuickWindow")) {
+        return TargetKind::Quick;
+    }
+    return TargetKind::Neither;
+}
+
+bool ActionRecorder::isContinuousPressRelease() const noexcept
+{
+    // Press was held long enough before release, on the same target
+    return lastPress_.event != nullptr && lastRelease_.targetPath == lastPress_.targetPath
+           && (lastRelease_.timestampMs - lastPress_.timestampMs) > kPressReleaseHoldMs;
+}
+
+void ActionRecorder::emitAction(const QJsonObject &action) noexcept
+{
+    Q_ASSERT(!action.isEmpty());
+    if (!action.isEmpty()) {
+        emit actionRecorded(action);
+    }
+}
+
+void ActionRecorder::emitFilterResult(const FilterResult &result) noexcept
+{
+    if (!result.comment.isEmpty()) {
+        emit commentRecorded(result.comment);
+    }
+    for (const auto &a : result.actions) {
+        emitAction(a);
+    }
+}
+
+void ActionRecorder::handleEvent(QObject *watched, QEvent *event) noexcept
+{
+    if (watched == nullptr || event == nullptr) {
+        return;
+    }
+
+    const auto type = event->type();
+    // Close on a QtQuick window/dialog arrives on QQuickWindow, which
+    // EventDedup drops so the per-QQuickItem delivery passes. Route the
+    // close path manually, before dedup.
+    if (type == QEvent::Close && watched->inherits("QQuickWindow")) {
+        if (auto result = quickAnalyzer_->handleCloseEvent(watched, event)) {
+            emitFilterResult(*result);
+        }
+        return;
+    }
+
+    if (!dedup_.shouldProcess(watched, event)) {
+        return;
+    }
+
+    const auto kind = classify(watched);
+    switch (type) {
+    case QEvent::MouseButtonPress:
+        handleMousePress(watched, static_cast<QMouseEvent *>(event), kind);
+        break;
+    case QEvent::MouseButtonRelease:
+        handleMouseRelease(watched, static_cast<QMouseEvent *>(event), kind, false);
+        break;
+    case QEvent::MouseButtonDblClick:
+        handleMouseDblClick(watched, static_cast<QMouseEvent *>(event), kind);
+        break;
+    case QEvent::KeyPress:
+        handleKeyEvent(watched, event, kind);
+        break;
+    case QEvent::KeyRelease:
+        // Only needed to reset dedup state; nothing else to do here.
+        break;
+    case QEvent::FocusAboutToChange:
+        // FocusAboutToChange flushes pending text via the same handler as a key
+        // press - analyzers check the event type internally
+        handleKeyEvent(watched, event, kind);
+        break;
+    case QEvent::Close:
+        handleCloseEvent(watched, event, kind);
+        break;
+    case QEvent::TouchBegin:
+    case QEvent::TouchEnd:
+        handleTouchEvent(watched, event, kind);
+        break;
+    case QEvent::TouchUpdate:
+    case QEvent::TouchCancel:
+        // TouchUpdate/Cancel not needed for click recording
+        break;
+    case QEvent::Wheel:
+        handleWheelEvent(watched, event, kind);
+        break;
+    default:
+        break;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Mouse
+// ---------------------------------------------------------------------------
+
+void ActionRecorder::handleMousePress(QObject *receiver, QMouseEvent *event,
+                                      TargetKind kind) noexcept
+{
+    if (kind == TargetKind::Neither) {
+        return;
+    }
+    lastPress_.event = event;
+    lastPress_.timestampMs = QDateTime::currentMSecsSinceEpoch();
+    lastPress_.targetPath = agent::utils::objectPath(receiver);
+    lastRelease_ = {};
+
+    /*
+     * GUIs built on QWidgets and QQuickItem react differently to DblClick.
+     * (P - Press, R - Release, D - DblClick)
+     * For QtWidgets: P -> R -> *D* -> R
+     * For QtQuick: P -> R -> P -> *D* -> R
+     * This means that in QtQuick, an "unnecessary" Press event is generated.
+     */
+    if (doubleClickTimer_.isActive()) {
+        if (kind == TargetKind::Widget && delayedResult_.has_value()) {
+            emitFilterResult(*delayedResult_);
+            delayedResult_.reset();
+            delayedMouseEvent_.reset();
+            doubleClickDetected_ = false;
+            doubleClickTimer_.start(QApplication::doubleClickInterval());
+            widgetAnalyzer_->setMousePressFilter(receiver, event);
+        }
+        else if (kind == TargetKind::Quick) {
+            doubleClickTimer_.stop();
+        }
+    }
+    else {
+        doubleClickTimer_.start(QApplication::doubleClickInterval());
+        if (kind == TargetKind::Widget) {
+            widgetAnalyzer_->setMousePressFilter(receiver, event);
+        }
+        else {
+            quickAnalyzer_->setMousePressFilter(receiver, event);
+        }
+    }
+}
+
+void ActionRecorder::handleMouseRelease(QObject *receiver, QMouseEvent *event, TargetKind kind,
+                                        bool sourceIsTouch) noexcept
+{
+    if (kind == TargetKind::Neither) {
+        return;
+    }
+
+    lastRelease_.timestampMs = QDateTime::currentMSecsSinceEpoch();
+    lastRelease_.targetPath = agent::utils::objectPath(receiver);
+
+    if (doubleClickTimer_.isActive()) {
+        std::optional<FilterResult> result;
+        if (kind == TargetKind::Widget) {
+            result = widgetAnalyzer_->handleMouseEvent(receiver, event, isContinuousPressRelease(),
+                                                       lastRelease_.targetPath, sourceIsTouch);
+        }
+        else {
+            result = quickAnalyzer_->handleMouseEvent(receiver, event, isContinuousPressRelease(),
+                                                      lastRelease_.targetPath, sourceIsTouch);
+        }
+        delayedResult_ = std::move(result);
+    }
+    else {
+        if (doubleClickDetected_) {
+            doubleClickDetected_ = false;
+            if (isContinuousPressRelease()) {
+                forwardMouseForAnalyzer(receiver, event, kind, isContinuousPressRelease(),
+                                        lastRelease_.targetPath, sourceIsTouch);
+            }
+            else if (delayedMouseEvent_) {
+                forwardMouseForAnalyzer(receiver, delayedMouseEvent_.get(), kind,
+                                        isContinuousPressRelease(), lastRelease_.targetPath,
+                                        sourceIsTouch);
+            }
+            delayedResult_.reset();
+            delayedMouseEvent_.reset();
+        }
+        else {
+            forwardMouseForAnalyzer(receiver, event, kind, isContinuousPressRelease(),
+                                    lastRelease_.targetPath, sourceIsTouch);
+        }
+    }
+
+    lastPress_ = {};
+}
+
+void ActionRecorder::handleMouseDblClick(QObject *receiver, QMouseEvent *event,
+                                         TargetKind kind) noexcept
+{
+    if (kind == TargetKind::Neither) {
+        return;
+    }
+    lastPress_.event = event;
+    lastPress_.timestampMs = QDateTime::currentMSecsSinceEpoch();
+    lastPress_.targetPath = agent::utils::objectPath(receiver);
+
+    if (kind == TargetKind::Widget) {
+        widgetAnalyzer_->setMousePressFilter(receiver, event);
+    }
+    else {
+        quickAnalyzer_->setMousePressFilter(receiver, event);
+    }
+    doubleClickTimer_.stop();
+    doubleClickDetected_ = true;
+    delayedMouseEvent_ = utils::cloneMouseEvent(event);
+    lastRelease_ = {};
+}
+
+void ActionRecorder::forwardMouseForAnalyzer(QObject *receiver, QEvent *event, TargetKind kind,
+                                             bool isContinuous, const QString &targetPath,
+                                             bool sourceIsTouch) noexcept
+{
+    std::optional<FilterResult> result;
+    if (kind == TargetKind::Widget) {
+        result = widgetAnalyzer_->handleMouseEvent(receiver, event, isContinuous, targetPath,
+                                                   sourceIsTouch);
+    }
+    else if (kind == TargetKind::Quick) {
+        result = quickAnalyzer_->handleMouseEvent(receiver, event, isContinuous, targetPath,
+                                                  sourceIsTouch);
+    }
+    if (result.has_value() && !result->isEmpty()) {
+        emitFilterResult(*result);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Keyboard / focus
+// ---------------------------------------------------------------------------
+
+void ActionRecorder::handleKeyEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept
+{
+    switch (kind) {
+    case TargetKind::Widget:
+        widgetAnalyzer_->handleKeyEvent(receiver, event);
+        break;
+    case TargetKind::Quick:
+        quickAnalyzer_->handleKeyEvent(receiver, event);
+        break;
+    case TargetKind::Neither:
+        break;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Close
+// ---------------------------------------------------------------------------
+
+void ActionRecorder::handleCloseEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept
+{
+    std::optional<FilterResult> result;
+    if (kind == TargetKind::Widget) {
+        result = widgetAnalyzer_->handleCloseEvent(receiver, event);
+    }
+    else {
+        // QQuickWindow/Dialog reach us as non-QQuickItem QObjects; QuickAnalyzer
+        // handles those too (its handleCloseEvent uses metaObjectWatcher)
+        result = quickAnalyzer_->handleCloseEvent(receiver, event);
+    }
+    if (result.has_value() && !result->isEmpty()) {
+        emitFilterResult(*result);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Touch - synthesize QMouseEvent from the primary touch point and delegate
+// to the mouse pipeline, so component-specific analyzers (button, combobox,
+// etc.) get to run. On platforms where Qt already synthesizes mouse from
+// touch, those widgets never reach here (they don't accept touch natively);
+// on platforms where touch is accepted natively (QtQuick controls, custom
+// touch-aware widgets) the touch->mouse synthesis is done by us.
+// ---------------------------------------------------------------------------
+
+void ActionRecorder::handleTouchEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept
+{
+    if (kind == TargetKind::Neither) {
+        return;
+    }
+    const auto type = event->type();
+
+    auto *touch = static_cast<QTouchEvent *>(event);
+    const auto globalPos = utils::firstTouchGlobalPosF(touch);
+
+    QPointF localPos;
+    if (auto *w = qobject_cast<QWidget *>(receiver)) {
+        localPos = QPointF(w->mapFromGlobal(globalPos.toPoint()));
+    }
+    else if (auto *i = qobject_cast<QQuickItem *>(receiver)) {
+        localPos = i->mapFromGlobal(globalPos);
+    }
+
+    if (type == QEvent::TouchBegin) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        QMouseEvent synth(QEvent::MouseButtonPress, localPos, localPos, globalPos, Qt::LeftButton,
+                          Qt::LeftButton, Qt::NoModifier, Qt::MouseEventSynthesizedByApplication);
+#else
+        QMouseEvent synth(QEvent::MouseButtonPress, localPos, globalPos, Qt::LeftButton,
+                          Qt::LeftButton, Qt::NoModifier);
+#endif
+        handleMousePress(receiver, &synth, kind);
+        return;
+    }
+
+    const auto now = QDateTime::currentMSecsSinceEpoch();
+    const auto isDouble
+        = lastTouchEndMs_ != 0 && (now - lastTouchEndMs_) < QApplication::doubleClickInterval()
+          && (globalPos.toPoint() - lastTouchEndPos_).manhattanLength() < kTouchDblClickDistancePx;
+
+    if (isDouble) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        QMouseEvent synth(QEvent::MouseButtonDblClick, localPos, localPos, globalPos,
+                          Qt::LeftButton, Qt::LeftButton, Qt::NoModifier,
+                          Qt::MouseEventSynthesizedByApplication);
+#else
+        QMouseEvent synth(QEvent::MouseButtonDblClick, localPos, globalPos, Qt::LeftButton,
+                          Qt::LeftButton, Qt::NoModifier);
+#endif
+        handleMouseDblClick(receiver, &synth, kind);
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        QMouseEvent synthRel(QEvent::MouseButtonRelease, localPos, localPos, globalPos,
+                             Qt::LeftButton, Qt::LeftButton, Qt::NoModifier,
+                             Qt::MouseEventSynthesizedByApplication);
+#else
+        QMouseEvent synthRel(QEvent::MouseButtonRelease, localPos, globalPos, Qt::LeftButton,
+                             Qt::LeftButton, Qt::NoModifier);
+#endif
+        handleMouseRelease(receiver, &synthRel, kind, true);
+
+        lastTouchEndMs_ = 0;
+    }
+    else {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        QMouseEvent synth(QEvent::MouseButtonRelease, localPos, localPos, globalPos, Qt::LeftButton,
+                          Qt::LeftButton, Qt::NoModifier, Qt::MouseEventSynthesizedByApplication);
+#else
+        QMouseEvent synth(QEvent::MouseButtonRelease, localPos, globalPos, Qt::LeftButton,
+                          Qt::LeftButton, Qt::NoModifier);
+#endif
+        handleMouseRelease(receiver, &synth, kind, /*sourceIsTouch=*/true);
+        lastTouchEndMs_ = now;
+        lastTouchEndPos_ = globalPos.toPoint();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Wheel
+// ---------------------------------------------------------------------------
+
+void ActionRecorder::handleWheelEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept
+{
+    if (kind == TargetKind::Neither) {
+        return;
+    }
+    if (wheelTargetShouldBeIgnored(receiver)) {
+        return;
+    }
+    // TODO: later need to connect to signals and handle changes in values due
+    // to scrolling
+    wheelAggregator_->accumulate(receiver, static_cast<QWheelEvent *>(event));
+}
+} // namespace qtiva::agent::record

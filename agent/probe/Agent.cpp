@@ -18,6 +18,7 @@
 
 #include "AgentGuard.hpp"
 #include "ipc/IpcClient.hpp"
+#include "record/ActionRecorder.hpp"
 
 Q_LOGGING_CATEGORY(lcAgentProbe, "qtiva.agent.probe")
 
@@ -48,17 +49,32 @@ Agent::Agent(LaunchEnv launchEnv) noexcept
     queueTimer_->setInterval(0);
     connect(queueTimer_, &QTimer::timeout, this, &Agent::handleObjectsQueue);
 
+    recorder_ = new record::ActionRecorder(this);
     ipcClient_ = new ipc::IpcClient(this);
+
+    connect(recorder_, &record::ActionRecorder::actionRecorded, ipcClient_,
+            &ipc::IpcClient::sendActionRecorded);
+    connect(recorder_, &record::ActionRecorder::commentRecorded, ipcClient_,
+            &ipc::IpcClient::sendCommentRecorded);
+
     connect(ipcClient_, &ipc::IpcClient::connected, this, [this] {
         qCDebug(lcAgentProbe) << "Handshake complete, agent ready";
         // TODO: do we need to handle pre-handshake actions?
     });
     connect(ipcClient_, &ipc::IpcClient::modeUpdated, this, [this](bool isVerificationMode) {
+        Q_ASSERT(mode_ == LaunchMode::Record);
+        Q_ASSERT(recorder_ != nullptr);
         verificationMode_ = isVerificationMode;
+        recorder_->resetAll();
         qCDebug(lcAgentProbe) << "Mode changed:" << (verificationMode_ ? "verification" : "record");
     });
     connect(ipcClient_, &ipc::IpcClient::pauseOrResumeRecording, this, [this](bool isResume) {
+        Q_ASSERT(mode_ == LaunchMode::Record);
+        Q_ASSERT(recorder_ != nullptr);
         paused_ = !isResume;
+        if (paused_) {
+            recorder_->resetAll();
+        }
         qCDebug(lcAgentProbe) << "Recording" << (paused_ ? "paused" : "resumed");
     });
     connect(ipcClient_, &ipc::IpcClient::clearVerification, this,
@@ -122,6 +138,9 @@ void Agent::harakiri() noexcept
     // Notify before tearing down if the AUT is closing on its own
     if (!closeInitiatedOutside_.load(std::memory_order_acquire) && ipcClient_
         && ipcClient_->isReady()) {
+        if (recorder_ != nullptr) {
+            recorder_->resetAll();
+        }
         ipcClient_->sendAgentClosing();
         ipcClient_->flushOutgoing();
     }
@@ -498,11 +517,13 @@ bool Agent::eventFilter(QObject *receiver, QEvent *event)
         }
     }
 
+    const auto isNonInternal = !isInternalObject(receiver);
+
     // Works only for QtWidgets
     if (eventType == QEvent::ParentChange) {
         QMutexLocker lock(s_mutex());
         const auto parentIsKnown = isKnownObject(receiver->parent());
-        if (!isInternalObject(receiver) && isKnownObject(receiver) && parentIsKnown
+        if (isNonInternal && isKnownObject(receiver) && parentIsKnown
             && !isObjectInCreationQueue(receiver) && !isObjectInCreationQueue(receiver->parent())) {
             // This happens when both the object and its new parent have already been
             // initialized. In this case, we only need to update the object's position
@@ -536,10 +557,25 @@ bool Agent::eventFilter(QObject *receiver, QEvent *event)
         && eventType != QEvent::Destroy
         && eventType != QEvent::WinIdChange
         // Do not process internal objects
-        && !isInternalObject(receiver)) {
+        && isNonInternal) {
         QMutexLocker lock(s_mutex());
         if (!isKnownObject(receiver)) {
             introduceObjectAndItsChildren(receiver);
+        }
+    }
+
+    if (isNonInternal && !isIgnoredObject(receiver)) {
+        switch (mode_) {
+        case LaunchMode::Record: {
+            if (!paused_ && !verificationMode_) {
+                recorder_->handleEvent(receiver, event);
+            }
+            break;
+        }
+        case LaunchMode::Playback:
+            break;
+        default:
+            Q_UNREACHABLE();
         }
     }
 
