@@ -121,6 +121,7 @@ VerificationsPanel::VerificationsPanel(app::AppManager &appManager, core::Record
 
     acceptButton_ = new QPushButton(tr("Accept Selection"), mainPage);
     acceptButton_->setToolTip(tr("Add checked properties as verification steps"));
+    acceptButton_->setEnabled(false);
     buttonsRow->addWidget(acceptButton_);
 
     mainLayout->addLayout(buttonsRow);
@@ -165,6 +166,7 @@ void VerificationsPanel::reset() noexcept
     propsModel_->removeRows(0, propsModel_->rowCount());
     filterEdit_->clear();
     mainStack_->setCurrentIndex(0);
+    acceptButton_->setEnabled(false);
 }
 
 // ============================================================================
@@ -215,7 +217,26 @@ void VerificationsPanel::onPropertiesRowClicked(const QModelIndex &proxyIndex) n
     auto *item = propsModel_->item(sourceRow, 0);
     assert(item != nullptr);
     const auto currentState = item->checkState();
-    item->setCheckState(currentState == Qt::Checked ? Qt::Unchecked : Qt::Checked);
+    const auto newState = currentState == Qt::Checked ? Qt::Unchecked : Qt::Checked;
+    item->setCheckState(newState);
+
+    if (newState == Qt::Checked) {
+        acceptButton_->setEnabled(true);
+    }
+    else {
+        bool hasCheckedItems = false;
+        const int rows = propsModel_->rowCount();
+        for (int i = 0; i < rows; ++i) {
+            const auto *item = propsModel_->item(i, 0);
+            assert(item != nullptr);
+
+            if (item->checkState() == Qt::Checked) {
+                hasCheckedItems = true;
+                break;
+            }
+        }
+        acceptButton_->setEnabled(hasCheckedItems);
+    }
 }
 
 void VerificationsPanel::handleMassiveSelection(bool isSelected) noexcept
@@ -228,6 +249,7 @@ void VerificationsPanel::handleMassiveSelection(bool isSelected) noexcept
         assert(item != nullptr);
         item->setCheckState(isSelected ? Qt::Checked : Qt::Unchecked);
     }
+    acceptButton_->setEnabled(isSelected);
 }
 
 void VerificationsPanel::onAcceptClicked() noexcept
@@ -321,6 +343,7 @@ void VerificationsPanel::populateProperties(const QJsonObject &properties) noexc
     // Clear existing rows
     propsModel_->removeRows(0, propsModel_->rowCount());
     filterEdit_->clear();
+    acceptButton_->setEnabled(false);
 
     // Populate rows from the JSON object: { "propertyName": "value", ... }
     const auto keys = properties.keys();
