@@ -250,6 +250,7 @@ void VerificationsPanel::onAcceptClicked() noexcept
                                     valueItem->text());
         added++;
     }
+    handleMassiveSelection(false);
 
     qCInfo(lcVerifPanel) << "Added" << added << "verification(s) for" << currentInstanceId_
                          << "element" << currentElementPath_;
