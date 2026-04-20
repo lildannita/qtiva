@@ -15,4 +15,3 @@ record:
       indent_width: 2
     record-derived:
       copy_of: record-base
-      duplicate_mouse_event: true

@@ -358,7 +358,6 @@ fn record_only_with_defaults() {
     let record = config.record_profiles.get("record").unwrap();
     assert_eq!(record.output_dir, PathBuf::from("./scripts"));
     assert_eq!(record.indent_width, 4); // default
-    assert!(!record.duplicate_mouse_event); // default
     assert_eq!(record.text_index_behavior, TextIndexBehavior::OnlyIndex);
 }
 
@@ -375,11 +374,9 @@ fn record_playback_full() {
     let ci = config.record_profiles.get("record-ci").unwrap();
     assert_eq!(ci.output_dir, PathBuf::from("./artifacts/scripts"));
     assert_eq!(ci.indent_width, 2);
-    assert!(!ci.duplicate_mouse_event); // inherited from default
 
     let local = config.record_profiles.get("record-local").unwrap();
     assert_eq!(local.output_dir, PathBuf::from("./scripts")); // inherited
-    assert!(local.duplicate_mouse_event);
 
     // Playback: default + smoke + ci
     assert_eq!(config.playback_profiles.len(), 3);
@@ -425,8 +422,6 @@ fn record_copy_of() {
     // Inherited from record-base
     assert_eq!(derived.output_dir, PathBuf::from("./base_scripts"));
     assert_eq!(derived.indent_width, 2);
-    // Own override
-    assert!(derived.duplicate_mouse_event);
 }
 
 #[test]

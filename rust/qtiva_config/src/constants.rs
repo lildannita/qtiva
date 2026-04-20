@@ -11,10 +11,6 @@ pub fn default_script_template() -> String {
 pub fn default_indent_width() -> u32 {
     4
 }
-/// Default duplicate mouse event setting for record profiles.
-pub fn default_duplicate_mouse_event() -> bool {
-    false
-}
 /// Default text index behavior for record profiles.
 pub fn default_text_index_behavior() -> TextIndexBehavior {
     TextIndexBehavior::OnlyIndex

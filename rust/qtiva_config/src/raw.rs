@@ -71,8 +71,6 @@ pub(crate) struct RawRecordSection {
     pub script_template: String,
     #[serde(default = "constants::default_indent_width")]
     pub indent_width: u32,
-    #[serde(default = "constants::default_duplicate_mouse_event")]
-    pub duplicate_mouse_event: bool,
     #[serde(
         default = "constants::default_text_index_behavior",
         deserialize_with = "TextIndexBehavior::deserialize_text_index_behavior"
@@ -93,7 +91,6 @@ pub(crate) struct RawRecordProfile {
     pub output_dir: Option<String>,
     pub script_template: Option<String>,
     pub indent_width: Option<u32>,
-    pub duplicate_mouse_event: Option<bool>,
     #[serde(
         default,
         deserialize_with = "TextIndexBehavior::deserialize_text_index_behavior_opt"

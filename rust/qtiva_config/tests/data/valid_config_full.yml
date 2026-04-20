@@ -35,7 +35,6 @@ record:
   output_dir: ./scripts
   script_template: "test_{date}_{index:03}.js"
   indent_width: 4
-  duplicate_mouse_event: false
   text_index_behavior: only_index
   generate_cycles: false
   cycle_min_count: 3
@@ -44,7 +43,6 @@ record:
       output_dir: ./artifacts/scripts
       indent_width: 2
     record-local:
-      duplicate_mouse_event: true
 
 playback:
   timeout: 5s
