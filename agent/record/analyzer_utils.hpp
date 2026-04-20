@@ -25,63 +25,13 @@
 #include <vector>
 
 #include "RecordTypes.hpp"
+#include "utils/qt_compat.hpp"
 
 QT_BEGIN_NAMESPACE
 class QItemSelectionModel;
 QT_END_NAMESPACE
 
 namespace qtiva::agent::record::utils {
-
-// ============================================================================
-// Qt5/Qt6 compatibility helpers for event positions
-// ============================================================================
-
-inline QPointF mouseGlobalPosF(const QMouseEvent *e) noexcept
-{
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    return e->globalPosition();
-#else
-    return QPointF(e->globalPos());
-#endif
-}
-
-inline QPoint mouseGlobalPos(const QMouseEvent *e) noexcept
-{
-    return mouseGlobalPosF(e).toPoint();
-}
-
-inline QPointF mouseLocalPosF(const QMouseEvent *e) noexcept
-{
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    return e->position();
-#else
-    return e->localPos();
-#endif
-}
-
-inline QPoint mouseLocalPos(const QMouseEvent *e) noexcept
-{
-    return mouseLocalPosF(e).toPoint();
-}
-
-inline QPointF firstTouchGlobalPosF(const QTouchEvent *e) noexcept
-{
-    if (e == nullptr) {
-        return {};
-    }
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    const auto &points = e->points();
-    return points.isEmpty() ? QPointF{} : points.first().globalPosition();
-#else
-    const auto &points = e->touchPoints();
-    return points.isEmpty() ? QPointF{} : points.first().screenPos();
-#endif
-}
-
-inline QPoint firstTouchGlobalPos(const QTouchEvent *e) noexcept
-{
-    return firstTouchGlobalPosF(e).toPoint();
-}
 
 // ============================================================================
 // Mouse event validity + cloning
@@ -122,17 +72,6 @@ inline std::unique_ptr<QMouseEvent> cloneMouseEvent(const QEvent *event) noexcep
 // that matches `className` is found.
 // ============================================================================
 
-inline bool metaObjectWatcher(const QMetaObject *meta, QLatin1String className) noexcept
-{
-    while (meta != nullptr) {
-        if (className == meta->className()) {
-            return true;
-        }
-        meta = meta->superClass();
-    }
-    return false;
-}
-
 template <typename GuiComponent>
 std::pair<const GuiComponent *, size_t>
 searchSpecificComponentWithIteration(const GuiComponent *component,
@@ -152,7 +91,7 @@ searchSpecificComponentWithIteration(const GuiComponent *component,
     }
 
     for (size_t i = 1; i <= desc.second && component != nullptr; ++i) {
-        if (metaObjectWatcher(component->metaObject(), desc.first)) {
+        if (agent::utils::metaObjectInherits(component->metaObject(), desc.first)) {
             return { component, i };
         }
         component = parentGetter(component);
@@ -247,7 +186,7 @@ ClickInformation getClickInformation(const GuiComponent *component, const QMouse
         return ClickInformation::ClickOnAnotherComponent;
     }
     const auto rect = component->boundingRect();
-    const auto pos = component->mapFromGlobal(mouseGlobalPos(event));
+    const auto pos = component->mapFromGlobal(agent::utils::mouseGlobalPos(event));
     return rect.contains(pos) ? ClickInformation::ClickInsideComponent
                               : ClickInformation::ClickOutsideComponent;
 }

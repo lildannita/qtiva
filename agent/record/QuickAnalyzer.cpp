@@ -13,9 +13,11 @@
 
 #include "action_builder.hpp"
 #include "analyzer_utils.hpp"
+#include "utils/qt_compat.hpp"
 
 namespace {
 constexpr int kPostReleaseTimeoutMs = 500;
+using namespace qtiva::agent::utils;
 using namespace qtiva::agent::record;
 
 // ===========================================================================
@@ -49,7 +51,7 @@ FilterResult qButtonsFilter(const QQuickItem *item, const QMouseEvent *event) no
     }
 
     const auto rect = cur->boundingRect();
-    const auto local = cur->mapFromGlobal(utils::mouseGlobalPosF(event));
+    const auto local = cur->mapFromGlobal(mouseGlobalPosF(event));
     const auto rectContains = rect.contains(local);
 
     if (cls == QuickClass::MouseArea) {
@@ -80,7 +82,7 @@ FilterResult qDelayButtonFilter(const QQuickItem *item, const QMouseEvent *event
     }
 
     const auto rect = item->boundingRect();
-    const auto local = item->mapFromGlobal(utils::mouseGlobalPosF(event));
+    const auto local = item->mapFromGlobal(mouseGlobalPosF(event));
     if (rect.contains(local)) {
         return FilterResult(builder::setDelayProgress(
             item, utils::fromVariant<double>(QQmlProperty::read(item, "progress"))));
@@ -200,7 +202,7 @@ FilterResult qComboBoxContainerFilter(const QQuickItem *item, const QMouseEvent 
         return {};
     }
     const auto rect = item->boundingRect();
-    const auto local = item->mapFromGlobal(utils::mouseGlobalPosF(event));
+    const auto local = item->mapFromGlobal(mouseGlobalPosF(event));
     if (!rect.contains(local)) {
         return {};
     }
@@ -252,7 +254,7 @@ FilterResult qItemViewFilter(const QQuickItem *item, const QMouseEvent *event) n
     if (item == nullptr) {
         return {};
     }
-    const auto local = item->mapFromGlobal(utils::mouseGlobalPosF(event));
+    const auto local = item->mapFromGlobal(mouseGlobalPosF(event));
     int index = -1;
     QMetaObject::invokeMethod(const_cast<QQuickItem *>(item), "indexAt", Q_RETURN_ARG(int, index),
                               Q_ARG(double, local.x()), Q_ARG(double, local.y()));
@@ -273,7 +275,7 @@ FilterResult qTableViewFilter(const QQuickItem *item, const QMouseEvent *event) 
     if (item == nullptr) {
         return {};
     }
-    const auto local = item->mapFromGlobal(utils::mouseGlobalPosF(event));
+    const auto local = item->mapFromGlobal(mouseGlobalPosF(event));
     // QQuickTableView provides cellAtPosition() in Qt6
     QPoint cell(-1, -1);
     QMetaObject::invokeMethod(const_cast<QQuickItem *>(item), "cellAtPosition",
@@ -695,10 +697,12 @@ std::optional<FilterResult> QuickAnalyzer::handleCloseEvent(QObject *obj,
     if (obj == nullptr || event == nullptr || event->type() != QEvent::Close) {
         return std::nullopt;
     }
-    if (utils::metaObjectWatcher(obj->metaObject(), quickMetaMap().at(QuickClass::Dialog).first)) {
+    if (agent::utils::metaObjectInherits(obj->metaObject(),
+                                         quickMetaMap().at(QuickClass::Dialog).first)) {
         return FilterResult(builder::closeDialog(obj));
     }
-    if (utils::metaObjectWatcher(obj->metaObject(), quickMetaMap().at(QuickClass::Window).first)) {
+    if (agent::utils::metaObjectInherits(obj->metaObject(),
+                                         quickMetaMap().at(QuickClass::Window).first)) {
         return FilterResult(builder::closeWindow(obj));
     }
     return std::nullopt;

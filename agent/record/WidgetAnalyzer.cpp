@@ -40,8 +40,10 @@
 #include "analyzer_utils.hpp"
 #include "ipc_protocol.hpp"
 #include "utils/object_path.hpp"
+#include "utils/qt_compat.hpp"
 
 namespace {
+using namespace qtiva::agent::utils;
 using namespace qtiva::agent::record;
 
 // ===========================================================================
@@ -80,7 +82,7 @@ FilterResult qButtonsFilter(const QWidget *widget, const QMouseEvent *event) noe
         return {};
     }
 
-    const auto localPos = button->mapFromGlobal(utils::mouseGlobalPos(event));
+    const auto localPos = button->mapFromGlobal(mouseGlobalPos(event));
     bool rectContains = false;
     if (cls == WidgetClass::CheckBox || cls == WidgetClass::RadioButton) {
         QStyleOptionButton opt;
@@ -144,7 +146,7 @@ FilterResult qComboBoxFilter(const QWidget *widget, const QMouseEvent *event) no
     if (view == nullptr) {
         return {};
     }
-    const auto localPos = view->mapFromGlobal(utils::mouseGlobalPos(event));
+    const auto localPos = view->mapFromGlobal(mouseGlobalPos(event));
     const auto hitIndex = view->indexAt(localPos);
     if (hitIndex.isValid()) {
         const int row = hitIndex.row();
@@ -223,7 +225,7 @@ FilterResult qSpinBoxFilter(const QWidget *widget, const QMouseEvent *event,
     if (!extra.isContinuous) {
         const QRect upRect(0, 0, widget->width(), widget->height() / 2);
         const QRect downRect(0, widget->height() / 2, widget->width(), widget->height() / 2);
-        const auto localPos = utils::mouseLocalPos(event);
+        const auto localPos = mouseLocalPos(event);
         const auto isDbl = event->type() == QEvent::MouseButtonDblClick;
         if (upRect.contains(localPos)) {
             return FilterResult(
@@ -261,7 +263,7 @@ FilterResult qCalendarFilter(const QWidget *widget, const QMouseEvent *event,
         return {};
     }
 
-    const auto localPos = calendarView->mapFromGlobal(utils::mouseGlobalPos(event));
+    const auto localPos = calendarView->mapFromGlobal(mouseGlobalPos(event));
     const auto clickedIndex = calendarView->indexAt(localPos);
     if (!clickedIndex.isValid()) {
         return {};
@@ -386,7 +388,7 @@ QJsonObject qItemViewClickInner(const QAbstractItemView *view, const QMouseEvent
     const auto selectedIndexes = selectionModel->selectedIndexes();
     const auto selectedIndex
         = selectedIndexes.size() == 1 ? selectedIndexes.first() : QModelIndex{};
-    const auto clickedIndex = view->indexAt(utils::mouseLocalPos(event));
+    const auto clickedIndex = view->indexAt(mouseLocalPos(event));
 
     const auto noSelection = view->selectionMode() == QAbstractItemView::NoSelection;
     if ((noSelection || selectedIndex == currentIndex) && currentIndex.isValid()
@@ -527,7 +529,7 @@ FilterResult qMenuBarFilter(const QWidget *widget, const QMouseEvent *event) noe
     if (menuBar == nullptr) {
         return {};
     }
-    auto *action = menuBar->actionAt(menuBar->mapFromGlobal(utils::mouseGlobalPos(event)));
+    auto *action = menuBar->actionAt(menuBar->mapFromGlobal(mouseGlobalPos(event)));
     if (action == nullptr) {
         return {};
     }
@@ -549,7 +551,7 @@ FilterResult qMenuFilter(const QWidget *widget, const QMouseEvent *event) noexce
     if (menu == nullptr) {
         return {};
     }
-    auto *action = menu->actionAt(widget->mapFromGlobal(utils::mouseGlobalPos(event)));
+    auto *action = menu->actionAt(widget->mapFromGlobal(mouseGlobalPos(event)));
     if (action != nullptr) {
         return FilterResult(builder::triggerAction(
             action, action->text(), action->isSeparator(), action->menu() != nullptr,

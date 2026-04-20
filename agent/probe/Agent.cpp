@@ -19,6 +19,7 @@
 #include "AgentGuard.hpp"
 #include "ipc/IpcClient.hpp"
 #include "record/ActionRecorder.hpp"
+#include "verification/VerificationController.hpp"
 
 Q_LOGGING_CATEGORY(lcAgentProbe, "qtiva.agent.probe")
 
@@ -50,12 +51,18 @@ Agent::Agent(LaunchEnv launchEnv) noexcept
     connect(queueTimer_, &QTimer::timeout, this, &Agent::handleObjectsQueue);
 
     recorder_ = new record::ActionRecorder(this);
+    verification_ = new verification::VerificationController(this);
     ipcClient_ = new ipc::IpcClient(this);
 
     connect(recorder_, &record::ActionRecorder::actionRecorded, ipcClient_,
             &ipc::IpcClient::sendActionRecorded);
     connect(recorder_, &record::ActionRecorder::commentRecorded, ipcClient_,
             &ipc::IpcClient::sendCommentRecorded);
+
+    connect(verification_, &verification::VerificationController::verificationDataReady, ipcClient_,
+            &ipc::IpcClient::sendVerificationData);
+    connect(verification_, &verification::VerificationController::verificationPropertiesReady,
+            ipcClient_, &ipc::IpcClient::sendVerificationProperties);
 
     connect(ipcClient_, &ipc::IpcClient::connected, this, [this] {
         qCDebug(lcAgentProbe) << "Handshake complete, agent ready";
@@ -65,6 +72,7 @@ Agent::Agent(LaunchEnv launchEnv) noexcept
         Q_ASSERT(mode_ == LaunchMode::Record);
         Q_ASSERT(recorder_ != nullptr);
         verificationMode_ = isVerificationMode;
+        verification_->changeMode(isVerificationMode);
         recorder_->resetAll();
         qCDebug(lcAgentProbe) << "Mode changed:" << (verificationMode_ ? "verification" : "record");
     });
@@ -77,10 +85,10 @@ Agent::Agent(LaunchEnv launchEnv) noexcept
         }
         qCDebug(lcAgentProbe) << "Recording" << (paused_ ? "paused" : "resumed");
     });
-    connect(ipcClient_, &ipc::IpcClient::clearVerification, this,
-            [this] { qCDebug(lcAgentProbe) << "Clear verification"; });
-    connect(ipcClient_, &ipc::IpcClient::selectElement, this,
-            [this](const QJsonObject &msg) { qCDebug(lcAgentProbe) << "Select element:" << msg; });
+    connect(ipcClient_, &ipc::IpcClient::clearVerification, verification_,
+            &verification::VerificationController::clearVerification);
+    connect(ipcClient_, &ipc::IpcClient::selectElement, verification_,
+            &verification::VerificationController::selectElement);
     connect(ipcClient_, &ipc::IpcClient::disconnected, this, &Agent::handleCloseRequest);
     connect(ipcClient_, &ipc::IpcClient::closingRequired, this, [this] {
         closeInitiatedOutside_.store(true, std::memory_order_release);
@@ -567,7 +575,12 @@ bool Agent::eventFilter(QObject *receiver, QEvent *event)
     if (isNonInternal && !isIgnoredObject(receiver)) {
         switch (mode_) {
         case LaunchMode::Record: {
-            if (!paused_ && !verificationMode_) {
+            if (verificationMode_) {
+                if (verification_->handleEvent(receiver, event)) {
+                    return true;
+                }
+            }
+            else if (!paused_) {
                 recorder_->handleEvent(receiver, event);
             }
             break;

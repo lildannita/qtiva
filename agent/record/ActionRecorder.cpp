@@ -23,6 +23,7 @@
 #include "WheelAggregator.hpp"
 #include "WidgetAnalyzer.hpp"
 #include "utils/object_path.hpp"
+#include "utils/qt_compat.hpp"
 
 namespace {
 constexpr qint64 kPressReleaseHoldMs = 100;
@@ -395,7 +396,7 @@ void ActionRecorder::handleCloseEvent(QObject *receiver, QEvent *event, TargetKi
     }
     else {
         // QQuickWindow/Dialog reach us as non-QQuickItem QObjects; QuickAnalyzer
-        // handles those too (its handleCloseEvent uses metaObjectWatcher)
+        // handles those too (its handleCloseEvent uses metaObjectInherits)
         result = quickAnalyzer_->handleCloseEvent(receiver, event);
     }
     if (result.has_value() && !result->isEmpty()) {
@@ -420,7 +421,7 @@ void ActionRecorder::handleTouchEvent(QObject *receiver, QEvent *event, TargetKi
     const auto type = event->type();
 
     auto *touch = static_cast<QTouchEvent *>(event);
-    const auto globalPos = utils::firstTouchGlobalPosF(touch);
+    const auto globalPos = agent::utils::firstTouchGlobalPosF(touch);
 
     QPointF localPos;
     if (auto *w = qobject_cast<QWidget *>(receiver)) {

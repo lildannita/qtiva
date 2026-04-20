@@ -118,11 +118,14 @@ set(agent_MOC_HEADERS
     record/QuickAnalyzer.hpp
     record/WidgetAnalyzer.hpp
     record/ActionRecorder.hpp
+    verification/HighlightOverlay.hpp
+    verification/VerificationController.hpp
 )
 set(agent_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/../common/ipc_protocol.hpp
     utils/object_path.hpp
     utils/property_serializer.hpp
+    utils/qt_compat.hpp
     probe/AgentGuard.hpp
     probe/LaunchEnv.hpp
     probe/Watchdog.hpp
@@ -130,6 +133,8 @@ set(agent_HEADERS
     record/analyzer_utils.hpp
     record/EventDedup.hpp
     record/RecordTypes.hpp
+    verification/tree_builder.hpp
+    verification/selection.hpp
 )
 set(agent_SOURCES
     utils/object_path.cpp
@@ -151,6 +156,10 @@ set(agent_SOURCES
     record/QuickAnalyzer.cpp
     record/WidgetAnalyzer.cpp
     record/ActionRecorder.cpp
+    verification/tree_builder.cpp
+    verification/selection.cpp
+    verification/HighlightOverlay.cpp
+    verification/VerificationController.cpp
 )
 if(_PLATFORM STREQUAL "android")
     list(APPEND agent_MOC_HEADERS

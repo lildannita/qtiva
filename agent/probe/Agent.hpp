@@ -20,6 +20,10 @@ namespace qtiva::agent::record {
 class ActionRecorder;
 } // namespace qtiva::agent::record
 
+namespace qtiva::agent::verification {
+class VerificationController;
+} // namespace qtiva::agent::verification
+
 namespace qtiva::agent {
 class Agent final : public QObject {
     Q_OBJECT
@@ -59,6 +63,7 @@ private:
 
     ipc::IpcClient *ipcClient_ = nullptr;
     record::ActionRecorder *recorder_ = nullptr;
+    verification::VerificationController *verification_ = nullptr;
 
     // Object tracking
     std::set<const QObject *> knownObjects_;

@@ -7,14 +7,9 @@
 #include <QStringList>
 #include <QWidget>
 
-namespace {
-QString correctedClassName(const QObject *obj) noexcept
-{
-    static const QRegularExpression s_qmlRegex = QRegularExpression(QStringLiteral(
-        "(?<=.)(_(QMLTYPE|QML)_\\d+)|(_QMLTYPE_\\d+_QML_\\d+)|(_QML_\\d+_QMLTYPE_\\d+)$"));
-    return QString::fromUtf8(obj->metaObject()->className()).remove(s_qmlRegex);
-}
+#include "qt_compat.hpp"
 
+namespace {
 std::pair<const QObject *, const QObjectList> parentInfoFor(const QObject *obj) noexcept
 {
     auto classicParent = obj->parent();
@@ -41,7 +36,7 @@ std::pair<const QObject *, const QObjectList> parentInfoFor(const QObject *obj) 
 QString buildSegment(const QObject *obj, const QObject *parent, const QObjectList children) noexcept
 {
     const auto objectName = obj->objectName();
-    const auto className = correctedClassName(obj);
+    const auto className = qtiva::agent::utils::correctedClassName(obj);
 
     if (parent == nullptr) {
         return objectName.isEmpty() ? className : objectName;
@@ -59,7 +54,8 @@ QString buildSegment(const QObject *obj, const QObject *parent, const QObjectLis
                 index++;
             }
         }
-        else if (child->objectName().isEmpty() && correctedClassName(child) == className) {
+        else if (child->objectName().isEmpty()
+                 && qtiva::agent::utils::correctedClassName(child) == className) {
             index++;
         }
     }

@@ -11,6 +11,7 @@
 #include "analyzer_utils.hpp"
 #include "ipc_protocol.hpp"
 #include "utils/object_path.hpp"
+#include "utils/qt_compat.hpp"
 
 namespace {
 QJsonObject makeShell(const QString &actionName, const QString &targetPath) noexcept
@@ -62,13 +63,13 @@ QJsonObject mouseClick(const QObject *target, const QMouseEvent *event,
 
     QPoint local;
     if (auto *w = qobject_cast<const QWidget *>(target)) {
-        local = w->mapFromGlobal(utils::mouseGlobalPos(event));
+        local = w->mapFromGlobal(agent::utils::mouseGlobalPos(event));
     }
     else if (auto *i = qobject_cast<const QQuickItem *>(target)) {
-        local = i->mapFromGlobal(utils::mouseGlobalPosF(event)).toPoint();
+        local = i->mapFromGlobal(agent::utils::mouseGlobalPosF(event)).toPoint();
     }
     else {
-        local = utils::mouseLocalPos(event);
+        local = agent::utils::mouseLocalPos(event);
     }
 
     setParam(action, QLatin1String("button"), utils::mouseButtonToString(event->button()));
@@ -86,13 +87,13 @@ QJsonObject touchClick(const QObject *target, const QMouseEvent *synthesized,
 
     QPoint local;
     if (auto *w = qobject_cast<const QWidget *>(target)) {
-        local = w->mapFromGlobal(utils::mouseGlobalPos(synthesized));
+        local = w->mapFromGlobal(agent::utils::mouseGlobalPos(synthesized));
     }
     else if (auto *i = qobject_cast<const QQuickItem *>(target)) {
-        local = i->mapFromGlobal(utils::mouseGlobalPosF(synthesized)).toPoint();
+        local = i->mapFromGlobal(agent::utils::mouseGlobalPosF(synthesized)).toPoint();
     }
     else {
-        local = utils::mouseLocalPos(synthesized);
+        local = agent::utils::mouseLocalPos(synthesized);
     }
     setParam(action, QLatin1String("x"), local.x());
     setParam(action, QLatin1String("y"), local.y());
