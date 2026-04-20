@@ -198,13 +198,26 @@ ApplicationsPanel::ApplicationsPanel(app::AppManager &appManager, core::RecordDa
     instanceIdEdit_->setPlaceholderText(tr("Enter instance ID"));
     grid->addWidget(instanceIdEdit_, 1, 0);
 
-    // B1+B2: Launch button
+    const auto helpIconSize = style::tinyIconSize();
+
+    // B2: Instance ID input error icon label
+    errorInstanceIdHelpIcon_ = new QLabel(launchControls);
+    errorInstanceIdHelpIcon_->setFixedSize(helpIconSize, helpIconSize);
+    errorInstanceIdHelpIcon_->setPixmap(
+        QIcon(QStringLiteral(":/icons/warning.svg")).pixmap(helpIconSize, helpIconSize));
+    errorInstanceIdHelpIcon_->setCursor(Qt::WhatsThisCursor);
+    auto errorIconSizePolicy = errorInstanceIdHelpIcon_->sizePolicy();
+    errorIconSizePolicy.setRetainSizeWhenHidden(true);
+    errorInstanceIdHelpIcon_->setSizePolicy(std::move(errorIconSizePolicy));
+    grid->addWidget(errorInstanceIdHelpIcon_, 1, 1);
+
+    // C1+C2: Launch button
     launchButton_ = new QPushButton(tr("Launch"), launchControls);
     launchButton_->setToolTip(tr("Launch the selected application with the chosen profile"));
     launchButton_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::MinimumExpanding);
-    grid->addWidget(launchButton_, 0, 1, 2, 1);
+    grid->addWidget(launchButton_, 0, 2, 2, 1);
 
-    // A3+B3: Warning row (static label + help icon with detailed tooltip)
+    // A3+B3+C3: Warning row (static label + help icon with detailed tooltip)
     warningContainer_ = new QWidget(launchControls);
     auto *warningLayout = new QHBoxLayout(warningContainer_);
     warningLayout->setContentsMargins(0, 0, 0, 0);
@@ -215,7 +228,6 @@ ApplicationsPanel::ApplicationsPanel(app::AppManager &appManager, core::RecordDa
         QStringLiteral("QLabel { color: %1; }").arg(style::color::error().name()));
 
     warningHelpIcon_ = new QLabel(warningContainer_);
-    const auto helpIconSize = style::tinyIconSize();
     warningHelpIcon_->setFixedSize(helpIconSize, helpIconSize);
     warningHelpIcon_->setPixmap(
         QIcon(QStringLiteral(":/icons/warning.svg")).pixmap(helpIconSize, helpIconSize));
@@ -225,7 +237,7 @@ ApplicationsPanel::ApplicationsPanel(app::AppManager &appManager, core::RecordDa
     warningLayout->addStretch();
 
     warningContainer_->setVisible(false);
-    grid->addWidget(warningContainer_, 2, 0, 1, 2);
+    grid->addWidget(warningContainer_, 2, 0, 1, 3);
 
     grid->setColumnStretch(0, 1);
     launchStack_->addWidget(launchControls);
@@ -699,15 +711,32 @@ void ApplicationsPanel::updateProfileWarningColors() noexcept
 void ApplicationsPanel::validateInstanceId() noexcept
 {
     const auto text = instanceIdEdit_->text().trimmed();
+
     const bool empty = text.isEmpty();
     const bool validIdentifier = !empty && isValidJsIdentifier(text);
     const bool alreadyUsed = !empty && appManager_.isInstanceIdUsed(text);
-    const bool valid = validIdentifier && !alreadyUsed;
+
+    QStringList errors;
+    if (empty) {
+        errors << tr("Instance ID must not be empty.");
+    }
+    if (!empty && !validIdentifier) {
+        errors << tr("Instance ID must be a valid JavaScript identifier: start with a letter, '_' "
+                     "or '$', and contain only letters, digits, '_' or '$'.");
+    }
+    if (!empty && alreadyUsed) {
+        errors << tr("Instance ID is already in use.");
+    }
+
+    const bool valid = errors.isEmpty();
 
     // Set validation error property for stylesheet coloring.
     instanceIdEdit_->setProperty("validationError", !valid);
     instanceIdEdit_->style()->unpolish(instanceIdEdit_);
     instanceIdEdit_->style()->polish(instanceIdEdit_);
+
+    errorInstanceIdHelpIcon_->setVisible(!valid);
+    errorInstanceIdHelpIcon_->setToolTip(errors.join(u'\n'));
 
     const bool canLaunch = valid && !hasTransitioning();
     launchButton_->setEnabled(canLaunch);

@@ -109,6 +109,7 @@ private:
     QLabel *androidErrorLabel_ = nullptr;
     QComboBox *profileCombo_ = nullptr;
     QLineEdit *instanceIdEdit_ = nullptr;
+    QLabel *errorInstanceIdHelpIcon_ = nullptr;
     QPushButton *launchButton_ = nullptr;
     QWidget *warningContainer_ = nullptr;
     QLabel *warningLabel_ = nullptr;
