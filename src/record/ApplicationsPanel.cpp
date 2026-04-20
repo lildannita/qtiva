@@ -104,6 +104,25 @@ QString warningKey(const QString &appId, const QString &profileKey) noexcept
     return appId + QLatin1Char('\x1F') + profileKey;
 }
 
+QString normalizeInstanceId(QString id) noexcept
+{
+    Q_ASSERT(!id.isEmpty());
+
+    // All invalid characters -> '_'
+    static const QRegularExpression invalidCharsRe(QStringLiteral("[^a-zA-Z0-9_$]"));
+    id.replace(invalidCharsRe, QStringLiteral("_"));
+
+    // The first character must be [a-zA-Z_$]
+    const auto first = id.front();
+    const auto validFirst = (first >= u'a' && first <= u'z') || (first >= u'A' && first <= u'Z')
+                            || first == u'_' || first == u'$';
+    if (!validFirst) {
+        id.prepend(u'_');
+    }
+
+    return id;
+}
+
 bool isValidJsIdentifier(const QString &s) noexcept
 {
     if (s.isEmpty()) {
@@ -797,11 +816,12 @@ QString ApplicationsPanel::currentProfileKey() const noexcept
 
 QString ApplicationsPanel::generateInstanceId(const QString &appId) const noexcept
 {
-    if (!appManager_.isInstanceIdUsed(appId)) {
-        return appId;
+    const auto baseId = normalizeInstanceId(appId);
+    if (!appManager_.isInstanceIdUsed(baseId)) {
+        return baseId;
     }
     for (size_t i = 1;; i++) {
-        const auto candidate = QStringLiteral("%1_%2").arg(appId).arg(i);
+        const auto candidate = QStringLiteral("%1_%2").arg(baseId).arg(i);
         if (!appManager_.isInstanceIdUsed(candidate)) {
             return candidate;
         }
