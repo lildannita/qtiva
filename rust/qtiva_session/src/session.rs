@@ -483,7 +483,6 @@ mod tests {
                 output_dir: PathBuf::from("/tmp/qtiva_test_scripts"),
                 script_template: "test_{date}_{index:03}.js".into(),
                 indent_width: 4,
-                block_comment_min_count: 0,
                 duplicate_mouse_event: false,
                 text_index_behavior: qtiva_config::TextIndexBehavior::OnlyIndex,
                 generate_cycles: false,

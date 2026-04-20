@@ -11,10 +11,6 @@ pub fn default_script_template() -> String {
 pub fn default_indent_width() -> u32 {
     4
 }
-/// Default block comment min count for record profiles.
-pub fn default_block_comment_min_count() -> u32 {
-    0
-}
 /// Default duplicate mouse event setting for record profiles.
 pub fn default_duplicate_mouse_event() -> bool {
     false

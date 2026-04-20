@@ -87,7 +87,6 @@ pub struct ValidatedRecordProfile {
     pub output_dir: PathBuf,
     pub script_template: String,
     pub indent_width: u32,
-    pub block_comment_min_count: u32,
     pub duplicate_mouse_event: bool,
     pub text_index_behavior: TextIndexBehavior,
     pub generate_cycles: bool,

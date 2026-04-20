@@ -540,7 +540,6 @@ fn resolve_record_section(
                 output_dir,
                 script_template: substitute_str(&raw.script_template, global_env, None)?,
                 indent_width: raw.indent_width,
-                block_comment_min_count: raw.block_comment_min_count,
                 duplicate_mouse_event: raw.duplicate_mouse_event,
                 text_index_behavior: raw.text_index_behavior,
                 generate_cycles: raw.generate_cycles,
@@ -574,9 +573,6 @@ fn resolve_record_section(
                 output_dir,
                 script_template,
                 indent_width: p.indent_width.unwrap_or(raw.indent_width),
-                block_comment_min_count: p
-                    .block_comment_min_count
-                    .unwrap_or(raw.block_comment_min_count),
                 duplicate_mouse_event: p.duplicate_mouse_event.unwrap_or(raw.duplicate_mouse_event),
                 text_index_behavior: p.text_index_behavior.unwrap_or(raw.text_index_behavior),
                 generate_cycles: p.generate_cycles.unwrap_or(raw.generate_cycles),
@@ -848,10 +844,6 @@ impl CopyOfMerge for RawRecordProfile {
             output_dir: inherit_opt_cloned!(self.output_dir, parent.output_dir),
             script_template: inherit_opt_cloned!(self.script_template, parent.script_template),
             indent_width: inherit_opt!(self.indent_width, parent.indent_width),
-            block_comment_min_count: inherit_opt!(
-                self.block_comment_min_count,
-                parent.block_comment_min_count
-            ),
             duplicate_mouse_event: inherit_opt!(
                 self.duplicate_mouse_event,
                 parent.duplicate_mouse_event
