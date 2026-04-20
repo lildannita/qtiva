@@ -319,6 +319,9 @@ void RecordController::onAppAgentMessage(const QString &instanceId, const QJsonO
             }
         }
     }
+    else if (type == QLatin1String(ipc::msg::kCommentRecorded)) {
+        recordData_.addComment(msg.value(QLatin1String(ipc::key::kComment)).toString(), false);
+    }
     else {
         Q_UNIMPLEMENTED();
     }
