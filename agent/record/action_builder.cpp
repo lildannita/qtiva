@@ -385,8 +385,12 @@ void markHint(QJsonObject &action, const QString &hint) noexcept
 {
     using namespace qtiva::ipc;
     auto clearHint = hint.simplified();
-    if (!clearHint.isEmpty()) {
-        action.insert(QLatin1String(key::kTargetHint), std::move(clearHint));
+    if (clearHint.isEmpty()) {
+        return;
     }
+
+    auto params = action.value(QLatin1String(key::kParams)).toObject();
+    params.insert(QLatin1String(key::kTargetHint), std::move(clearHint));
+    action.insert(QLatin1String(key::kParams), params);
 }
 } // namespace qtiva::agent::record::builder
