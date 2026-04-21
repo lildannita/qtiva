@@ -4,6 +4,7 @@ mod env_subst;
 mod error;
 mod raw;
 mod resolve;
+mod script_template;
 mod validated;
 
 use log::debug;
@@ -11,6 +12,7 @@ use std::{collections::BTreeMap, path::Path};
 
 pub use constants::TextIndexBehavior;
 pub use error::ConfigError;
+pub use script_template::{parse_index_spec, IndexSpec};
 pub use validated::{
     AndroidProfile, DesktopProfile, ProfileKind, ValidatedApp, ValidatedConfig,
     ValidatedPlaybackProfile, ValidatedProfile, ValidatedRecordProfile,

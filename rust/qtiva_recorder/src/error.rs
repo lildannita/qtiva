@@ -33,9 +33,6 @@ pub enum RecordError {
     #[error("Action '{action}' has invalid value for param '{param}'")]
     InvalidParamType { action: String, param: &'static str },
 
-    #[error("Record profile template '{template}' is invalid: {reason}")]
-    InvalidTemplate { template: String, reason: String },
-
     #[error("Generated filename for template '{template}' is empty")]
     EmptyGeneratedFilename { template: String },
 

@@ -2,6 +2,7 @@ use crate::{
     constants,
     constants::TextIndexBehavior,
     duration::{deserialize_duration, deserialize_duration_opt},
+    script_template::{deserialize_script_template, deserialize_script_template_opt},
 };
 use qtiva_common::Platform;
 use serde::Deserialize;
@@ -67,7 +68,10 @@ pub(crate) struct RawProfile {
 #[serde(deny_unknown_fields)]
 pub(crate) struct RawRecordSection {
     pub output_dir: Option<String>,
-    #[serde(default = "constants::default_script_template")]
+    #[serde(
+        default = "constants::default_script_template",
+        deserialize_with = "deserialize_script_template"
+    )]
     pub script_template: String,
     #[serde(default = "constants::default_indent_width")]
     pub indent_width: u32,
@@ -89,6 +93,7 @@ pub(crate) struct RawRecordSection {
 pub(crate) struct RawRecordProfile {
     pub copy_of: Option<String>,
     pub output_dir: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_script_template_opt")]
     pub script_template: Option<String>,
     pub indent_width: Option<u32>,
     #[serde(

@@ -14,7 +14,7 @@ use std::{
 };
 
 use qtiva_common::{quoted_str, Platform};
-use qtiva_config::{TextIndexBehavior, ValidatedRecordProfile};
+use qtiva_config::{parse_index_spec, IndexSpec, TextIndexBehavior, ValidatedRecordProfile};
 use qtiva_mapping::MappingEntry;
 
 #[derive(Debug, Clone)]
@@ -898,12 +898,6 @@ fn write_script_file(
     Ok(path)
 }
 
-#[derive(Debug, Clone)]
-struct IndexSpec {
-    placeholder: String,
-    width: usize,
-}
-
 fn allocate_script_path(
     dir: &Path,
     template: &str,
@@ -914,11 +908,13 @@ fn allocate_script_path(
             template: template.to_string(),
         });
     }
+    let index_spec =
+        parse_index_spec(template).expect("expected already validated script_template option");
 
-    if let Some(index_spec) = parse_index_spec(template)? {
+    if let Some(index_spec) = index_spec {
         let max_index = scan_max_index(dir, materialized, &index_spec)?;
-        let replacement = format_index(max_index.saturating_add(1).max(1), index_spec.width);
-        Ok(dir.join(materialized.replacen(index_spec.placeholder.as_str(), &replacement, 1)))
+        let replacement = format_index(max_index.saturating_add(1).max(1), index_spec.width());
+        Ok(dir.join(materialized.replacen(index_spec.placeholder(), &replacement, 1)))
     } else {
         let candidate = dir.join(materialized);
         if !candidate.exists() {
@@ -948,77 +944,22 @@ fn allocate_script_path(
     }
 }
 
-fn parse_index_spec(template: &str) -> Result<Option<IndexSpec>, RecordError> {
-    let mut found = None;
-    let mut index = 0usize;
-    let bytes = template.as_bytes();
-    while index < bytes.len() {
-        if bytes[index] != b'{' {
-            index += 1;
-            continue;
-        }
-        let end = template[index..]
-            .find('}')
-            .ok_or_else(|| RecordError::InvalidTemplate {
-                template: template.to_string(),
-                reason: "unclosed placeholder".to_string(),
-            })?;
-        let token = &template[index + 1..index + end];
-        if token.starts_with("index") {
-            if found.is_some() {
-                return Err(RecordError::InvalidTemplate {
-                    template: template.to_string(),
-                    reason: "multiple {index} placeholders are not supported".to_string(),
-                });
-            }
-            let width = if token == "index" {
-                0
-            } else if let Some(raw_width) = token.strip_prefix("index:") {
-                raw_width
-                    .parse::<usize>()
-                    .map_err(|_| RecordError::InvalidTemplate {
-                        template: template.to_string(),
-                        reason: format!("invalid index format '{}'", raw_width),
-                    })?
-            } else {
-                return Err(RecordError::InvalidTemplate {
-                    template: template.to_string(),
-                    reason: format!("unsupported placeholder '{{{token}}}'"),
-                });
-            };
-            found = Some(IndexSpec {
-                placeholder: format!("{{{token}}}"),
-                width,
-            });
-        } else if !matches!(
-            token,
-            "timestamp" | "date" | "time" | "datetime" | "project" | "record_profile" | "platform"
-        ) {
-            return Err(RecordError::InvalidTemplate {
-                template: template.to_string(),
-                reason: format!("unsupported placeholder '{{{token}}}'"),
-            });
-        }
-        index += end + 1;
-    }
-    Ok(found)
-}
-
 fn scan_max_index(
     dir: &Path,
     materialized: &str,
     index_spec: &IndexSpec,
 ) -> Result<usize, RecordError> {
-    let Some(open_pos) = materialized.find(index_spec.placeholder.as_str()) else {
+    let Some(open_pos) = materialized.find(index_spec.placeholder()) else {
         return Ok(0);
     };
     let prefix = &materialized[..open_pos];
-    let suffix = &materialized[open_pos + index_spec.placeholder.len()..];
+    let suffix = &materialized[open_pos + index_spec.placeholder().len()..];
     let mut max_index = 0usize;
     let entries = fs::read_dir(dir).map_err(|source| RecordError::OutputDirScan {
         path: dir.display().to_string(),
         source,
     })?;
+    let index_spec_width = index_spec.width();
     for entry in entries {
         let entry = entry.map_err(|source| RecordError::OutputDirScan {
             path: dir.display().to_string(),
@@ -1033,7 +974,8 @@ fn scan_max_index(
         if middle.is_empty() || !middle.chars().all(|ch| ch.is_ascii_digit()) {
             continue;
         }
-        if index_spec.width != 0 && middle.len() != index_spec.width {
+
+        if index_spec_width != 0 && middle.len() != index_spec_width {
             continue;
         }
         if let Ok(value) = middle.parse::<usize>() {
