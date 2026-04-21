@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -38,19 +39,19 @@ pub enum RecordError {
 
     #[error("Failed to prepare output directory '{path}': {source}")]
     OutputDirIo {
-        path: String,
+        path: PathBuf,
         source: std::io::Error,
     },
 
     #[error("Failed to scan output directory '{path}': {source}")]
     OutputDirScan {
-        path: String,
+        path: PathBuf,
         source: std::io::Error,
     },
 
     #[error("Failed to write generated script '{path}': {source}")]
     ScriptWrite {
-        path: String,
+        path: PathBuf,
         source: std::io::Error,
     },
 }

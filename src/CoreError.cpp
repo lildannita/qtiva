@@ -372,6 +372,23 @@ QString CoreError::display() const noexcept
     case CoreErrorType::ApkAdbPortExhausted:
         return QCoreApplication::translate(
             "CoreError", "ADB port range exhausted (all ports busy or u16 overflow)");
+    case CoreErrorType::RecordOutputDirIo:
+        return QCoreApplication::translate(
+                   "CoreError",
+                   "Failed to prepare output directory '%1' while saving generated script: %2")
+            .arg(param_at(0), param_at(1));
+    case CoreErrorType::RecordOutputDirScan:
+        return QCoreApplication::translate(
+                   "CoreError",
+                   "Failed to scan output directory '%1' while saving generated script: %2")
+            .arg(param_at(0), param_at(1));
+    case CoreErrorType::RecordScriptWrite:
+        return QCoreApplication::translate("CoreError", "Failed to write generated script '%1': %2")
+            .arg(param_at(0), param_at(1));
+    case CoreErrorType::RecordUnexpected:
+        return QCoreApplication::translate("CoreError",
+                                           "Unexpected error while saving generated script: ")
+            .arg(abbr());
     case CoreErrorType::SessionNoParentDir:
         assert(params_count() == 1);
         return QCoreApplication::translate(

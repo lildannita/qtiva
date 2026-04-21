@@ -852,7 +852,7 @@ fn write_script_file(
 ) -> Result<PathBuf, RecordError> {
     let dir = &options.record_profile.output_dir;
     fs::create_dir_all(dir).map_err(|source| RecordError::OutputDirIo {
-        path: dir.display().to_string(),
+        path: dir.clone(),
         source,
     })?;
 
@@ -887,12 +887,12 @@ fn write_script_file(
         .write(true)
         .open(&path)
         .map_err(|source| RecordError::ScriptWrite {
-            path: path.display().to_string(),
+            path: path.clone(),
             source,
         })?;
     file.write_all(script_text.as_bytes())
         .map_err(|source| RecordError::ScriptWrite {
-            path: path.display().to_string(),
+            path: path.clone(),
             source,
         })?;
     Ok(path)
@@ -956,13 +956,13 @@ fn scan_max_index(
     let suffix = &materialized[open_pos + index_spec.placeholder().len()..];
     let mut max_index = 0usize;
     let entries = fs::read_dir(dir).map_err(|source| RecordError::OutputDirScan {
-        path: dir.display().to_string(),
+        path: dir.to_path_buf(),
         source,
     })?;
     let index_spec_width = index_spec.width();
     for entry in entries {
         let entry = entry.map_err(|source| RecordError::OutputDirScan {
-            path: dir.display().to_string(),
+            path: dir.to_path_buf(),
             source,
         })?;
         let name = entry.file_name();

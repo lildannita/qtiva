@@ -85,6 +85,11 @@ pub enum CoreErrorType {
     ApkAdbFailed,
     ApkBadgingParseFailed,
     ApkAdbPortExhausted,
+    // Record:
+    RecordOutputDirIo,
+    RecordOutputDirScan,
+    RecordScriptWrite,
+    RecordUnexpected,
     // Session:
     SessionNoParentDir,
     SessionProfileNotFound,
@@ -94,7 +99,6 @@ pub enum CoreErrorType {
     SessionAppNotFound,
     SessionProfileResolveError,
     SessionRunCountOverflow,
-    SessionRecordGeneration,
     SessionUsage,
     SessionConflictingModes,
     SessionNoConfigPath,
@@ -690,6 +694,7 @@ impl From<qtiva_session::SessionError> for CoreError {
             SessionError::Platform(error) => error.into(),
             SessionError::Pack(error) => error.into(),
             SessionError::Apk(error) => error.into(),
+            SessionError::Record(error) => error.into(),
             error => {
                 let message = error.to_string();
                 let (err_type, abbr, params) = match &error {
@@ -743,11 +748,6 @@ impl From<qtiva_session::SessionError> for CoreError {
                         "SES_RUN_OVF",
                         vec![],
                     ),
-                    SessionError::Record(error) => (
-                        CoreErrorType::SessionRecordGeneration,
-                        "SES_RECORD",
-                        vec![error.to_string()],
-                    ),
                     SessionError::Usage => (CoreErrorType::SessionUsage, "SES_USAGE", vec![]),
                     SessionError::ConflictingModes => (
                         CoreErrorType::SessionConflictingModes,
@@ -767,7 +767,8 @@ impl From<qtiva_session::SessionError> for CoreError {
                     | SessionError::Mapping(_)
                     | SessionError::Platform(_)
                     | SessionError::Pack(_)
-                    | SessionError::Apk(_) => unreachable!(),
+                    | SessionError::Apk(_)
+                    | SessionError::Record(_) => unreachable!(),
                 };
                 CoreError {
                     err_type,
@@ -776,6 +777,53 @@ impl From<qtiva_session::SessionError> for CoreError {
                     message,
                 }
             }
+        }
+    }
+}
+
+impl From<qtiva_recorder::RecordError> for CoreError {
+    fn from(error: qtiva_recorder::RecordError) -> Self {
+        use qtiva_recorder::RecordError;
+        let (err_type, abbr, params) = match &error {
+            RecordError::OutputDirIo { path, source } => (
+                CoreErrorType::RecordOutputDirIo,
+                "REC_DIR_IO",
+                vec![path.display().to_string(), source.to_string()],
+            ),
+            RecordError::OutputDirScan { path, source } => (
+                CoreErrorType::RecordOutputDirScan,
+                "REC_DIR_SCAN",
+                vec![path.display().to_string(), source.to_string()],
+            ),
+            RecordError::ScriptWrite { path, source } => (
+                CoreErrorType::RecordScriptWrite,
+                "REC_SCR_WRT",
+                vec![path.display().to_string(), source.to_string()],
+            ),
+            error => {
+                let abbr = match error {
+                    RecordError::MissingLiveInstance { .. } => "REC_MIS_INST",
+                    RecordError::DuplicateLaunch { .. } => "REC_DUB_LNCH",
+                    RecordError::InvalidJsonParams { .. } => "REC_INV_JSON",
+                    RecordError::ParamsMustBeObject { .. } => "REC_NO_OBJ",
+                    RecordError::UnsupportedAction { .. } => "REC_UNKW_ACT",
+                    RecordError::MissingParam { .. } => "REC_MIS_PARAM",
+                    RecordError::InvalidEnumValue { .. } => "REC_INV_ENUM",
+                    RecordError::InvalidParamType { .. } => "REC_INV_PARAM",
+                    RecordError::EmptyGeneratedFilename { .. } => "REC_EMP_FLNM",
+                    RecordError::OutputDirIo { .. }
+                    | RecordError::OutputDirScan { .. }
+                    | RecordError::ScriptWrite { .. } => unreachable!(),
+                };
+                (CoreErrorType::RecordUnexpected, abbr, vec![])
+            }
+        };
+
+        CoreError {
+            err_type,
+            abbr,
+            params,
+            message: error.to_string(),
         }
     }
 }
