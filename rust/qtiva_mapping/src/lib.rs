@@ -6,7 +6,7 @@ pub use error::MappingError;
 pub use validate::MappingEntry;
 
 use log::debug;
-use std::path::Path;
+use std::{io::Write, path::Path};
 
 /// Parse and validate a YAML mapping file at the given path.
 ///
@@ -42,4 +42,99 @@ pub fn parse_and_validate_mapping_str(
         })?;
 
     validate::validate_entries(raw, file_path)
+}
+
+/// Append new mapping entries to the YAML file without reordering or modifying
+/// existing entries.
+pub fn append_mapping_entries(
+    mapping_path: &Path,
+    new_entries: &[MappingEntry],
+) -> Result<(), MappingError> {
+    assert!(!mapping_path.as_os_str().is_empty());
+    if new_entries.is_empty() {
+        return Ok(());
+    }
+
+    let path_str = mapping_path.display().to_string();
+    if let Some(parent) = mapping_path.parent() {
+        std::fs::create_dir_all(parent).map_err(|source| MappingError::Io {
+            path: path_str.clone(),
+            source,
+        })?;
+    }
+
+    let file_already_exists_and_not_empty = match std::fs::metadata(mapping_path) {
+        Ok(meta) => meta.len() > 0,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => false,
+        Err(source) => {
+            return Err(MappingError::Io {
+                path: path_str.clone(),
+                source,
+            });
+        }
+    };
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(mapping_path)
+        .map_err(|source| MappingError::Io {
+            path: path_str.clone(),
+            source,
+        })?;
+
+    let appended = {
+        let data = serialize_entries_yaml(new_entries)?;
+        if file_already_exists_and_not_empty {
+            format!("\n{}", data)
+        } else {
+            data
+        }
+    };
+    file.write_all(appended.as_bytes())
+        .map_err(|source| MappingError::Io {
+            path: path_str.clone(),
+            source,
+        })?;
+    file.flush().map_err(|source| MappingError::Io {
+        path: path_str,
+        source,
+    })?;
+
+    Ok(())
+}
+
+fn serialize_entries_yaml(entries: &[MappingEntry]) -> Result<String, MappingError> {
+    let mut chunks = Vec::with_capacity(entries.len());
+
+    for entry in entries {
+        let mut lines = Vec::with_capacity(3);
+        lines.push(format!("- id: {}", entry.id()));
+        lines.push(format!("  path: {}", yaml_double_quoted(entry.path()))); // quoted just for double check
+        if let Some(description) = entry.description() {
+            lines.push(format!(
+                "  description: {}",
+                yaml_double_quoted(description)
+            ));
+        }
+        chunks.push(lines.join("\n"));
+    }
+
+    Ok(format!("{}\n", chunks.join("\n\n")))
+}
+
+fn yaml_double_quoted(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
+    for ch in value.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            _ => out.push(ch),
+        }
+    }
+    out.push('"');
+    out
 }

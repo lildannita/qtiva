@@ -1,7 +1,8 @@
 use std::path::Path;
 
 use qtiva_mapping::{
-    parse_and_validate_mapping, parse_and_validate_mapping_str, MappingEntry, MappingError,
+    append_mapping_entries, parse_and_validate_mapping, parse_and_validate_mapping_str,
+    MappingEntry, MappingError,
 };
 
 macro_rules! tests_data {
@@ -297,4 +298,30 @@ fn single_segment_path_is_valid() {
         entries[0],
         MappingEntry::new("root_widget".into(), "MainWindow".into(), None)
     );
+}
+
+#[test]
+fn append_entries_preserves_existing_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("mapping.yaml");
+    std::fs::write(
+        &path,
+        "- id: existing\n  path: Win/Existing\n  description: \"Keep\"\n",
+    )
+    .unwrap();
+
+    let new_entries = vec![MappingEntry::new(
+        "new_btn".into(),
+        "Win/NewButton".into(),
+        Some("New Button".into()),
+    )];
+    append_mapping_entries(&path, &new_entries).unwrap();
+
+    let content = std::fs::read_to_string(&path).unwrap();
+    assert!(content.contains("- id: existing"));
+    assert!(content.contains("- id: new_btn"));
+    assert!(content.contains("\n\n- id: new_btn"));
+
+    let parsed = parse_and_validate_mapping(&path).unwrap();
+    assert_eq!(parsed.len(), 2);
 }
