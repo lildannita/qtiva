@@ -91,6 +91,7 @@ foreign_enum!(
         SessionAppNotFound = CoreErrorType::SessionAppNotFound,
         SessionProfileResolveError = CoreErrorType::SessionProfileResolveError,
         SessionRunCountOverflow = CoreErrorType::SessionRunCountOverflow,
+        SessionRecordGeneration = CoreErrorType::SessionRecordGeneration,
         SessionUsage = CoreErrorType::SessionUsage,
         SessionConflictingModes = CoreErrorType::SessionConflictingModes,
         SessionNoConfigPath = CoreErrorType::SessionNoConfigPath,

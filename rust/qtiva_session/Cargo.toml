@@ -15,6 +15,7 @@ qtiva_config.workspace = true
 qtiva_mapping.workspace = true
 qtiva_pack.workspace = true
 qtiva_platform.workspace = true
+qtiva_recorder.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

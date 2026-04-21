@@ -1,5 +1,9 @@
 use log::debug;
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+};
 
 use crate::{args::ParsedArgs, error::SessionError, AppCatalog};
 use qtiva_apk::{AndroidLaunch, AndroidTools, ApkBadging, ApkError, ApkInfo, RepackedApk};
@@ -11,6 +15,7 @@ use qtiva_config::{
 use qtiva_mapping::{MappingEntry, MappingError};
 use qtiva_pack::PackInfo;
 use qtiva_platform::{BinaryInfo, LaunchCommand, LaunchParams, PlatformError};
+use qtiva_recorder::{GenerateJsOptions, RecordData};
 
 /// Base port for ADB forwarding (in a rarely-used range, away from ADB 5037
 /// and emulator ports 5554-5585).
@@ -61,6 +66,7 @@ impl LaunchInfo {
 /// Fully resolved project context.
 pub struct Session {
     project_name: String,
+    config_dir: PathBuf,
     mode: LaunchMode,
     profile: SessionProfile,
     unsafe_pack_libs_fallback: bool,
@@ -131,6 +137,7 @@ impl Session {
 
         Ok(Self {
             project_name: config.project_name,
+            config_dir: config_dir.to_path_buf(),
             mode,
             profile,
             unsafe_pack_libs_fallback: config.unsafe_pack_libs_fallback,
@@ -345,6 +352,47 @@ impl Session {
     }
 
     /// Resolve a profile for the given app based on hint and priority platform.
+    pub fn flush_recordered_data(&mut self, data: RecordData) -> Result<(), SessionError> {
+        let (record_profile_name, record_profile) = match (&self.mode, &self.profile) {
+            (LaunchMode::Record(name), SessionProfile::Record(profile)) => (name.as_str(), profile),
+            _ => {
+                unreachable!("in theory we can't call this function outside record mode");
+            }
+        };
+
+        let generated = qtiva_recorder::generate_and_write_script(
+            &data,
+            &GenerateJsOptions {
+                project_name: &self.project_name,
+                record_profile_name,
+                host_platform: Platform::host(),
+                record_profile,
+                existing_mappings: &self.mappings,
+            },
+        )?;
+
+        for (app_id, entries) in generated.new_mapping_entries() {
+            let app = self
+                .apps
+                .get(app_id)
+                .expect(format!("can't be here, if app_id ({app_id}) unknown").as_str());
+            let mapping = app.mapping();
+            let mapping_path = if mapping.is_relative() {
+                self.config_dir.join(mapping)
+            } else {
+                mapping.to_path_buf()
+            };
+            qtiva_mapping::append_mapping_entries(&mapping_path, entries)?;
+            // Now there is no need to update Session mappings
+            // self.mappings
+            //     .entry(app_id.clone())
+            //     .or_default()
+            //     .extend(entries.iter().cloned());
+        }
+
+        Ok(())
+    }
+
     fn resolve_profile<'a>(
         &self,
         app_id: &str,
@@ -463,6 +511,7 @@ mod tests {
     fn make_session(profile: SessionProfile) -> Session {
         Session {
             project_name: "test".into(),
+            config_dir: PathBuf::from("/tmp/qtiva_test_config"),
             mode: LaunchMode::Playback("playback".into()),
             profile,
             unsafe_pack_libs_fallback: false,
@@ -478,6 +527,7 @@ mod tests {
     fn make_record_session() -> Session {
         Session {
             project_name: "test".into(),
+            config_dir: PathBuf::from("/tmp/qtiva_test_config"),
             mode: LaunchMode::Record("record".into()),
             profile: SessionProfile::Record(ValidatedRecordProfile {
                 output_dir: PathBuf::from("/tmp/qtiva_test_scripts"),
@@ -674,5 +724,79 @@ mod tests {
         // Record mode without target_platform uses host platform
         let (key, _) = session.resolve_profile("my_app", &app, None).unwrap();
         assert_eq!(key, host.as_ref());
+    }
+    #[test]
+    fn flush_recorded_data_writes_script_and_mapping() {
+        let dir = tempfile::tempdir().unwrap();
+        let scripts_dir = dir.path().join("scripts");
+        let mappings_dir = dir.path().join("mappings");
+        std::fs::create_dir_all(&scripts_dir).unwrap();
+        std::fs::create_dir_all(&mappings_dir).unwrap();
+
+        let mapping_rel = PathBuf::from("mappings/main_app.yaml");
+        let mapping_abs = dir.path().join(&mapping_rel);
+        std::fs::write(&mapping_abs, "- id: existing_btn\n  path: Main/Existing\n").unwrap();
+
+        let mut profiles = BTreeMap::new();
+        profiles.insert("linux".to_string(), make_validated_profile(Platform::Linux));
+        let mut apps = BTreeMap::new();
+        apps.insert(
+            "main_app".to_string(),
+            ValidatedApp::new(mapping_rel, profiles),
+        );
+
+        let mut mappings = BTreeMap::new();
+        mappings.insert(
+            "main_app".to_string(),
+            vec![MappingEntry::new(
+                "existing_btn".into(),
+                "Main/Existing".into(),
+                None,
+            )],
+        );
+
+        let mut session = Session {
+            project_name: "demo".into(),
+            config_dir: dir.path().to_path_buf(),
+            mode: LaunchMode::Record("default".into()),
+            profile: SessionProfile::Record(ValidatedRecordProfile {
+                output_dir: scripts_dir.clone(),
+                script_template: "test_{index:03}.js".into(),
+                indent_width: 4,
+                text_index_behavior: qtiva_config::TextIndexBehavior::OnlyIndex,
+                generate_cycles: false,
+                cycle_min_count: 3,
+            }),
+            unsafe_pack_libs_fallback: false,
+            apps,
+            mappings,
+            packs: Vec::new(),
+            run_count: 0,
+            next_android_port: ADB_BASE_PORT,
+            android_tools: None,
+        };
+
+        let mut data = RecordData::new();
+        data.add_event(
+            qtiva_recorder::EventType::Launch,
+            "main",
+            "main_app",
+            "linux",
+        );
+        data.add_action(
+            "main",
+            "buttonClick",
+            "Main/NewButton",
+            r#"{"target_hint":"Login"}"#,
+        );
+        data.add_event(qtiva_recorder::EventType::Close, "main", "", "");
+
+        session.flush_recordered_data(data).unwrap();
+
+        let scripts = std::fs::read_dir(&scripts_dir).unwrap().count();
+        assert_eq!(scripts, 1);
+        let mapping_text = std::fs::read_to_string(mapping_abs).unwrap();
+        assert!(mapping_text.contains("- id: existing_btn"));
+        assert!(mapping_text.contains("- id: Login"));
     }
 }

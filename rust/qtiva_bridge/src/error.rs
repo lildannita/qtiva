@@ -94,6 +94,7 @@ pub enum CoreErrorType {
     SessionAppNotFound,
     SessionProfileResolveError,
     SessionRunCountOverflow,
+    SessionRecordGeneration,
     SessionUsage,
     SessionConflictingModes,
     SessionNoConfigPath,
@@ -741,6 +742,11 @@ impl From<qtiva_session::SessionError> for CoreError {
                         CoreErrorType::SessionRunCountOverflow,
                         "SES_RUN_OVF",
                         vec![],
+                    ),
+                    SessionError::Record(error) => (
+                        CoreErrorType::SessionRecordGeneration,
+                        "SES_RECORD",
+                        vec![error.to_string()],
                     ),
                     SessionError::Usage => (CoreErrorType::SessionUsage, "SES_USAGE", vec![]),
                     SessionError::ConflictingModes => (

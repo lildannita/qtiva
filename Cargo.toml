@@ -30,6 +30,8 @@ goblin = "0.10.5"
 toml = "1.0.7"
 tempfile = "3.27.0"
 zip = "8.3.0"
+chrono = { version = "0.4.44", default-features = true }
+deunicode = "1.6.2"
 
 qtiva_apk = { path = "rust/qtiva_apk",  version = "0.0.0" }
 qtiva_common = { path = "rust/qtiva_common",  version = "0.0.0" }

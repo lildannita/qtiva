@@ -1,18 +1,15 @@
-use log::debug;
 use strum::AsRefStr;
 
-#[derive(Debug, Clone, AsRefStr)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, AsRefStr)]
 pub enum EventType {
     #[strum(serialize = "launch")]
     Launch,
     #[strum(serialize = "close")]
     Close,
-    #[strum(serialize = "use")]
-    Use,
 }
 
 #[derive(Debug)]
-enum RecordEntry {
+pub(crate) enum RecordEntry {
     Action(RecordedAction),
     Verification(RecordedVerification),
     Comment(RecordedComment),
@@ -20,7 +17,7 @@ enum RecordEntry {
 }
 
 #[derive(Debug)]
-struct RecordedAction {
+pub(crate) struct RecordedAction {
     pub instance_id: String,
     pub action: String,
     pub target_path: String,
@@ -28,7 +25,7 @@ struct RecordedAction {
 }
 
 #[derive(Debug)]
-struct RecordedVerification {
+pub(crate) struct RecordedVerification {
     pub instance_id: String,
     pub target_path: String,
     pub property: String,
@@ -36,13 +33,13 @@ struct RecordedVerification {
 }
 
 #[derive(Debug)]
-struct RecordedComment {
+pub(crate) struct RecordedComment {
     pub text: String,
     pub is_block: bool,
 }
 
 #[derive(Debug)]
-struct RecordedEvent {
+pub(crate) struct RecordedEvent {
     pub event_type: EventType,
     pub instance_id: String,
     pub app_id: String,
@@ -81,7 +78,6 @@ impl RecordData {
             text: text.into(),
             is_block,
         }));
-        debug!("new comment:\ntext = \"{text}\"\nis_block = {is_block}");
     }
 
     pub fn add_verification(
@@ -113,5 +109,10 @@ impl RecordData {
             app_id: app_id.into(),
             profile_key: profile_key.into(),
         }));
+    }
+
+    #[inline]
+    pub(crate) fn entries(&self) -> &[RecordEntry] {
+        &self.entries
     }
 }

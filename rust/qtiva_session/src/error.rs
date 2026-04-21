@@ -18,6 +18,9 @@ pub enum SessionError {
     #[error("APK error: {0}")]
     Apk(#[from] qtiva_apk::ApkError),
 
+    #[error("Record generation error: {0}")]
+    Record(#[from] qtiva_recorder::RecordError),
+
     #[error("Failed to determine parent directory for config path '{0}'")]
     NoParentDir(String),
 
