@@ -1,6 +1,8 @@
 mod android_intent;
+mod utils;
 
 pub use android_intent::{IntentExtra, IntentExtraType, IntentExtraValue};
+pub use utils::quoted_str;
 
 use serde::{de::Error as _, Deserialize, Deserializer};
 use strum::{AsRefStr, EnumIter, IntoEnumIterator};

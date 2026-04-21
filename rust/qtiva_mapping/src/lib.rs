@@ -6,6 +6,7 @@ pub use error::MappingError;
 pub use validate::MappingEntry;
 
 use log::debug;
+use qtiva_common::quoted_str;
 use std::{io::Write, path::Path};
 
 /// Parse and validate a YAML mapping file at the given path.
@@ -109,32 +110,12 @@ fn serialize_entries_yaml(entries: &[MappingEntry]) -> Result<String, MappingErr
     for entry in entries {
         let mut lines = Vec::with_capacity(3);
         lines.push(format!("- id: {}", entry.id()));
-        lines.push(format!("  path: {}", yaml_double_quoted(entry.path()))); // quoted just for double check
+        lines.push(format!("  path: {}", quoted_str(entry.path()))); // quoted just for double check
         if let Some(description) = entry.description() {
-            lines.push(format!(
-                "  description: {}",
-                yaml_double_quoted(description)
-            ));
+            lines.push(format!("  description: {}", quoted_str(description)));
         }
         chunks.push(lines.join("\n"));
     }
 
     Ok(format!("{}\n", chunks.join("\n\n")))
-}
-
-fn yaml_double_quoted(value: &str) -> String {
-    let mut out = String::with_capacity(value.len() + 2);
-    out.push('"');
-    for ch in value.chars() {
-        match ch {
-            '\\' => out.push_str("\\\\"),
-            '"' => out.push_str("\\\""),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            _ => out.push(ch),
-        }
-    }
-    out.push('"');
-    out
 }

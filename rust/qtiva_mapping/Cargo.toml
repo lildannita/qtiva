@@ -10,5 +10,7 @@ thiserror.workspace = true
 serde.workspace = true
 serde_yaml.workspace = true
 
+qtiva_common.workspace = true
+
 [dev-dependencies]
 tempfile.workspace = true
