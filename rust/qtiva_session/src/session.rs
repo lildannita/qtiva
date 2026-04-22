@@ -94,6 +94,53 @@ impl Session {
         }
     }
 
+    // Playback mode getters
+    #[inline]
+    pub fn default_timeout_ms(&self) -> u64 {
+        match &self.profile {
+            SessionProfile::Record(_) => unreachable!("playback info requested in record mode"),
+            SessionProfile::Playback(profile) => profile.timeout.as_millis() as u64,
+        }
+    }
+    #[inline]
+    pub fn show_elapsed(&self) -> bool {
+        match &self.profile {
+            SessionProfile::Record(_) => unreachable!("playback info requested in record mode"),
+            SessionProfile::Playback(profile) => profile.show_elapsed,
+        }
+    }
+    #[inline]
+    pub fn scripts_len(&self) -> usize {
+        match &self.profile {
+            SessionProfile::Record(_) => unreachable!("playback info requested in record mode"),
+            SessionProfile::Playback(profile) => profile.scripts.len(),
+        }
+    }
+    #[inline]
+    pub fn script_at(&self, index: usize) -> &Path {
+        match &self.profile {
+            SessionProfile::Record(_) => unreachable!("playback info requested in record mode"),
+            SessionProfile::Playback(profile) => {
+                profile.scripts.get(index).expect("index out of bounds")
+            }
+        }
+    }
+    #[inline]
+    pub fn mapping_len_for(&self, app_id: &str) -> usize {
+        self.mappings
+            .get(app_id)
+            .expect(format!("no mapping for app_id {app_id}").as_str())
+            .len()
+    }
+    pub fn mapping_data_at_for(&self, app_id: &str, index: usize) -> (&str, &str) {
+        let mapping = self
+            .mappings
+            .get(app_id)
+            .expect(format!("no mapping for app_id {app_id}").as_str());
+        let data = mapping.get(index).expect("index out of bounds");
+        (data.id(), data.path())
+    }
+
     pub fn new(args: &[&str]) -> Result<Self, SessionError> {
         let parsed_args = ParsedArgs::parse(args)?;
         let mode = parsed_args.mode;
