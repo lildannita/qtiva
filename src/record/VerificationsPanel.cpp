@@ -16,7 +16,7 @@
 #include <QVBoxLayout>
 
 #include "app/AppManager.hpp"
-#include "ipc_protocol.hpp"
+#include "common/ipc_protocol.hpp"
 #include "record/Style.hpp"
 #include "utils/QtivaStackWidget.hpp"
 

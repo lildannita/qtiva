@@ -64,8 +64,8 @@ set(qtiva_MOC_HEADERS
     src/playback/JsBridge.hpp
 )
 set(qtiva_HEADERS
-    common/ipc_protocol.hpp
-    common/change_type.hpp
+    src/common/ipc_protocol.hpp
+    src/common/change_type.hpp
     src/utils/result.hpp
     src/record/Style.hpp
 )
@@ -124,7 +124,6 @@ target_link_libraries(qtiva PRIVATE
     qtiva_rust
 )
 target_include_directories(qtiva PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/common
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 

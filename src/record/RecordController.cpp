@@ -7,7 +7,7 @@
 #include <QVBoxLayout>
 #include <QCloseEvent>
 
-#include "ipc_protocol.hpp"
+#include "common/ipc_protocol.hpp"
 #include "utils/result.hpp"
 #include "utils/QtivaStackWidget.hpp"
 #include "app/AppManager.hpp"

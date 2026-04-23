@@ -11,7 +11,7 @@
 
 #include "Agent.hpp"
 #include "LaunchEnv.hpp"
-#include "ipc_protocol.hpp"
+#include "common/ipc_protocol.hpp"
 
 namespace {
 #ifdef Q_OS_ANDROID

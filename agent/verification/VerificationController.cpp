@@ -15,7 +15,7 @@
 #include "tree_builder.hpp"
 #include "HighlightOverlay.hpp"
 #include "selection.hpp"
-#include "ipc_protocol.hpp"
+#include "common/ipc_protocol.hpp"
 #include "utils/object_path.hpp"
 #include "utils/property_serializer.hpp"
 #include "utils/qt_compat.hpp"

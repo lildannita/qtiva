@@ -122,8 +122,8 @@ set(agent_MOC_HEADERS
     verification/VerificationController.hpp
 )
 set(agent_HEADERS
-    ${CMAKE_CURRENT_SOURCE_DIR}/../common/ipc_protocol.hpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../common/ipc_playback_protocol.hpp
+    common/ipc_protocol.hpp
+    common/ipc_playback_protocol.hpp
     utils/object_path.hpp
     utils/property_serializer.hpp
     utils/qt_compat.hpp
@@ -211,5 +211,4 @@ endif()
 
 target_include_directories(qtiva_agent PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_CURRENT_SOURCE_DIR}/../common
 )

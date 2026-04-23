@@ -3,7 +3,7 @@
 #include <QJsonObject>
 #include <QLoggingCategory>
 
-#include "ipc_protocol.hpp"
+#include "common/ipc_protocol.hpp"
 #include "AppInstance.hpp"
 #include "utils/result.hpp"
 

@@ -5,8 +5,8 @@
 #include <QLocalSocket>
 
 #include "IpcTransport.hpp"
-#include "ipc_protocol.hpp"
-#include "ipc_playback_protocol.hpp"
+#include "common/ipc_protocol.hpp"
+#include "common/ipc_playback_protocol.hpp"
 
 #if defined(Q_OS_ANDROID)
 #include "AbstractSocketListener.hpp"

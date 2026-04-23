@@ -7,7 +7,7 @@
 #include <QJsonParseError>
 #include <QLoggingCategory>
 
-#include "ipc_protocol.hpp"
+#include "common/ipc_protocol.hpp"
 
 Q_LOGGING_CATEGORY(lcIpc, "qtiva.ipc.connection")
 

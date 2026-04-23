@@ -2,7 +2,7 @@
 
 #include <QtGlobal>
 
-#include "ipc_protocol.hpp"
+#include "common/ipc_protocol.hpp"
 
 #ifdef Q_OS_ANDROID
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)

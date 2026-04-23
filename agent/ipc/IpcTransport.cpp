@@ -6,7 +6,7 @@
 #include <QLocalSocket>
 #include <QTimer>
 
-#include "ipc_protocol.hpp"
+#include "common/ipc_protocol.hpp"
 
 Q_LOGGING_CATEGORY(lcAgentIpcTransport, "qtiva.agent.ipc.transport")
 

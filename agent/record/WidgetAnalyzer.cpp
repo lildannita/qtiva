@@ -38,7 +38,7 @@
 
 #include "action_builder.hpp"
 #include "analyzer_utils.hpp"
-#include "ipc_protocol.hpp"
+#include "common/ipc_protocol.hpp"
 #include "utils/object_path.hpp"
 #include "utils/qt_compat.hpp"
 

@@ -5,7 +5,7 @@
 #include <QProcess>
 #include <QProcessEnvironment>
 
-#include "ipc_protocol.hpp"
+#include "common/ipc_protocol.hpp"
 #include "ipc/IpcConnector.hpp"
 #include "utils/result.hpp"
 

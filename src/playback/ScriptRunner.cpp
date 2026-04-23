@@ -5,7 +5,7 @@
 #include <QEventLoop>
 
 #include "JsBridge.hpp"
-#include "change_type.hpp"
+#include "common/change_type.hpp"
 
 namespace qtiva::playback {
 ScriptRunner::ScriptRunner(core::Session &session) noexcept
