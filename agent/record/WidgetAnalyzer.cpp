@@ -39,6 +39,7 @@
 #include "action_builder.hpp"
 #include "analyzer_utils.hpp"
 #include "common/ipc_protocol.hpp"
+#include "common/change_type.hpp"
 #include "utils/object_path.hpp"
 #include "utils/qt_compat.hpp"
 
@@ -181,6 +182,7 @@ FilterResult qSliderFilter(const QWidget *widget, const QMouseEvent *event,
         return FilterResult(builder::setValueInt(slider, slider->value()));
     }
 
+    using namespace qtiva::common;
     switch (*extra.changeType) {
     case QAbstractSlider::SliderSingleStepAdd:
         return FilterResult(builder::changeValue(slider, ChangeType::SingleStepAdd));
@@ -227,6 +229,7 @@ FilterResult qSpinBoxFilter(const QWidget *widget, const QMouseEvent *event,
         const QRect downRect(0, widget->height() / 2, widget->width(), widget->height() / 2);
         const auto localPos = mouseLocalPos(event);
         const auto isDbl = event->type() == QEvent::MouseButtonDblClick;
+        using namespace qtiva::common;
         if (upRect.contains(localPos)) {
             return FilterResult(
                 builder::changeValue(widget, isDbl ? ChangeType::DblUp : ChangeType::Up));

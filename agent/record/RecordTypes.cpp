@@ -94,31 +94,4 @@ const std::vector<QuickClass> &processedQuickSliders() noexcept
     };
     return list;
 }
-
-QString changeTypeToString(ChangeType type) noexcept
-{
-    switch (type) {
-    case ChangeType::Up:
-        return QStringLiteral("Up");
-    case ChangeType::DblUp:
-        return QStringLiteral("DblUp");
-    case ChangeType::Down:
-        return QStringLiteral("Down");
-    case ChangeType::DblDown:
-        return QStringLiteral("DblDown");
-    case ChangeType::SingleStepAdd:
-        return QStringLiteral("SingleStepAdd");
-    case ChangeType::SingleStepSub:
-        return QStringLiteral("SingleStepSub");
-    case ChangeType::PageStepAdd:
-        return QStringLiteral("PageStepAdd");
-    case ChangeType::PageStepSub:
-        return QStringLiteral("PageStepSub");
-    case ChangeType::ToMinimum:
-        return QStringLiteral("ToMinimum");
-    case ChangeType::ToMaximum:
-        return QStringLiteral("ToMaximum");
-    }
-    Q_UNREACHABLE();
-}
 } // namespace qtiva::agent::record

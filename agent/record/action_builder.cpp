@@ -275,10 +275,10 @@ QJsonObject setValueRange(const QObject *target, double first, double second) no
     return action;
 }
 
-QJsonObject changeValue(const QObject *target, ChangeType type) noexcept
+QJsonObject changeValue(const QObject *target, common::ChangeType type) noexcept
 {
     auto action = makeShell(QStringLiteral("changeValue"), target);
-    setParam(action, QLatin1String("type"), changeTypeToString(type));
+    setParam(action, QLatin1String("type"), utils::changeTypeToString(type));
     return action;
 }
 

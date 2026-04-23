@@ -26,6 +26,7 @@
 
 #include "RecordTypes.hpp"
 #include "utils/qt_compat.hpp"
+#include "common/change_type.hpp"
 
 QT_BEGIN_NAMESPACE
 class QItemSelectionModel;
@@ -219,7 +220,8 @@ QString escapeText(const QString &text) noexcept;
 QString mouseButtonToString(Qt::MouseButton button) noexcept;
 std::optional<Qt::MouseButton> mouseButtonFromString(const QString &s) noexcept;
 
-std::optional<record::ChangeType> changeTypeFromString(const QString &s) noexcept;
+QString changeTypeToString(common::ChangeType) noexcept;
+std::optional<common::ChangeType> changeTypeFromString(const QString &s) noexcept;
 
 inline QString keyToString(int key) noexcept
 {

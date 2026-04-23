@@ -77,21 +77,6 @@ enum class QuickClass {
     None,
 };
 
-// ChangeType describes *how* a value was changed, for actions like changeValue
-enum class ChangeType {
-    Up,
-    DblUp,
-    Down,
-    DblDown,
-    SingleStepAdd,
-    SingleStepSub,
-    PageStepAdd,
-    PageStepSub,
-    ToMinimum,
-    ToMaximum,
-};
-QString changeTypeToString(ChangeType type) noexcept;
-
 // Information about the press+release pair accompanying a mouse event
 struct MouseEventInfo {
     bool isContinuous = false;

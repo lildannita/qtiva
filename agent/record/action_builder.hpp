@@ -4,7 +4,7 @@
 #include <QString>
 #include <optional>
 
-#include "RecordTypes.hpp"
+#include "common/change_type.hpp"
 
 QT_BEGIN_NAMESPACE
 class QEvent;
@@ -58,7 +58,7 @@ QJsonObject setValueInt(const QObject *target, qint64 value) noexcept;
 QJsonObject setValueDouble(const QObject *target, double value) noexcept;
 QJsonObject setValueString(const QObject *target, const QString &value) noexcept;
 QJsonObject setValueRange(const QObject *target, double first, double second) noexcept;
-QJsonObject changeValue(const QObject *target, ChangeType type) noexcept;
+QJsonObject changeValue(const QObject *target, common::ChangeType type) noexcept;
 QJsonObject setDelayProgress(const QObject *target, double progress) noexcept;
 
 // ---------------------------------------------------------------------------

@@ -19,17 +19,17 @@ static const std::pair<Qt::MouseButton, QLatin1String> kMouseButtons[] = {
     { Qt::ForwardButton, QLatin1String("ForwardButton") },
 };
 
-static const std::pair<ChangeType, QLatin1String> kChangeTypes[] = {
-    { ChangeType::Up, QLatin1String("Up") },
-    { ChangeType::DblUp, QLatin1String("DblUp") },
-    { ChangeType::Down, QLatin1String("Down") },
-    { ChangeType::DblDown, QLatin1String("DblDown") },
-    { ChangeType::SingleStepAdd, QLatin1String("SingleStepAdd") },
-    { ChangeType::SingleStepSub, QLatin1String("SingleStepSub") },
-    { ChangeType::PageStepAdd, QLatin1String("PageStepAdd") },
-    { ChangeType::PageStepSub, QLatin1String("PageStepSub") },
-    { ChangeType::ToMinimum, QLatin1String("ToMinimum") },
-    { ChangeType::ToMaximum, QLatin1String("ToMaximum") },
+static const std::pair<qtiva::common::ChangeType, QLatin1String> kChangeTypes[] = {
+    { qtiva::common::ChangeType::Up, QLatin1String("Up") },
+    { qtiva::common::ChangeType::DblUp, QLatin1String("DblUp") },
+    { qtiva::common::ChangeType::Down, QLatin1String("Down") },
+    { qtiva::common::ChangeType::DblDown, QLatin1String("DblDown") },
+    { qtiva::common::ChangeType::SingleStepAdd, QLatin1String("SingleStepAdd") },
+    { qtiva::common::ChangeType::SingleStepSub, QLatin1String("SingleStepSub") },
+    { qtiva::common::ChangeType::PageStepAdd, QLatin1String("PageStepAdd") },
+    { qtiva::common::ChangeType::PageStepSub, QLatin1String("PageStepSub") },
+    { qtiva::common::ChangeType::ToMinimum, QLatin1String("ToMinimum") },
+    { qtiva::common::ChangeType::ToMaximum, QLatin1String("ToMaximum") },
 };
 } // namespace
 
@@ -66,7 +66,7 @@ std::optional<Qt::MouseButton> mouseButtonFromString(const QString &s) noexcept
     return std::nullopt;
 }
 
-std::optional<ChangeType> changeTypeFromString(const QString &s) noexcept
+std::optional<qtiva::common::ChangeType> changeTypeFromString(const QString &s) noexcept
 {
     for (const auto &p : kChangeTypes) {
         if (p.second == s) {
@@ -74,6 +74,16 @@ std::optional<ChangeType> changeTypeFromString(const QString &s) noexcept
         }
     }
     return std::nullopt;
+}
+
+QString changeTypeToString(common::ChangeType changeType) noexcept
+{
+    for (const auto &p : kChangeTypes) {
+        if (p.first == changeType) {
+            return p.second;
+        }
+    }
+    Q_UNREACHABLE();
 }
 
 QString treeIndexPath(const QModelIndex &index) noexcept

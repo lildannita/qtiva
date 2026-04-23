@@ -124,6 +124,7 @@ set(agent_MOC_HEADERS
 set(agent_HEADERS
     common/ipc_protocol.hpp
     common/ipc_playback_protocol.hpp
+    common/change_type.hpp
     utils/object_path.hpp
     utils/property_serializer.hpp
     utils/qt_compat.hpp

@@ -14,6 +14,7 @@
 #include "action_builder.hpp"
 #include "analyzer_utils.hpp"
 #include "utils/qt_compat.hpp"
+#include "common/change_type.hpp"
 
 namespace {
 constexpr int kPostReleaseTimeoutMs = 500;
@@ -156,6 +157,7 @@ FilterResult qSpinBoxFilter(const QQuickItem *item, const QMouseEvent *event,
         const auto upHover = utils::fromVariant<bool>(QQmlProperty::read(item, "up.hovered"));
         const auto downHover = utils::fromVariant<bool>(QQmlProperty::read(item, "down.hovered"));
         const auto isDbl = event->type() == QEvent::MouseButtonDblClick;
+        using namespace qtiva::common;
         if (upHover) {
             return FilterResult(
                 builder::changeValue(item, isDbl ? ChangeType::DblUp : ChangeType::Up));
