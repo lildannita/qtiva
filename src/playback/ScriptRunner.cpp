@@ -12,7 +12,7 @@ ScriptRunner::ScriptRunner(core::Session &session) noexcept
     : session_(session)
     , appManager_(session)
     , showElapsed_(session.showElapsed())
-    , defaultTimeoutMs_(session_.defaultTimeoutMs())
+    , defaultTimeoutMs_(static_cast<int>(session_.defaultTimeoutMs()))
 {
 }
 
