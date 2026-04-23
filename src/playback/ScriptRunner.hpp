@@ -7,6 +7,8 @@
 #include "app/AppManager.hpp"
 #include "cpp/Session.hpp"
 
+using JsOptError = std::optional<QString>;
+
 namespace qtiva::playback {
 class ScriptRunner {
 public:
@@ -17,7 +19,7 @@ public:
         QString apiName;
         std::optional<QString> appId;
         std::optional<QString> mappingId;
-        std::optional<QString> error;
+        JsOptError error;
     };
 
     struct ScriptReport {
@@ -25,7 +27,7 @@ public:
         bool success = false;
         qint64 elapsedMs = 0;
         quint64 passedSteps = 0;
-        std::optional<QString> error;
+        JsOptError error;
     };
 
     ScriptRunner(core::Session &session) noexcept;
@@ -65,12 +67,12 @@ private:
     quint64 requestSeq_ = 1;
 
     void registerApi() noexcept;
-    std::optional<QString> finalizeActiveHandles() noexcept;
+    JsOptError finalizeActiveHandles() noexcept;
 
-    std::pair<quint64, std::optional<QString>>
-    launchImpl(const QString &appId, const QString &profileKey, int timeoutMs) noexcept;
-    std::optional<QString> closeImpl(quint64 handleId) noexcept;
-    std::optional<QString> useImpl(quint64 handleId) noexcept;
+    std::pair<quint64, JsOptError> launchImpl(const QString &appId, const QString &profileKey,
+                                              int timeoutMs) noexcept;
+    JsOptError closeImpl(quint64 handleId) noexcept;
+    JsOptError useImpl(quint64 handleId) noexcept;
 
     void handleStep(const StepReport &step) noexcept;
     void handleError(const QString &error) noexcept;

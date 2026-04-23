@@ -6,7 +6,7 @@
 namespace {
 inline constexpr char kAppHandleMark[] = "__qtivaAppHandle";
 
-std::pair<quint64, std::optional<QString>> unwrapAppHandleId(const QJSValue &handle) noexcept
+std::pair<quint64, JsOptError> unwrapAppHandleId(const QJSValue &handle) noexcept
 {
     bool isIdOk = false;
     const auto idRaw = handle.property(QLatin1String(kAppHandleMark)).toString();
@@ -19,7 +19,7 @@ std::pair<quint64, std::optional<QString>> unwrapAppHandleId(const QJSValue &han
     return { id, std::nullopt };
 }
 
-std::pair<int, std::optional<QString>> unwrapTimeout(double timeout) noexcept
+std::pair<int, JsOptError> unwrapTimeout(double timeout) noexcept
 {
     if (timeout < 1e-3) {
         return { -1, QCoreApplication::translate("JsBridge",
@@ -29,7 +29,7 @@ std::pair<int, std::optional<QString>> unwrapTimeout(double timeout) noexcept
     return { static_cast<int>(timeout * 1000.0), std::nullopt };
 }
 
-std::pair<int, std::optional<QString>> unwrapJsTimeout(const QJSValue &raw) noexcept
+std::pair<int, JsOptError> unwrapJsTimeout(const QJSValue &raw) noexcept
 {
     Q_ASSERT(raw.isNumber());
     const auto rawTimeout = raw.toNumber();
@@ -55,7 +55,7 @@ QJSValue JsBridge::launch(const QString &appId, const QJSValue &arg2, const QJSV
 
     QString profileKey;
     auto timeoutMs = runner_.defaultTimeoutMs_;
-    std::optional<QString> error;
+    JsOptError error;
     bool errorUsage = false;
 
     if (arg2.isString()) {

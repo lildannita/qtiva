@@ -119,13 +119,13 @@ void ScriptRunner::handleError(const QString &error) noexcept
     engine_.throwError(error);
 }
 
-std::optional<QString> ScriptRunner::finalizeActiveHandles() noexcept
+JsOptError ScriptRunner::finalizeActiveHandles() noexcept
 {
     QEventLoop loop;
     QTimer timer;
     timer.setSingleShot(true);
 
-    std::optional<QString> error;
+    JsOptError error;
     bool done = !appManager_.hasActiveInstances();
 
     if (!done) {
@@ -171,7 +171,7 @@ std::optional<QString> ScriptRunner::finalizeActiveHandles() noexcept
     return error;
 }
 
-std::pair<quint64, std::optional<QString>>
+std::pair<quint64, JsOptError>
 ScriptRunner::launchImpl(const QString &appId, const QString &profileKey, int timeoutMs) noexcept
 {
     const auto instanceId = QStringLiteral("%1__%2").arg(appId).arg(nextHandle_);
@@ -182,7 +182,7 @@ ScriptRunner::launchImpl(const QString &appId, const QString &profileKey, int ti
 
     bool loopFinished = false;
     bool launched = false;
-    std::optional<QString> error;
+    JsOptError error;
 
     const auto finishErr = [&](const QString &id, const QString &e) {
         if (loopFinished || id != instanceId) {
@@ -248,7 +248,7 @@ ScriptRunner::launchImpl(const QString &appId, const QString &profileKey, int ti
     return { handle, std::nullopt };
 }
 
-std::optional<QString> ScriptRunner::closeImpl(quint64 handleId) noexcept
+JsOptError ScriptRunner::closeImpl(quint64 handleId) noexcept
 {
     if (!handles_.contains(handleId)) {
         return QCoreApplication::translate("ScriptRunner", "Invalid app handle");
@@ -257,7 +257,7 @@ std::optional<QString> ScriptRunner::closeImpl(quint64 handleId) noexcept
     auto &state = handles_[handleId];
     bool timeoutError = false;
 
-    auto finishFromTerminal = [&]() -> std::optional<QString> {
+    auto finishFromTerminal = [&]() -> JsOptError {
         const auto term = appManager_.terminalState(state.instanceId);
         Q_ASSERT(term.has_value());
         if (!term.has_value()) {
@@ -319,14 +319,14 @@ std::optional<QString> ScriptRunner::closeImpl(quint64 handleId) noexcept
     return finishFromTerminal();
 }
 
-std::optional<QString> ScriptRunner::useImpl(quint64 handleId) noexcept
+JsOptError ScriptRunner::useImpl(quint64 handleId) noexcept
 {
     if (!handles_.contains(handleId)) {
         return QCoreApplication::translate("ScriptRunner", "Invalid app handle");
     }
 
     auto &state = handles_[handleId];
-    auto failFromTerminal = [&]() -> std::optional<QString> {
+    auto failFromTerminal = [&]() -> JsOptError {
         const auto term = appManager_.terminalState(state.instanceId);
 
         state.active = false;
