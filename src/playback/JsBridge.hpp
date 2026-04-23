@@ -14,11 +14,19 @@ public:
     {
     }
 
+    // ============================================================================
     // Applications API
+    // ============================================================================
     Q_INVOKABLE QJSValue launch(const QString &appId, const QJSValue &arg2 = QJSValue(),
                                 const QJSValue &arg3 = QJSValue()) noexcept;
     Q_INVOKABLE void close(const QJSValue &handle) noexcept;
     Q_INVOKABLE void use(const QJSValue &handle) noexcept;
+
+    // ============================================================================
+    // Tools API
+    // ============================================================================
+    Q_INVOKABLE void sleep(double sec) noexcept;
+    Q_INVOKABLE void setDefaultTimeout(double sec) noexcept;
 
 private:
     ScriptRunner &runner_;

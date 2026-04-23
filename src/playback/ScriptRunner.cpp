@@ -88,6 +88,9 @@ void ScriptRunner::registerApi() noexcept
         var launch = function(){ return __qtiva.launch.apply(__qtiva, arguments); };
         var use = function(){ return __qtiva.use.apply(__qtiva, arguments); };
         var close = function(){ return __qtiva.close.apply(__qtiva, arguments); };
+
+        var sleep = function(){ return __qtiva.sleep.apply(__qtiva, arguments); };
+        var setDefaultTimeout = function(){ return __qtiva.setDefaultTimeout.apply(__qtiva, arguments); };
     )";
     engine_.evaluate(QString::fromLatin1(prelude), QStringLiteral("qtiva-prelude"));
 }
@@ -96,9 +99,9 @@ void ScriptRunner::handleStep(const StepReport &step) noexcept
 {
     if (!step.success) {
         Q_ASSERT(step.error.has_value());
-        engine_.throwError(step.error.has_value()
-                               ? *(step.error)
-                               : QCoreApplication::translate("ScriptRunner", "Unknown error"));
+        handleError(step.error.has_value()
+                        ? *(step.error)
+                        : QCoreApplication::translate("ScriptRunner", "Unknown error"));
     }
     else {
         report_.passedSteps++;
@@ -108,6 +111,12 @@ void ScriptRunner::handleStep(const StepReport &step) noexcept
                     << step.mappingId << step.elapsedMs << "ms";
         }
     }
+}
+
+void ScriptRunner::handleError(const QString &error) noexcept
+{
+    Q_ASSERT(!error.isEmpty());
+    engine_.throwError(error);
 }
 
 std::optional<QString> ScriptRunner::finalizeActiveHandles() noexcept
@@ -120,11 +129,23 @@ std::optional<QString> ScriptRunner::finalizeActiveHandles() noexcept
     bool done = !appManager_.hasActiveInstances();
 
     if (!done) {
-        QEventLoop::connect(&appManager_, &app::AppManager::allAppsClosed, &loop, [&]() {
+        QObject::connect(&appManager_, &app::AppManager::allAppsClosed, &loop, [&]() {
+            if (done) {
+                return;
+            }
             done = true;
-            loop.quit();
+            if (loop.isRunning()) {
+                loop.quit();
+            }
         });
-        QEventLoop::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+        QObject::connect(&timer, &QTimer::timeout, &loop, [&]() {
+            if (done) {
+                return;
+            }
+            if (loop.isRunning()) {
+                loop.quit();
+            }
+        });
         timer.start(defaultTimeoutMs_);
         appManager_.closeAll();
         loop.exec();
@@ -173,7 +194,7 @@ ScriptRunner::launchImpl(const QString &appId, const QString &profileKey, int ti
             loop.quit();
         }
     };
-    QEventLoop::connect(&timer, &QTimer::timeout, &loop, [&] {
+    QObject::connect(&timer, &QTimer::timeout, &loop, [&] {
         if (loopFinished) {
             return;
         }
@@ -184,19 +205,19 @@ ScriptRunner::launchImpl(const QString &appId, const QString &profileKey, int ti
             loop.quit();
         }
     });
-    QEventLoop::connect(&appManager_, &app::AppManager::appAgentConnected, &loop,
-                        [&](const QString &id) {
-                            if (loopFinished || id != instanceId) {
-                                return;
-                            }
-                            loopFinished = true;
-                            launched = true;
-                            if (loop.isRunning()) {
-                                loop.quit();
-                            }
-                        });
-    QEventLoop::connect(&appManager_, &app::AppManager::appLaunchFailed, &loop, finishErr);
-    QEventLoop::connect(&appManager_, &app::AppManager::appCriticalError, &loop, finishErr);
+    QObject::connect(&appManager_, &app::AppManager::appAgentConnected, &loop,
+                     [&](const QString &id) {
+                         if (loopFinished || id != instanceId) {
+                             return;
+                         }
+                         loopFinished = true;
+                         launched = true;
+                         if (loop.isRunning()) {
+                             loop.quit();
+                         }
+                     });
+    QObject::connect(&appManager_, &app::AppManager::appLaunchFailed, &loop, finishErr);
+    QObject::connect(&appManager_, &app::AppManager::appCriticalError, &loop, finishErr);
 
     timer.start(timeoutMs);
     appManager_.launchApp(appId, profileKey, instanceId);

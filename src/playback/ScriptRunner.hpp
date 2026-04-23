@@ -58,6 +58,7 @@ private:
 
     QHash<quint64, HandleState> handles_;
     quint64 currentHandle_ = 0;
+    /// IMPORTANT: nextHandle_ can't be <= 0, as handle == 0 -> empty handle
     quint64 nextHandle_ = 1;
 
     ScriptReport report_;
@@ -72,5 +73,6 @@ private:
     std::optional<QString> useImpl(quint64 handleId) noexcept;
 
     void handleStep(const StepReport &step) noexcept;
+    void handleError(const QString &error) noexcept;
 };
 } // namespace qtiva::playback

@@ -5,7 +5,6 @@
 
 namespace {
 inline constexpr char kAppHandleMark[] = "__qtivaAppHandle";
-inline constexpr char kErrorApiUsage[] = "Incorrect API usage";
 
 std::pair<quint64, std::optional<QString>> unwrapAppHandleId(const QJSValue &handle) noexcept
 {
@@ -20,15 +19,21 @@ std::pair<quint64, std::optional<QString>> unwrapAppHandleId(const QJSValue &han
     return { id, std::nullopt };
 }
 
-std::pair<int, std::optional<QString>> unwrapTimeout(const QJSValue &raw) noexcept
+std::pair<int, std::optional<QString>> unwrapTimeout(double timeout) noexcept
+{
+    if (timeout < 1e-3) {
+        return { -1, QCoreApplication::translate("JsBridge",
+                                                 "Timeout value must be >= 1 millisecond") };
+    }
+    // TODO: check if timeout <= int::max()
+    return { static_cast<int>(timeout * 1000.0), std::nullopt };
+}
+
+std::pair<int, std::optional<QString>> unwrapJsTimeout(const QJSValue &raw) noexcept
 {
     Q_ASSERT(raw.isNumber());
     const auto rawTimeout = raw.toNumber();
-    if (rawTimeout < 1) {
-        return { -1, QCoreApplication::translate("JsBridge", "Timeout value must be >= 1 second") };
-    }
-    // TODO: check if timeout <= int::max()
-    return { static_cast<int>(rawTimeout * 1000), std::nullopt };
+    return unwrapTimeout(rawTimeout);
 }
 
 bool argPassed(const QJSValue &arg) noexcept
@@ -38,6 +43,11 @@ bool argPassed(const QJSValue &arg) noexcept
 } // namespace
 
 namespace qtiva::playback {
+
+// ============================================================================
+// Applications API
+// ============================================================================
+
 QJSValue JsBridge::launch(const QString &appId, const QJSValue &arg2, const QJSValue &arg3) noexcept
 {
     QElapsedTimer timer;
@@ -46,29 +56,34 @@ QJSValue JsBridge::launch(const QString &appId, const QJSValue &arg2, const QJSV
     QString profileKey;
     auto timeoutMs = runner_.defaultTimeoutMs_;
     std::optional<QString> error;
+    bool errorUsage = false;
 
     if (arg2.isString()) {
         profileKey = arg2.toString();
         if (arg3.isNumber()) {
-            auto unwrapRes = unwrapTimeout(arg3);
+            auto unwrapRes = unwrapJsTimeout(arg3);
             timeoutMs = unwrapRes.first;
             error = std::move(unwrapRes.second);
         }
         else if (argPassed(arg3)) {
-            error = QLatin1String(kErrorApiUsage);
+            errorUsage = true;
         }
     }
     else if (arg2.isNumber()) {
-        auto unwrapRes = unwrapTimeout(arg3);
+        auto unwrapRes = unwrapJsTimeout(arg3);
         timeoutMs = unwrapRes.first;
         error = std::move(unwrapRes.second);
 
-        if (!error.has_value() && argPassed(arg3)) {
-            error = QLatin1String(kErrorApiUsage);
+        if (argPassed(arg3)) {
+            errorUsage = true;
         }
     }
     else if (argPassed(arg2) || argPassed(arg3)) {
-        error = QLatin1String(kErrorApiUsage);
+        errorUsage = true;
+    }
+
+    if (errorUsage && !error.has_value()) {
+        error = QCoreApplication::translate("JsBridge", "Incorrect API usage");
     }
 
     quint64 handle = 0;
@@ -86,7 +101,7 @@ QJSValue JsBridge::launch(const QString &appId, const QJSValue &arg2, const QJSV
     step.elapsedMs = elapsed;
     step.apiName = QStringLiteral("launch");
     step.appId = appId;
-    step.error = error;
+    step.error = std::move(error);
     runner_.handleStep(step);
 
     if (isError) {
@@ -120,7 +135,7 @@ void JsBridge::use(const QJSValue &handle) noexcept
         const auto state = runner_.handles_.value(id);
         step.appId = state.appId;
     }
-    step.error = error;
+    step.error = std::move(error);
     runner_.handleStep(step);
 }
 
@@ -146,7 +161,38 @@ void JsBridge::close(const QJSValue &handle) noexcept
         const auto state = runner_.handles_.value(id);
         step.appId = state.appId;
     }
-    step.error = error;
+    step.error = std::move(error);
     runner_.handleStep(step);
+}
+
+// ============================================================================
+// Tools API
+// ============================================================================
+
+void JsBridge::sleep(double sec) noexcept
+{
+    auto [timeout, error] = unwrapTimeout(sec);
+    if (error.has_value()) {
+        runner_.handleError(*error);
+        return;
+    }
+
+    QEventLoop loop;
+    QTimer timer;
+    timer.setSingleShot(true);
+    QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+    timer.start(timeout);
+    loop.exec();
+}
+
+void JsBridge::setDefaultTimeout(double sec) noexcept
+{
+    auto [timeout, error] = unwrapTimeout(sec);
+    if (error.has_value()) {
+        runner_.handleError(*error);
+    }
+    else {
+        runner_.defaultTimeoutMs_ = timeout;
+    }
 }
 } // namespace qtiva::playback
