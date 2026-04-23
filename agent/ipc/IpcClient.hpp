@@ -26,6 +26,7 @@ public:
     bool sendVerificationData(const QJsonObject &payload) noexcept;
     bool sendVerificationProperties(const QJsonObject &payload) noexcept;
     bool sendAgentClosing() noexcept;
+    bool sendPlaybackResult(const QJsonObject &payload) noexcept;
 
 signals:
     void connected();
@@ -35,6 +36,7 @@ signals:
     void clearVerification();
     void selectElement(const QJsonObject &msg);
     void closingRequired();
+    void playbackRequestReceived(const QJsonObject &msg);
     void errorOccured();
 
 private slots:

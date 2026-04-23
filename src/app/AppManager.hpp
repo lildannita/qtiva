@@ -1,8 +1,10 @@
 #pragma once
 
 #include <QMap>
+#include <QHash>
 #include <QObject>
 #include <QTimer>
+#include <optional>
 
 #include "cpp/Session.hpp"
 
@@ -15,6 +17,12 @@ class AppInstance;
 class AppManager : public QObject {
     Q_OBJECT
 public:
+    /// Terminal cache info for Playback mode
+    struct TerminalState {
+        bool closedSuccessfully = false;
+        QString error;
+    };
+
     explicit AppManager(core::Session &session, QObject *parent = nullptr) noexcept;
     ~AppManager() override;
 
@@ -66,6 +74,8 @@ public:
 
     /// Look up an instance by ID. Returns nullptr if not found.
     AppInstance *instance(const QString &instanceId) const noexcept;
+    /// Look up an instance terminal cache info by ID. Returns std::nullopt if not found.
+    std::optional<TerminalState> terminalState(const QString &instanceId) const noexcept;
 
 signals:
     /// Emitted when launchApp() has initiated the launch sequence.
@@ -86,6 +96,7 @@ signals:
 private:
     core::Session &session_;
     QMap<QString, AppInstance *> instances_;
+    QHash<QString, TerminalState> terminalStates_;
     bool logAppOutput_ = false;
 
     bool shuttingDown_ = false;
@@ -99,5 +110,7 @@ private:
     void wireInstance(const QString &instanceId, AppInstance *instance) noexcept;
     void removeInstance(const QString &instanceId) noexcept;
     void emitAllClosedIfEmpty() noexcept;
+
+    void updateTerminalState(const QString &instanceId, bool isOk, const QString &error) noexcept;
 };
 } // namespace qtiva::app

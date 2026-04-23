@@ -164,6 +164,7 @@ void AppManager::broadcastMessage(const QJsonObject &message,
 void AppManager::onInstanceLaunchFailed(const QString &instanceId, const QString &error) noexcept
 {
     qCWarning(lcAppMgr) << "Launch failed for" << instanceId << ":" << error;
+    updateTerminalState(instanceId, false, error);
     removeInstance(instanceId);
     emit appLaunchFailed(instanceId, error);
 
@@ -181,6 +182,7 @@ void AppManager::onInstanceCriticalError(const QString &instanceId, const QStrin
         return;
     }
     shuttingDown_ = true;
+    updateTerminalState(instanceId, false, error);
 
     emit appCriticalError(instanceId, error);
 
@@ -209,6 +211,7 @@ void AppManager::onInstanceCriticalError(const QString &instanceId, const QStrin
 void AppManager::onInstanceClosed(const QString &instanceId) noexcept
 {
     qCInfo(lcAppMgr) << "Instance closed:" << instanceId;
+    updateTerminalState(instanceId, true, QString());
     removeInstance(instanceId);
     emit appClosed(instanceId);
     emitAllClosedIfEmpty();
@@ -306,5 +309,23 @@ bool AppManager::allRecording() const noexcept
         }
     }
     return true;
+}
+
+std::optional<AppManager::TerminalState>
+AppManager::terminalState(const QString &instanceId) const noexcept
+{
+    auto it = terminalStates_.find(instanceId);
+    if (it == terminalStates_.end()) {
+        return std::nullopt;
+    }
+    return *it;
+}
+
+void AppManager::updateTerminalState(const QString &instanceId, bool isOk,
+                                     const QString &error) noexcept
+{
+    if (!terminalStates_.contains(instanceId)) {
+        terminalStates_.insert(instanceId, TerminalState{ isOk, error });
+    }
 }
 } // namespace qtiva::app

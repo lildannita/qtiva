@@ -24,7 +24,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 
 # --- Qt ---
 set(QT_MIN_VERSION 6.8.3)
-find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Widgets Network)
+find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Widgets Network Qml)
 
 # --- Rust ---
 include(rust_cargo)
@@ -59,9 +59,13 @@ set(qtiva_MOC_HEADERS
     src/record/VerificationsPanel.hpp
     src/record/CommentsPanel.hpp
     src/utils/QtivaStackWidget.hpp
+    src/playback/PlaybackController.hpp
+    src/playback/ScriptRunner.hpp
+    src/playback/JsBridge.hpp
 )
 set(qtiva_HEADERS
     common/ipc_protocol.hpp
+    common/change_type.hpp
     src/utils/result.hpp
     src/record/Style.hpp
 )
@@ -75,6 +79,9 @@ set(qtiva_SOURCES
     src/record/RunningAppRow.cpp
     src/record/VerificationsPanel.cpp
     src/record/CommentsPanel.cpp
+    src/playback/PlaybackController.cpp
+    src/playback/ScriptRunner.cpp
+    src/playback/JsBridge.cpp
     src/CoreError.cpp
     src/main.cpp
 )
@@ -113,6 +120,7 @@ target_link_libraries(qtiva PRIVATE
     Qt6::Core
     Qt6::Widgets
     Qt6::Network
+    Qt6::Qml
     qtiva_rust
 )
 target_include_directories(qtiva PRIVATE

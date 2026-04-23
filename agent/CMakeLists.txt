@@ -58,7 +58,7 @@ if(Qt6_FOUND)
     find_package(Qt6 REQUIRED CONFIG
         PATHS "${CMAKE_PREFIX_PATH}"
         NO_DEFAULT_PATH
-        COMPONENTS Core Widgets Quick Network
+        COMPONENTS Core Widgets Quick Network Test
     )
     set(_QT_VERSION "${Qt6_VERSION}")
 elseif(Qt5_FOUND)
@@ -67,7 +67,7 @@ elseif(Qt5_FOUND)
     find_package(Qt5 5.15 REQUIRED CONFIG
         PATHS "${CMAKE_PREFIX_PATH}"
         NO_DEFAULT_PATH
-        COMPONENTS Core Widgets Quick Network
+        COMPONENTS Core Widgets Quick Network Test
     )
     if(_PLATFORM STREQUAL "android")
         set(IS_ANDROID_QT5 ON)
@@ -123,6 +123,7 @@ set(agent_MOC_HEADERS
 )
 set(agent_HEADERS
     ${CMAKE_CURRENT_SOURCE_DIR}/../common/ipc_protocol.hpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../common/ipc_playback_protocol.hpp
     utils/object_path.hpp
     utils/property_serializer.hpp
     utils/qt_compat.hpp
@@ -192,6 +193,7 @@ target_link_libraries(qtiva_agent PRIVATE
     Qt${QT_VERSION_MAJOR}::Widgets
     Qt${QT_VERSION_MAJOR}::Quick
     Qt${QT_VERSION_MAJOR}::Network
+    Qt${QT_VERSION_MAJOR}::Test
 )
 if(IS_ANDROID_QT5)
     target_link_libraries(qtiva_agent PRIVATE Qt5::AndroidExtras)

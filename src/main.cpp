@@ -3,6 +3,7 @@
 #include <QLoggingCategory>
 
 #include "record/RecordController.hpp"
+#include "playback/PlaybackController.hpp"
 #include "utils/result.hpp"
 #include "cpp/Session.hpp"
 #include "cpp/CoreError.hpp"
@@ -50,9 +51,9 @@ int main(int argc, char *argv[])
         Q_UNREACHABLE();
     }
     case qtiva::core::CoreLaunchMode::Playback: {
-        // QCoreApplication app(argc, argv);
-        // return app.exec();
-        return 1;
+        QCoreApplication app(argc, argv);
+        qtiva::playback::PlaybackController controller(std::move(session));
+        return controller.run();
     }
     }
     Q_UNREACHABLE();

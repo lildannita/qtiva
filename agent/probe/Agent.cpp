@@ -50,45 +50,11 @@ Agent::Agent(LaunchEnv launchEnv) noexcept
     queueTimer_->setInterval(0);
     connect(queueTimer_, &QTimer::timeout, this, &Agent::handleObjectsQueue);
 
-    recorder_ = new record::ActionRecorder(this);
-    verification_ = new verification::VerificationController(this);
     ipcClient_ = new ipc::IpcClient(this);
-
-    connect(recorder_, &record::ActionRecorder::actionRecorded, ipcClient_,
-            &ipc::IpcClient::sendActionRecorded);
-    connect(recorder_, &record::ActionRecorder::commentRecorded, ipcClient_,
-            &ipc::IpcClient::sendCommentRecorded);
-
-    connect(verification_, &verification::VerificationController::verificationDataReady, ipcClient_,
-            &ipc::IpcClient::sendVerificationData);
-    connect(verification_, &verification::VerificationController::verificationPropertiesReady,
-            ipcClient_, &ipc::IpcClient::sendVerificationProperties);
-
     connect(ipcClient_, &ipc::IpcClient::connected, this, [this] {
         qCDebug(lcAgentProbe) << "Handshake complete, agent ready";
         // TODO: do we need to handle pre-handshake actions?
     });
-    connect(ipcClient_, &ipc::IpcClient::modeUpdated, this, [this](bool isVerificationMode) {
-        Q_ASSERT(mode_ == LaunchMode::Record);
-        Q_ASSERT(recorder_ != nullptr);
-        verificationMode_ = isVerificationMode;
-        verification_->changeMode(isVerificationMode);
-        recorder_->resetAll();
-        qCDebug(lcAgentProbe) << "Mode changed:" << (verificationMode_ ? "verification" : "record");
-    });
-    connect(ipcClient_, &ipc::IpcClient::pauseOrResumeRecording, this, [this](bool isResume) {
-        Q_ASSERT(mode_ == LaunchMode::Record);
-        Q_ASSERT(recorder_ != nullptr);
-        paused_ = !isResume;
-        if (paused_) {
-            recorder_->resetAll();
-        }
-        qCDebug(lcAgentProbe) << "Recording" << (paused_ ? "paused" : "resumed");
-    });
-    connect(ipcClient_, &ipc::IpcClient::clearVerification, verification_,
-            &verification::VerificationController::clearVerification);
-    connect(ipcClient_, &ipc::IpcClient::selectElement, verification_,
-            &verification::VerificationController::selectElement);
     connect(ipcClient_, &ipc::IpcClient::disconnected, this, &Agent::handleCloseRequest);
     connect(ipcClient_, &ipc::IpcClient::closingRequired, this, [this] {
         closeInitiatedOutside_.store(true, std::memory_order_release);
@@ -98,6 +64,53 @@ Agent::Agent(LaunchEnv launchEnv) noexcept
         ipcErrorOccured_.store(true, std::memory_order_release);
         handleCloseRequest();
     });
+
+    switch (mode_) {
+    case LaunchMode::Record: {
+        recorder_ = new record::ActionRecorder(this);
+        verification_ = new verification::VerificationController(this);
+
+        connect(recorder_, &record::ActionRecorder::actionRecorded, ipcClient_,
+                &ipc::IpcClient::sendActionRecorded);
+        connect(recorder_, &record::ActionRecorder::commentRecorded, ipcClient_,
+                &ipc::IpcClient::sendCommentRecorded);
+
+        connect(verification_, &verification::VerificationController::verificationDataReady,
+                ipcClient_, &ipc::IpcClient::sendVerificationData);
+        connect(verification_, &verification::VerificationController::verificationPropertiesReady,
+                ipcClient_, &ipc::IpcClient::sendVerificationProperties);
+
+        connect(ipcClient_, &ipc::IpcClient::modeUpdated, this, [this](bool isVerificationMode) {
+            Q_ASSERT(mode_ == LaunchMode::Record);
+            Q_ASSERT(recorder_ != nullptr);
+            verificationMode_ = isVerificationMode;
+            verification_->changeMode(isVerificationMode);
+            recorder_->resetAll();
+            qCDebug(lcAgentProbe) << "Mode changed:"
+                                  << (verificationMode_ ? "verification" : "record");
+        });
+
+        connect(ipcClient_, &ipc::IpcClient::pauseOrResumeRecording, this, [this](bool isResume) {
+            Q_ASSERT(mode_ == LaunchMode::Record);
+            Q_ASSERT(recorder_ != nullptr);
+            paused_ = !isResume;
+            if (paused_) {
+                recorder_->resetAll();
+            }
+            qCDebug(lcAgentProbe) << "Recording" << (paused_ ? "paused" : "resumed");
+        });
+        connect(ipcClient_, &ipc::IpcClient::clearVerification, verification_,
+                &verification::VerificationController::clearVerification);
+        connect(ipcClient_, &ipc::IpcClient::selectElement, verification_,
+                &verification::VerificationController::selectElement);
+        break;
+    }
+    case LaunchMode::Playback: {
+        break;
+    }
+    default:
+        Q_UNREACHABLE();
+    }
 
     ipcClient_->start(launchEnv.ipcServerName);
 }
@@ -147,6 +160,7 @@ void Agent::harakiri() noexcept
     if (!closeInitiatedOutside_.load(std::memory_order_acquire) && ipcClient_
         && ipcClient_->isReady()) {
         if (recorder_ != nullptr) {
+            Q_ASSERT(mode_ == LaunchMode::Record);
             recorder_->resetAll();
         }
         ipcClient_->sendAgentClosing();
@@ -572,9 +586,9 @@ bool Agent::eventFilter(QObject *receiver, QEvent *event)
         }
     }
 
-    if (isNonInternal && !isIgnoredObject(receiver)) {
-        switch (mode_) {
-        case LaunchMode::Record: {
+    switch (mode_) {
+    case LaunchMode::Record: {
+        if (isNonInternal && !isIgnoredObject(receiver)) {
             if (verificationMode_) {
                 if (verification_->handleEvent(receiver, event)) {
                     return true;
@@ -583,13 +597,13 @@ bool Agent::eventFilter(QObject *receiver, QEvent *event)
             else if (!paused_) {
                 recorder_->handleEvent(receiver, event);
             }
-            break;
         }
-        case LaunchMode::Playback:
-            break;
-        default:
-            Q_UNREACHABLE();
-        }
+        break;
+    }
+    case LaunchMode::Playback:
+        break;
+    default:
+        Q_UNREACHABLE();
     }
 
     return QObject::eventFilter(receiver, event);

@@ -6,6 +6,7 @@
 
 #include "IpcTransport.hpp"
 #include "ipc_protocol.hpp"
+#include "ipc_playback_protocol.hpp"
 
 #if defined(Q_OS_ANDROID)
 #include "AbstractSocketListener.hpp"
@@ -142,6 +143,9 @@ void IpcClient::handleMessage(const QJsonObject &msg) noexcept
         state_ = State::ClosedGracefully;
         emit closingRequired();
     }
+    else if (type == QLatin1String(playback::msg::kPlaybackRequest)) {
+        emit playbackRequestReceived(msg);
+    }
     else if (type == QLatin1String(msg::kDaemonHello)) {
         qCDebug(lcAgentIpcClient) << "Ignoring late daemon_hello";
     }
@@ -190,5 +194,10 @@ bool IpcClient::sendAgentClosing() noexcept
     QJsonObject payload;
     payload.insert(QLatin1String(key::kType), QLatin1String(msg::kAgentClosing));
     return transport_->sendMessage(payload);
+}
+
+bool IpcClient::sendPlaybackResult(const QJsonObject &payload) noexcept
+{
+    return sendTyped(playback::msg::kPlaybackResult, payload);
 }
 } // namespace qtiva::agent::ipc

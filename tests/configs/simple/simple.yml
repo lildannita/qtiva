@@ -29,8 +29,14 @@ apps:
 
 record:
   output_dir: scripts
-  script_template: "test_{date}_{index:03}.js"
+  script_template: "test_{index:03}.js"
   indent_width: 4
   text_index_behavior: only_index
   generate_cycles: false
   cycle_min_count: 3
+
+playback:
+  show_app_log: true
+  show_elapsed: true
+  scripts:
+    - scripts/test_001.js
