@@ -1,12 +1,13 @@
 #pragma once
 
+#include <Qt>
+
 namespace qtiva::ipc::playback::key {
 inline constexpr char kRequestId[] = "request_id";
 inline constexpr char kCommandType[] = "command_type";
 inline constexpr char kTimeoutMs[] = "timeout_ms";
 inline constexpr char kOk[] = "ok";
 inline constexpr char kErrorCode[] = "error_code";
-inline constexpr char kErrorMessage[] = "error_message";
 inline constexpr char kElapsedMs[] = "elapsed_ms";
 inline constexpr char kProperty[] = "property";
 inline constexpr char kResult[] = "result";
@@ -29,54 +30,189 @@ inline constexpr char kAngleDeltaY[] = "angle_delta_y";
 inline constexpr char kIndexPath[] = "index_path";
 inline constexpr char kCells[] = "cells";
 inline constexpr char kProgress[] = "progress";
+
+// Error context - optional structured fields the agent sends together
+// with a non-zero error_code so the daemon can build a localised
+// user-visible message.
+inline constexpr char kErrorObjectClass[] = "error_object_class";
+inline constexpr char kErrorMissingProperty[] = "error_missing_property";
+inline constexpr char kErrorDiagnostic[] = "error_diagnostic";
 } // namespace qtiva::ipc::playback::key
+
 namespace qtiva::ipc::playback::msg {
 inline constexpr char kPlaybackRequest[] = "playback_request";
 inline constexpr char kPlaybackResult[] = "playback_result";
 } // namespace qtiva::ipc::playback::msg
-namespace qtiva::ipc::playback::command {
-inline constexpr char kWaitForCreation[] = "wait_for_creation";
-inline constexpr char kWaitFor[] = "wait_for";
-inline constexpr char kGetProperty[] = "get_property";
-inline constexpr char kButtonClick[] = "button_click";
-inline constexpr char kCheckButton[] = "check_button";
-inline constexpr char kSetText[] = "set_text";
-inline constexpr char kGetEnv[] = "get_env";
-inline constexpr char kMouseClick[] = "mouse_click";
-inline constexpr char kMouseDblClick[] = "mouse_dbl_click";
-inline constexpr char kTouchClick[] = "touch_click";
-inline constexpr char kTouchDblClick[] = "touch_dbl_click";
-inline constexpr char kButtonPress[] = "button_press";
-inline constexpr char kButtonDblClick[] = "button_dbl_click";
-inline constexpr char kMouseAreaPress[] = "mouse_area_press";
-inline constexpr char kMouseAreaClick[] = "mouse_area_click";
-inline constexpr char kMouseAreaDblClick[] = "mouse_area_dbl_click";
-inline constexpr char kKeyEvent[] = "key_event";
-inline constexpr char kTriggerAction[] = "trigger_action";
-inline constexpr char kSelectItem[] = "select_item";
-inline constexpr char kSelectTabItem[] = "select_tab_item";
-inline constexpr char kSelectViewItem[] = "select_view_item";
-inline constexpr char kSetValue[] = "set_value";
-inline constexpr char kChangeValue[] = "change_value";
-inline constexpr char kWheelEvent[] = "wheel_event";
-inline constexpr char kCloseWindow[] = "close_window";
-inline constexpr char kCloseDialog[] = "close_dialog";
-inline constexpr char kDelegateClick[] = "delegate_click";
-inline constexpr char kDelegateDblClick[] = "delegate_dbl_click";
-inline constexpr char kExpandDelegate[] = "expand_delegate";
-inline constexpr char kCollapseDelegate[] = "collapse_delegate";
-inline constexpr char kUndoCommand[] = "undo_command";
-inline constexpr char kSetSelection[] = "set_selection";
-inline constexpr char kClearSelection[] = "clear_selection";
-inline constexpr char kSetDelayProgress[] = "set_delay_progress";
-} // namespace qtiva::ipc::playback::command
-namespace qtiva::ipc::playback::error {
-inline constexpr char kInvalidRequest[] = "invalid_request";
-inline constexpr char kObjectNotFound[] = "object_not_found";
-inline constexpr char kObjectNotInteractable[] = "object_not_interactable";
-inline constexpr char kPropertyNotFound[] = "property_not_found";
-inline constexpr char kUnsupportedObject[] = "unsupported_object";
-inline constexpr char kActionFailed[] = "action_failed";
-inline constexpr char kTimeout[] = "timeout";
-inline constexpr char kInternalError[] = "internal_error";
-} // namespace qtiva::ipc::playback::error
+
+namespace qtiva::ipc::playback {
+
+// ============================================================================
+// Commands
+// ============================================================================
+
+enum class Command : int {
+    Unknown = 0,
+    WaitForCreation = 1,
+    WaitFor = 2,
+    GetProperty = 3,
+    ButtonClick = 4,
+    CheckButton = 5,
+    SetText = 6,
+    GetEnv = 7,
+    MouseClick = 8,
+    MouseDblClick = 9,
+    TouchClick = 10,
+    TouchDblClick = 11,
+    ButtonPress = 12,
+    ButtonDblClick = 13,
+    MouseAreaPress = 14,
+    MouseAreaClick = 15,
+    MouseAreaDblClick = 16,
+    KeyEvent = 17,
+    TriggerAction = 18,
+    SelectItem = 19,
+    SelectTabItem = 20,
+    SelectViewItem = 21,
+    SetValue = 22,
+    ChangeValue = 23,
+    WheelEvent = 24,
+    CloseWindow = 25,
+    CloseDialog = 26,
+    DelegateClick = 27,
+    DelegateDblClick = 28,
+    ExpandDelegate = 29,
+    CollapseDelegate = 30,
+    UndoCommand = 31,
+    SetSelection = 32,
+    ClearSelection = 33,
+    SetDelayProgress = 34,
+};
+
+/// QHash<Command, ...> support.
+/// The body inlines the same XOR-with-seed scheme that Qt's own qHash(int, uint) uses.
+inline uint qHash(Command c, uint seed = 0) noexcept
+{
+    return uint(static_cast<int>(c)) ^ seed;
+}
+
+inline int commandToWire(Command c) noexcept
+{
+    return static_cast<int>(c);
+}
+
+inline Command wireToCommand(int v) noexcept
+{
+    if (v >= static_cast<int>(Command::Unknown)
+        && v <= static_cast<int>(Command::SetDelayProgress)) {
+        return static_cast<Command>(v);
+    }
+    Q_UNREACHABLE();
+}
+
+inline const char *commandName(Command c) noexcept
+{
+    switch (c) {
+    case Command::WaitForCreation:
+        return "waitForCreation";
+    case Command::WaitFor:
+        return "waitFor";
+    case Command::GetProperty:
+        return "getProperty";
+    case Command::ButtonClick:
+        return "buttonClick";
+    case Command::CheckButton:
+        return "checkButton";
+    case Command::SetText:
+        return "setText";
+    case Command::GetEnv:
+        return "getEnv";
+    case Command::MouseClick:
+        return "mouseClick";
+    case Command::MouseDblClick:
+        return "mouseDblClick";
+    case Command::TouchClick:
+        return "touchClick";
+    case Command::TouchDblClick:
+        return "touchDblClick";
+    case Command::ButtonPress:
+        return "buttonPress";
+    case Command::ButtonDblClick:
+        return "buttonDblClick";
+    case Command::MouseAreaPress:
+        return "mouseAreaPress";
+    case Command::MouseAreaClick:
+        return "mouseAreaClick";
+    case Command::MouseAreaDblClick:
+        return "mouseAreaDblClick";
+    case Command::KeyEvent:
+        return "keyEvent";
+    case Command::TriggerAction:
+        return "triggerAction";
+    case Command::SelectItem:
+        return "selectItem";
+    case Command::SelectTabItem:
+        return "selectTabItem";
+    case Command::SelectViewItem:
+        return "selectViewItem";
+    case Command::SetValue:
+        return "setValue";
+    case Command::ChangeValue:
+        return "changeValue";
+    case Command::WheelEvent:
+        return "wheelEvent";
+    case Command::CloseWindow:
+        return "closeWindow";
+    case Command::CloseDialog:
+        return "closeDialog";
+    case Command::DelegateClick:
+        return "delegateClick";
+    case Command::DelegateDblClick:
+        return "delegateDblClick";
+    case Command::ExpandDelegate:
+        return "expandDelegate";
+    case Command::CollapseDelegate:
+        return "collapseDelegate";
+    case Command::UndoCommand:
+        return "undoCommand";
+    case Command::SetSelection:
+        return "setSelection";
+    case Command::ClearSelection:
+        return "clearSelection";
+    case Command::SetDelayProgress:
+        return "setDelayProgress";
+    case Command::Unknown:
+        return "unknown";
+    }
+    Q_UNREACHABLE();
+}
+
+// ============================================================================
+// Errors
+// ============================================================================
+
+enum class Error : int {
+    None = 0,
+    InvalidRequest = 1,
+    UnsupportedCommand = 2,
+    ObjectNotFound = 3,
+    ObjectNotInteractable = 4,
+    PropertyNotFound = 5,
+    UnsupportedObject = 6,
+    ActionFailed = 7,
+    Timeout = 8,
+    InternalError = 9,
+};
+
+inline int errorToWire(Error e) noexcept
+{
+    return static_cast<int>(e);
+}
+
+inline Error wireToError(int v) noexcept
+{
+    if (v >= static_cast<int>(Error::None) && v <= static_cast<int>(Error::InternalError)) {
+        return static_cast<Error>(v);
+    }
+    Q_UNREACHABLE();
+}
+} // namespace qtiva::ipc::playback

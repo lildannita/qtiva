@@ -59,15 +59,17 @@ set(qtiva_MOC_HEADERS
     src/record/VerificationsPanel.hpp
     src/record/CommentsPanel.hpp
     src/utils/QtivaStackWidget.hpp
-    src/playback/PlaybackController.hpp
-    src/playback/ScriptRunner.hpp
     src/playback/JsBridge.hpp
 )
 set(qtiva_HEADERS
     src/common/ipc_protocol.hpp
+    src/common/ipc_playback_protocol.hpp
     src/common/change_type.hpp
     src/utils/result.hpp
     src/record/Style.hpp
+    src/playback/PlaybackController.hpp
+    src/playback/PlaybackError.hpp
+    src/playback/ScriptRunner.hpp
 )
 set(qtiva_SOURCES
     src/app/AppManager.cpp
@@ -82,6 +84,7 @@ set(qtiva_SOURCES
     src/playback/PlaybackController.cpp
     src/playback/ScriptRunner.cpp
     src/playback/JsBridge.cpp
+    src/playback/PlaybackError.cpp
     src/CoreError.cpp
     src/main.cpp
 )

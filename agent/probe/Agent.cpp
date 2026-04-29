@@ -20,6 +20,8 @@
 #include "ipc/IpcClient.hpp"
 #include "record/ActionRecorder.hpp"
 #include "verification/VerificationController.hpp"
+#include "playback/GuiBridge.hpp"
+#include "playback/PlaybackDispatcher.hpp"
 
 Q_LOGGING_CATEGORY(lcAgentProbe, "qtiva.agent.probe")
 
@@ -50,7 +52,7 @@ Agent::Agent(LaunchEnv launchEnv) noexcept
     queueTimer_->setInterval(0);
     connect(queueTimer_, &QTimer::timeout, this, &Agent::handleObjectsQueue);
 
-    ipcClient_ = new ipc::IpcClient(this);
+    ipcClient_ = new ipc::IpcClient(nullptr); // setting parent only in Record mode
     connect(ipcClient_, &ipc::IpcClient::connected, this, [this] {
         qCDebug(lcAgentProbe) << "Handshake complete, agent ready";
         // TODO: do we need to handle pre-handshake actions?
@@ -67,6 +69,9 @@ Agent::Agent(LaunchEnv launchEnv) noexcept
 
     switch (mode_) {
     case LaunchMode::Record: {
+        // As in Record mode IpcClient works in GUI thread, we can set Agent as parent
+        ipcClient_->setParent(this);
+
         recorder_ = new record::ActionRecorder(this);
         verification_ = new verification::VerificationController(this);
 
@@ -103,16 +108,62 @@ Agent::Agent(LaunchEnv launchEnv) noexcept
                 &verification::VerificationController::clearVerification);
         connect(ipcClient_, &ipc::IpcClient::selectElement, verification_,
                 &verification::VerificationController::selectElement);
+
+        ipcClient_->start(launchEnv.ipcServerName);
+
         break;
     }
     case LaunchMode::Playback: {
+        // Playback runs dispatcher + IpcClient on a dedicated worker thread
+        // (that lets us call QTest-based synchronous gestures via
+        // GuiBridge without blocking the GUI thread's event loop)
+        playbackThread_ = new QThread(this);
+        guiBridge_ = new playback::GuiBridge(this);
+        ipcClient_->moveToThread(playbackThread_);
+
+        // Dispatcher is owned by no one in the QObject hierarchy - it
+        // gets cleaned up manually in harakiri after the thread stops
+        playbackDispatcher_ = new playback::PlaybackDispatcher(guiBridge_);
+        playbackDispatcher_->moveToThread(playbackThread_);
+
+        // Cache maintenance: the GUI thread emits Agent::object* under
+        // Agent::s_mutex(); DirectConnection means the slot runs right
+        // there, acquiring cacheLock_ for write. The playback thread
+        // only ever takes cacheLock_ for read, so the lock order
+        // (s_mutex -> cacheLock_) is consistent and deadlock-free
+        connect(this, &Agent::objectCreated, playbackDispatcher_,
+                &playback::PlaybackDispatcher::registerObject, Qt::DirectConnection);
+        connect(this, &Agent::objectDestroyed, playbackDispatcher_,
+                &playback::PlaybackDispatcher::removeObject, Qt::DirectConnection);
+        connect(this, &Agent::objectReparented, playbackDispatcher_,
+                &playback::PlaybackDispatcher::updateObject, Qt::DirectConnection);
+
+        // Request pipeline: IpcClient and dispatcher live on the same
+        // thread, so AutoConnection collapses to direct calls, but for
+        // reliability we still indicate it explicitly
+        connect(ipcClient_, &ipc::IpcClient::playbackRequestReceived, playbackDispatcher_,
+                &playback::PlaybackDispatcher::handleRequest, Qt::DirectConnection);
+        connect(playbackDispatcher_, &playback::PlaybackDispatcher::resultReady, ipcClient_,
+                &ipc::IpcClient::sendPlaybackResult, Qt::DirectConnection);
+
+        // On IPC drop, stop polling outstanding waits so we don't emit
+        // results into a closed channel
+        connect(ipcClient_, &ipc::IpcClient::disconnected, playbackDispatcher_,
+                &playback::PlaybackDispatcher::cancelAllPending);
+
+        playbackThread_->start();
+
+        // Defer IpcClient::start() until the playback thread's event loop is live
+        const QString serverName = launchEnv.ipcServerName;
+        QMetaObject::invokeMethod(
+            ipcClient_, [ic = ipcClient_, serverName] { ic->start(serverName); },
+            Qt::QueuedConnection);
+
         break;
     }
     default:
         Q_UNREACHABLE();
     }
-
-    ipcClient_->start(launchEnv.ipcServerName);
 }
 
 Agent::~Agent() noexcept
@@ -156,15 +207,54 @@ void Agent::handleCloseRequest() noexcept
 
 void Agent::harakiri() noexcept
 {
-    // Notify before tearing down if the AUT is closing on its own
-    if (!closeInitiatedOutside_.load(std::memory_order_acquire) && ipcClient_
-        && ipcClient_->isReady()) {
-        if (recorder_ != nullptr) {
-            Q_ASSERT(mode_ == LaunchMode::Record);
-            recorder_->resetAll();
+    switch (mode_) {
+    case LaunchMode::Record: {
+        // Notify before tearing down if the AUT is closing on its own
+        if (!closeInitiatedOutside_.load(std::memory_order_acquire) && ipcClient_ != nullptr
+            && ipcClient_->isReady()) {
+            if (recorder_ != nullptr) {
+                Q_ASSERT(mode_ == LaunchMode::Record);
+                recorder_->resetAll();
+            }
+            ipcClient_->sendAgentClosing();
+            ipcClient_->flushOutgoing();
         }
-        ipcClient_->sendAgentClosing();
-        ipcClient_->flushOutgoing();
+        break;
+    }
+    case LaunchMode::Playback: {
+        if (!closeInitiatedOutside_.load(std::memory_order_acquire) && ipcClient_ != nullptr
+            && ipcClient_->isReady()) {
+            QMetaObject::invokeMethod(
+                ipcClient_,
+                [ic = ipcClient_] {
+                    ic->sendAgentClosing();
+                    ic->flushOutgoing();
+                },
+                Qt::QueuedConnection);
+        }
+
+        if (playbackThread_ != nullptr) {
+            // quit() queues a shutdown event after everything we posted above, so the send
+            // completes first
+            playbackThread_->quit();
+            // If it's stuck in a GuiBridge sync call the GUI thread won't be there to service it
+            // anyway so we fall through to terminate()
+            constexpr int kShutdownWaitMs = 2000;
+            if (!playbackThread_->wait(kShutdownWaitMs)) {
+                playbackThread_->terminate();
+                playbackThread_->wait();
+            }
+        }
+
+        // IpcClient and dispatcher were unparented for the moveToThread - clean them up explicitly
+        delete playbackDispatcher_;
+        playbackDispatcher_ = nullptr;
+        delete ipcClient_;
+        ipcClient_ = nullptr;
+        break;
+    }
+    default:
+        Q_UNREACHABLE();
     }
 
     delete this;

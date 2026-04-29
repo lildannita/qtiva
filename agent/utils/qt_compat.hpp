@@ -7,6 +7,13 @@
 #include <QTouchEvent>
 #include <QtGlobal>
 #include <QRegularExpression>
+#include <QtTest/QTest>
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+#include <QPointingDevice>
+#else
+#include <QTouchDevice>
+#endif
 
 namespace qtiva::agent::utils {
 inline QString correctedClassName(const QObject *obj) noexcept
@@ -77,6 +84,28 @@ inline QPointF firstTouchGlobalPosF(const QTouchEvent *e) noexcept
 inline QPoint firstTouchGlobalPos(const QTouchEvent *e) noexcept
 {
     return firstTouchGlobalPosF(e).toPoint();
+}
+
+// ============================================================================
+// Qt5/Qt6 compatibility for Touch device
+// ============================================================================
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+using PlaybackTouchDevice = QPointingDevice;
+#else
+using PlaybackTouchDevice = QTouchDevice;
+#endif
+inline PlaybackTouchDevice *playbackTouchDevice() noexcept
+{
+    // Lazily creates (on first call) a single shared touch device for synthetic touch events
+    static PlaybackTouchDevice *device = [] {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        return QTest::createTouchDevice(QInputDevice::DeviceType::TouchScreen);
+#else
+        return QTest::createTouchDevice(QTouchDevice::TouchScreen);
+#endif
+    }();
+    return device;
 }
 
 // ============================================================================

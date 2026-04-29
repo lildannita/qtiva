@@ -1,0 +1,129 @@
+#include "gesture_target.hpp"
+
+#include <QObject>
+#include <QPointF>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QRectF>
+#include <QWidget>
+#include <QWindow>
+
+namespace qtiva::agent::playback::gestures {
+bool ResolvedTarget::isWidgetValid() const noexcept
+{
+    return isWidget && !widget.isNull();
+}
+
+bool ResolvedTarget::isWindowValid() const noexcept
+{
+    return !isWidget && !window.isNull();
+}
+
+TargetResolution resolveGestureTarget(QObject *object, std::optional<QPoint> explicitLocal) noexcept
+{
+    TargetResolution out;
+    if (object == nullptr) {
+        out.errorCode = qtiva::ipc::playback::Error::InternalError;
+        out.diagnostic = QStringLiteral("null object passed to resolveGestureTarget");
+        return out;
+    }
+
+    out.target.object = object;
+
+    if (auto *widget = qobject_cast<QWidget *>(object)) {
+        auto *top = widget->window();
+        if (top == nullptr || !top->isVisible()) {
+            // The window not being shown is a transient state - caller
+            // (dispatcher) will keep polling. Use ObjectNotInteractable
+            // as the precondition flag without a missingProperty;
+            // this distinguishes structural ("missing 'visible'") from
+            // runtime ("currently not visible") cases.
+            out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
+            return out;
+        }
+        const auto width = widget->width();
+        const auto height = widget->height();
+        if (width <= 0 || height <= 0) {
+            out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
+            return out;
+        }
+        out.target.isWidget = true;
+        out.target.widget = widget;
+        out.target.size = QSize(width, height);
+        out.target.localPos = explicitLocal.value_or(QPoint(width / 2, height / 2));
+    }
+    // TODO: maybe better `if inherits("QQuickItem") + static_cast<QQuickItem *>`?
+    else if (auto *item = qobject_cast<QQuickItem *>(object)) {
+        auto *win = item->window();
+        if (win == nullptr || !win->isVisible()) {
+            out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
+            return out;
+        }
+        const auto rect = item->boundingRect();
+        if (rect.width() <= 0.0 || rect.height() <= 0.0) {
+            out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
+            return out;
+        }
+        // Centre of the item in item-local coords, unless the caller
+        // specified an explicit offset. Then translate to window-local
+        const auto itemCenter = explicitLocal.has_value()
+                                    ? QPointF(*explicitLocal)
+                                    : QPointF(rect.width() / 2.0, rect.height() / 2.0);
+        const auto scenePos = item->mapToScene(itemCenter);
+
+        out.target.isWidget = false;
+        out.target.window = win;
+        out.target.size = rect.size().toSize();
+        out.target.localPos = scenePos.toPoint();
+    }
+    else {
+        out.errorCode = qtiva::ipc::playback::Error::UnsupportedObject;
+        out.objectClass = QString::fromUtf8(object->metaObject()->className());
+    }
+
+    return out;
+}
+
+WindowProjection projectToWindow(const ResolvedTarget &target) noexcept
+{
+    WindowProjection out;
+
+    if (target.isWidget) {
+        if (target.widget.isNull()) {
+            out.errorCode = qtiva::ipc::playback::Error::InternalError;
+            out.diagnostic = QStringLiteral("widget target became null before projection");
+            return out;
+        }
+
+        QWidget *top = target.widget->window();
+        if (top == nullptr) {
+            out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
+            return out;
+        }
+        QWindow *handle = top->windowHandle();
+        if (handle == nullptr) {
+            // Child widgets without a native handle cannot receive touch
+            // events directly, so the caller should fall back to a mouse
+            // gesture, or the test author must target a widget whose
+            // window is realised (e.g. after show())
+            out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
+            return out;
+        }
+        out.window = handle;
+        // Top-level QWidget coordinates align with its QWindow origin
+        // (client area of the native window)
+        out.pos = target.widget->mapTo(top, target.localPos);
+        return out;
+    }
+
+    // Quick variant - already in window-local coords
+    if (target.window.isNull()) {
+        out.errorCode = qtiva::ipc::playback::Error::InternalError;
+        out.diagnostic = QStringLiteral("window target became null before projection");
+        return out;
+    }
+    out.window = target.window.data();
+    out.pos = target.localPos;
+    return out;
+}
+} // namespace qtiva::agent::playback::gestures

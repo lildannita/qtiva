@@ -10,6 +10,7 @@
 
 QT_BEGIN_NAMESPACE
 class QTimer;
+class QThread;
 QT_END_NAMESPACE
 
 namespace qtiva::agent::ipc {
@@ -23,6 +24,11 @@ class ActionRecorder;
 namespace qtiva::agent::verification {
 class VerificationController;
 } // namespace qtiva::agent::verification
+
+namespace qtiva::agent::playback {
+class PlaybackDispatcher;
+class GuiBridge;
+} // namespace qtiva::agent::playback
 
 namespace qtiva::agent {
 class Agent final : public QObject {
@@ -62,8 +68,13 @@ private:
     QTimer *queueTimer_ = nullptr;
 
     ipc::IpcClient *ipcClient_ = nullptr;
+    // Record mode only:
     record::ActionRecorder *recorder_ = nullptr;
     verification::VerificationController *verification_ = nullptr;
+    // Playback mode only:
+    playback::PlaybackDispatcher *playbackDispatcher_ = nullptr;
+    QThread *playbackThread_ = nullptr;
+    playback::GuiBridge *guiBridge_ = nullptr;
 
     // Object tracking
     std::set<const QObject *> knownObjects_;

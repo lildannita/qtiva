@@ -1,0 +1,30 @@
+#pragma once
+
+#include <QString>
+
+#include "common/ipc_playback_protocol.hpp"
+
+namespace qtiva::playback {
+/// Context the daemon already knows about a request - used to fill in the
+/// %1, %2 ... placeholders of localised error messages without having to
+/// receive the same data back from the agent.
+struct ErrorFormatContext {
+    QString appId;
+    QString mappingId;
+    QString targetPath;
+    int timeoutMs = 0;
+    ipc::playback::Command command = ipc::playback::Command::Unknown;
+};
+
+/// Optional structured fields the agent reported alongside an error code.
+struct ErrorDetails {
+    QString objectClass;
+    QString missingProperty;
+    // For debug diagnostic
+    QString diagnostic;
+};
+
+/// Builds a localised, user-visible message for a non-zero playback error.
+QString formatPlaybackError(ipc::playback::Error code, const ErrorFormatContext &ctx,
+                            const ErrorDetails &details);
+} // namespace qtiva::playback

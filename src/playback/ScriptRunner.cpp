@@ -3,11 +3,18 @@
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QFile>
+#include <QTimer>
 
+#include "PlaybackError.hpp"
 #include "JsBridge.hpp"
 #include "common/change_type.hpp"
+#include "common/ipc_protocol.hpp"
+#include "common/ipc_playback_protocol.hpp"
 
 namespace qtiva::playback {
+static constexpr int kIPCHandleAddonMs = 1000;
+
 ScriptRunner::ScriptRunner(core::Session &session) noexcept
     : session_(session)
     , appManager_(session)
@@ -50,6 +57,7 @@ bool ScriptRunner::runScript(const QString &path) noexcept
     if (closeResult.has_value()) {
         report_.success = false;
         report_.error = std::move(*closeResult);
+        return false;
     }
 
     report_.success = true;
@@ -88,6 +96,10 @@ void ScriptRunner::registerApi() noexcept
         var launch = function(){ return __qtiva.launch.apply(__qtiva, arguments); };
         var use = function(){ return __qtiva.use.apply(__qtiva, arguments); };
         var close = function(){ return __qtiva.close.apply(__qtiva, arguments); };
+
+        var waitFor = function(){ return __qtiva.waitFor.apply(__qtiva, arguments); };
+        var waitForCreation = function(){ return __qtiva.waitForCreation.apply(__qtiva, arguments); };
+        var buttonClick = function(){ return __qtiva.buttonClick.apply(__qtiva, arguments); };
 
         var sleep = function(){ return __qtiva.sleep.apply(__qtiva, arguments); };
         var setDefaultTimeout = function(){ return __qtiva.setDefaultTimeout.apply(__qtiva, arguments); };
@@ -169,6 +181,30 @@ JsOptError ScriptRunner::finalizeActiveHandles() noexcept
     }
 
     return error;
+}
+
+JsOptError ScriptRunner::checkAUTIsAlive(HandleState &state) noexcept
+{
+    if (state.active && appManager_.instance(state.instanceId) != nullptr) {
+        return std::nullopt;
+    }
+
+    const auto term = appManager_.terminalState(state.instanceId);
+    state.active = false;
+    if (currentHandle_ != 0) {
+        currentHandle_ = 0;
+    }
+
+    if (!term.has_value()) {
+        return QCoreApplication::translate("ScriptRunner",
+                                           "Seems like application was never launched");
+    }
+    if (term->closedSuccessfully) {
+        return QCoreApplication::translate("ScriptRunner", "Application is already closed");
+    }
+    return term->error.isEmpty() ? QCoreApplication::translate(
+                                       "ScriptRunner", "Application terminated unsuccessfully")
+                                 : term->error;
 }
 
 std::pair<quint64, JsOptError>
@@ -326,32 +362,217 @@ JsOptError ScriptRunner::useImpl(quint64 handleId) noexcept
     }
 
     auto &state = handles_[handleId];
-    auto failFromTerminal = [&]() -> JsOptError {
-        const auto term = appManager_.terminalState(state.instanceId);
-
-        state.active = false;
-        if (currentHandle_ == handleId) {
-            currentHandle_ = 0;
-        }
-
-        Q_ASSERT(term.has_value());
-        if (!term.has_value()) {
-            return QCoreApplication::translate("ScriptRunner",
-                                               "Seems like application was never launched");
-        }
-        if (term->closedSuccessfully) {
-            return QCoreApplication::translate("ScriptRunner", "Application is already closed");
-        }
-        return term->error.isEmpty() ? QCoreApplication::translate(
-                                           "ScriptRunner", "Application terminated unsuccessfully")
-                                     : term->error;
-    };
-
-    if (!state.active || appManager_.instance(state.instanceId) == nullptr) {
-        return failFromTerminal();
+    if (auto autIsDead = checkAUTIsAlive(state)) {
+        return autIsDead;
     }
 
     currentHandle_ = handleId;
     return std::nullopt;
+}
+
+ScriptRunner::ResolveRes ScriptRunner::resolveCurrentTarget(const QString &mappingId) noexcept
+{
+    if (mappingId.isEmpty()) {
+        return { {}, QCoreApplication::translate("ScriptRunner", "Mapping id must not be empty") };
+    }
+    if (currentHandle_ == 0) {
+        return { {},
+                 QCoreApplication::translate(
+                     "ScriptRunner",
+                     "No current AUT selected. Call use(AUT) before object actions.") };
+    }
+    if (!handles_.contains(currentHandle_)) {
+        return { {}, QCoreApplication::translate("ScriptRunner", "Current app handle is invalid") };
+    }
+
+    auto &state = handles_[currentHandle_];
+    if (auto autIsDead = checkAUTIsAlive(state)) {
+        return { {}, autIsDead };
+    }
+
+    const auto appMappingIt = mappings_.constFind(state.appId);
+    Q_ASSERT(appMappingIt != mappings_.cend());
+    if (appMappingIt == mappings_.cend()) {
+        return { {},
+                 QCoreApplication::translate("ScriptRunner", "No mapping loaded for app '%1'")
+                     .arg(state.appId) };
+    }
+
+    const auto pathIt = appMappingIt->constFind(mappingId);
+    if (pathIt == appMappingIt->cend()) {
+        return { {},
+                 QCoreApplication::translate("ScriptRunner", "Unknown mapping id '%1' for app '%2'")
+                     .arg(mappingId, state.appId) };
+    }
+
+    return { ResolvedTarget{ currentHandle_, state.instanceId, state.appId, mappingId, *pathIt },
+             std::nullopt };
+}
+
+ScriptRunner::ResolveRes
+ScriptRunner::resolveExplicitTarget(quint64 handleId, const QString &targetPath,
+                                    std::optional<QString> mappingId) noexcept
+{
+    if (handleId == 0 || !handles_.contains(handleId)) {
+        return { {}, QCoreApplication::translate("ScriptRunner", "Invalid target reference") };
+    }
+    if (targetPath.isEmpty()) {
+        return { {},
+                 QCoreApplication::translate("ScriptRunner", "Target reference has empty path") };
+    }
+
+    auto &state = handles_[handleId];
+    if (auto autIsDead = checkAUTIsAlive(state)) {
+        return { {}, autIsDead };
+    }
+
+    return { ResolvedTarget{ handleId, state.instanceId, state.appId, mappingId.value_or(QString()),
+                             targetPath },
+             std::nullopt };
+}
+
+ScriptRunner::ReplayRes ScriptRunner::sendPlaybackRequest(const ResolvedTarget &target,
+                                                          ipc::playback::Command command,
+                                                          QJsonObject params,
+                                                          int timeoutMs) noexcept
+{
+    if (timeoutMs < 1) {
+        timeoutMs = defaultTimeoutMs_;
+    }
+
+    const auto requestId = QString::number(requestSeq_++);
+    QJsonObject request;
+    request.insert(QLatin1String(ipc::key::kType),
+                   QLatin1String(ipc::playback::msg::kPlaybackRequest));
+    request.insert(QLatin1String(ipc::playback::key::kRequestId), requestId);
+    request.insert(QLatin1String(ipc::playback::key::kCommandType),
+                   ipc::playback::commandToWire(command));
+    request.insert(QLatin1String(ipc::key::kTargetPath), target.targetPath);
+    request.insert(QLatin1String(ipc::playback::key::kTimeoutMs), timeoutMs);
+    for (auto it = params.begin(), end = params.end(); it != end; ++it) {
+        request.insert(it.key(), it.value());
+    }
+
+    const auto commandToken = QString::fromLatin1(ipc::playback::commandName(command));
+
+    auto &state = handles_[target.handleId];
+    if (auto autIsDead = checkAUTIsAlive(state)) {
+        return { {}, autIsDead };
+    }
+
+    if (!appManager_.sendMessage(target.instanceId, request)) {
+        return { {},
+                 QCoreApplication::translate("ScriptRunner",
+                                             "Failed to send playback request to AUT '%1'")
+                     .arg(target.appId) };
+    }
+
+    PlaybackReply reply;
+    JsOptError waitError;
+    bool done = false;
+
+    QEventLoop loop;
+    QTimer guardTimer;
+    guardTimer.setSingleShot(true);
+
+    QObject::connect(
+        &appManager_, &app::AppManager::appAgentMessage, &loop,
+        [&](const QString &instanceId, const QJsonObject &msg) {
+            if (done || instanceId != target.instanceId) {
+                return;
+            }
+
+            const auto type = msg.value(QLatin1String(ipc::key::kType)).toString();
+            if (type != QLatin1String(ipc::playback::msg::kPlaybackResult)) {
+                return;
+            }
+            if (msg.value(QLatin1String(ipc::playback::key::kRequestId)).toString() != requestId) {
+                return;
+            }
+
+            done = true;
+            reply.ok = msg.value(QLatin1String(ipc::playback::key::kOk)).toBool(false);
+            reply.errorCode = ipc::playback::wireToError(
+                msg.value(QLatin1String(ipc::playback::key::kErrorCode)).toInt(0));
+            reply.errorObjectClass
+                = msg.value(QLatin1String(ipc::playback::key::kErrorObjectClass)).toString();
+            reply.errorMissingProperty
+                = msg.value(QLatin1String(ipc::playback::key::kErrorMissingProperty)).toString();
+            reply.errorDiagnostic
+                = msg.value(QLatin1String(ipc::playback::key::kErrorDiagnostic)).toString();
+            reply.elapsedMs = msg.value(QLatin1String(ipc::playback::key::kElapsedMs)).toInt(0);
+            reply.result = msg.value(QLatin1String(ipc::playback::key::kResult));
+
+            if (loop.isRunning()) {
+                loop.quit();
+            }
+        });
+
+    QObject::connect(&appManager_, &app::AppManager::appClosed, &loop,
+                     [&](const QString &instanceId) {
+                         if (done || instanceId != target.instanceId) {
+                             return;
+                         }
+                         done = true;
+                         waitError = QCoreApplication::translate(
+                                         "ScriptRunner", "AUT '%1' closed while '%2' was pending")
+                                         .arg(target.appId, commandToken);
+                         if (loop.isRunning()) {
+                             loop.quit();
+                         }
+                     });
+
+    QObject::connect(&appManager_, &app::AppManager::appCriticalError, &loop,
+                     [&](const QString &instanceId, const QString &error) {
+                         if (done || instanceId != target.instanceId) {
+                             return;
+                         }
+
+                         done = true;
+                         waitError = error.isEmpty() ? QCoreApplication::translate(
+                                                           "ScriptRunner",
+                                                           "AUT '%1' failed while '%2' was pending")
+                                                           .arg(target.appId, commandToken)
+                                                     : error;
+                         if (loop.isRunning()) {
+                             loop.quit();
+                         }
+                     });
+
+    QObject::connect(&guardTimer, &QTimer::timeout, &loop, [&] {
+        if (done) {
+            return;
+        }
+        done = true;
+        waitError = QCoreApplication::translate(
+                        "ScriptRunner", "Timed out while waiting for playback reply for '%1'")
+                        .arg(commandToken);
+        if (loop.isRunning()) {
+            loop.quit();
+        }
+    });
+
+    guardTimer.start(timeoutMs + kIPCHandleAddonMs);
+    loop.exec();
+
+    if (waitError.has_value()) {
+        return { {}, waitError };
+    }
+
+    if (!reply.ok) {
+        ErrorFormatContext ctx;
+        ctx.appId = target.appId;
+        ctx.mappingId = target.mappingId;
+        ctx.targetPath = target.targetPath;
+        ctx.timeoutMs = timeoutMs;
+        ctx.command = command;
+        ErrorDetails details;
+        details.objectClass = reply.errorObjectClass;
+        details.missingProperty = reply.errorMissingProperty;
+        details.diagnostic = reply.errorDiagnostic;
+        return { reply, formatPlaybackError(reply.errorCode, ctx, details) };
+    }
+
+    return { reply, std::nullopt };
 }
 } // namespace qtiva::playback

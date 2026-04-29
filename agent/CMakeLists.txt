@@ -120,6 +120,8 @@ set(agent_MOC_HEADERS
     record/ActionRecorder.hpp
     verification/HighlightOverlay.hpp
     verification/VerificationController.hpp
+    playback/PlaybackDispatcher.hpp
+    playback/GuiBridge.hpp
 )
 set(agent_HEADERS
     common/ipc_protocol.hpp
@@ -137,6 +139,14 @@ set(agent_HEADERS
     record/RecordTypes.hpp
     verification/tree_builder.hpp
     verification/selection.hpp
+    playback/accessibility.hpp
+    playback/handlers/ActionHandler.hpp
+    playback/handlers/WaitForHandlers.hpp
+    playback/handlers/ButtonClickHandler.hpp
+    playback/gestures/gesture_result.hpp
+    playback/gestures/gesture_target.hpp
+    playback/gestures/mouse_gesture.hpp
+    playback/gestures/touch_gesture.hpp
 )
 set(agent_SOURCES
     utils/object_path.cpp
@@ -162,6 +172,14 @@ set(agent_SOURCES
     verification/selection.cpp
     verification/HighlightOverlay.cpp
     verification/VerificationController.cpp
+    playback/PlaybackDispatcher.cpp
+    playback/GuiBridge.cpp
+    playback/accessibility.cpp
+    playback/handlers/ButtonClickHandler.cpp
+    playback/gestures/gesture_result.cpp
+    playback/gestures/gesture_target.cpp
+    playback/gestures/mouse_gesture.cpp
+    playback/gestures/touch_gesture.cpp
 )
 if(_PLATFORM STREQUAL "android")
     list(APPEND agent_MOC_HEADERS

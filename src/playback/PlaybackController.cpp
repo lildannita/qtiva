@@ -41,7 +41,7 @@ int PlaybackController::run() noexcept
         else {
             summary.failed++;
             // !! TODO: beautify output
-            qInfo() << "Script" << scriptPath << "failed";
+            qInfo() << "Script" << scriptPath << "failed:" << summary.reports.at(0).error;
         }
     }
 

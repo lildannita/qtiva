@@ -3,8 +3,13 @@
 #include <QHash>
 #include <QString>
 #include <QJSEngine>
+#include <QJsonObject>
+#include <QJsonValue>
+
+#include <optional>
 
 #include "app/AppManager.hpp"
+#include "common/ipc_playback_protocol.hpp"
 #include "cpp/Session.hpp"
 
 using JsOptError = std::optional<QString>;
@@ -48,6 +53,24 @@ private:
         bool active = true;
     };
 
+    struct ResolvedTarget {
+        quint64 handleId = 0;
+        QString instanceId;
+        QString appId;
+        QString mappingId;
+        QString targetPath;
+    };
+
+    struct PlaybackReply {
+        bool ok = false;
+        ipc::playback::Error errorCode = ipc::playback::Error::None;
+        QString errorObjectClass;
+        QString errorMissingProperty;
+        QString errorDiagnostic;
+        qint64 elapsedMs = 0;
+        QJsonValue result;
+    };
+
     core::Session &session_;
     app::AppManager appManager_;
     QJSEngine engine_;
@@ -74,7 +97,19 @@ private:
     JsOptError closeImpl(quint64 handleId) noexcept;
     JsOptError useImpl(quint64 handleId) noexcept;
 
+    using ResolveRes = std::pair<ResolvedTarget, JsOptError>;
+    using ReplayRes = std::pair<PlaybackReply, JsOptError>;
+
+    ResolveRes resolveCurrentTarget(const QString &mappingId) noexcept;
+    ResolveRes resolveExplicitTarget(quint64 handleId, const QString &targetPath,
+                                     std::optional<QString> mappingId) noexcept;
+
+    ReplayRes sendPlaybackRequest(const ResolvedTarget &target, ipc::playback::Command command,
+                                  QJsonObject params = QJsonObject(), int timeoutMs = -1) noexcept;
+
     void handleStep(const StepReport &step) noexcept;
     void handleError(const QString &error) noexcept;
+
+    JsOptError checkAUTIsAlive(HandleState &state) noexcept;
 };
 } // namespace qtiva::playback
