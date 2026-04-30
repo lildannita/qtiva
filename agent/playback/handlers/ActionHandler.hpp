@@ -5,6 +5,7 @@
 #include <QString>
 
 #include "common/ipc_playback_protocol.hpp"
+#include "playback/gestures/gesture_result.hpp"
 
 QT_BEGIN_NAMESPACE
 class QObject;
@@ -51,6 +52,15 @@ struct ActionOutcome {
     QString missingProperty;
     QString diagnostic;
     QJsonValue result;
+
+    ActionOutcome() = default;
+    explicit ActionOutcome(gestures::GestureResult &&gr) noexcept
+        : errorCode(gr.errorCode)
+        , objectClass(std::move(gr.objectClass))
+        , missingProperty(std::move(gr.missingProperty))
+        , diagnostic(std::move(gr.diagnostic))
+    {
+    }
 
     bool ok() const noexcept
     {

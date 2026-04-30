@@ -65,6 +65,24 @@ std::pair<QString, JsOptError> unwrapMappingId(const QJSValue &target) noexcept
              QCoreApplication::translate("JsBridge", "Expected a non-empty mapping id string") };
 }
 
+std::pair<int, JsOptError> unwrapMouseButton(const QJSValue &raw) noexcept
+{
+    if (!argPassed(raw) || !raw.isNumber()) {
+        return { 0, getApiUsageError() };
+    }
+    const auto value = raw.toInt();
+    static constexpr int kAllowed[] = {
+        Qt::NoButton,     Qt::LeftButton, Qt::RightButton,
+        Qt::MiddleButton, Qt::BackButton, Qt::ForwardButton,
+    };
+    for (auto allowed : kAllowed) {
+        if (value == allowed) {
+            return { value, std::nullopt };
+        }
+    }
+    return { 0, QCoreApplication::translate("JsBridge", "Invalid mouse button value") };
+}
+
 // ---------------------------------------------------------------------------
 // ActionRunner
 // ---------------------------------------------------------------------------

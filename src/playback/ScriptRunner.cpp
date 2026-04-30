@@ -100,6 +100,16 @@ void ScriptRunner::registerApi() noexcept
         var waitFor = function(){ return __qtiva.waitFor.apply(__qtiva, arguments); };
         var waitForCreation = function(){ return __qtiva.waitForCreation.apply(__qtiva, arguments); };
         var buttonClick = function(){ return __qtiva.buttonClick.apply(__qtiva, arguments); };
+        var buttonDblClick = function(){ return __qtiva.buttonDblClick.apply(__qtiva, arguments); };
+        var buttonPress = function(){ return __qtiva.buttonPress.apply(__qtiva, arguments); };
+        var checkButton = function(){ return __qtiva.checkButton.apply(__qtiva, arguments); };
+        var mouseClick = function(){ return __qtiva.mouseClick.apply(__qtiva, arguments); };
+        var mouseDblClick = function(){ return __qtiva.mouseDblClick.apply(__qtiva, arguments); };
+        var mouseAreaClick = function(){ return __qtiva.mouseAreaClick.apply(__qtiva, arguments); };
+        var mouseAreaDblClick = function(){ return __qtiva.mouseAreaDblClick.apply(__qtiva, arguments); };
+        var mouseAreaPress = function(){ return __qtiva.mouseAreaPress.apply(__qtiva, arguments); };
+        var touchClick = function(){ return __qtiva.touchClick.apply(__qtiva, arguments); };
+        var touchDblClick = function(){ return __qtiva.touchDblClick.apply(__qtiva, arguments); };
 
         var sleep = function(){ return __qtiva.sleep.apply(__qtiva, arguments); };
         var setDefaultTimeout = function(){ return __qtiva.setDefaultTimeout.apply(__qtiva, arguments); };

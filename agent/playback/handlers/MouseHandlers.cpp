@@ -1,0 +1,54 @@
+#include "MouseHandlers.hpp"
+
+#include <QObject>
+#include <QPoint>
+
+#include "common/ipc_playback_protocol.hpp"
+#include "playback/gestures/mouse_gesture.hpp"
+
+namespace {
+// Pulls (button, x, y) out of the request payload. The daemon-side
+// JsBridge has already validated their presence and types, so any failure
+// here would indicate a wire-format anomaly, not a script error.
+struct MouseParams {
+    Qt::MouseButton button;
+    std::optional<QPoint> pos;
+};
+
+MouseParams readMouseParams(const QJsonObject &params) noexcept
+{
+    using namespace qtiva::ipc::playback;
+    MouseParams out;
+    out.button = static_cast<Qt::MouseButton>(
+        params.value(QLatin1String(key::kButton)).toInt(Qt::LeftButton));
+    const auto xPresent = params.contains(QLatin1String(key::kX));
+    const auto yPresent = params.contains(QLatin1String(key::kY));
+    if (xPresent && yPresent) {
+        out.pos = QPoint(params.value(QLatin1String(key::kX)).toInt(0),
+                         params.value(QLatin1String(key::kY)).toInt(0));
+    }
+    return out;
+}
+} // namespace
+
+namespace qtiva::agent::playback::handlers {
+// ---------------------------------------------------------------------------
+// MouseClickHandler
+// ---------------------------------------------------------------------------
+ActionOutcome MouseClickHandler::perform(const ActionContext &ctx) noexcept
+{
+    const auto p = readMouseParams(ctx.params);
+    return ActionOutcome(
+        gestures::mouseClick(ctx.guiBridge, ctx.target, p.button, p.pos, ctx.guiTimeoutMs));
+}
+
+// ---------------------------------------------------------------------------
+// MouseDblClickHandler
+// ---------------------------------------------------------------------------
+ActionOutcome MouseDblClickHandler::perform(const ActionContext &ctx) noexcept
+{
+    const auto p = readMouseParams(ctx.params);
+    return ActionOutcome(
+        gestures::mouseDblClick(ctx.guiBridge, ctx.target, p.button, p.pos, ctx.guiTimeoutMs));
+}
+} // namespace qtiva::agent::playback::handlers

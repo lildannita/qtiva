@@ -140,9 +140,13 @@ set(agent_HEADERS
     verification/tree_builder.hpp
     verification/selection.hpp
     playback/accessibility.hpp
+    playback/handlers/class_check.hpp
     playback/handlers/ActionHandler.hpp
     playback/handlers/WaitForHandlers.hpp
-    playback/handlers/ButtonClickHandler.hpp
+    playback/handlers/ButtonHandlers.hpp
+    playback/handlers/MouseHandlers.hpp
+    playback/handlers/MouseAreaHandlers.hpp
+    playback/handlers/TouchHandlers.hpp
     playback/gestures/gesture_result.hpp
     playback/gestures/gesture_target.hpp
     playback/gestures/mouse_gesture.hpp
@@ -175,7 +179,11 @@ set(agent_SOURCES
     playback/PlaybackDispatcher.cpp
     playback/GuiBridge.cpp
     playback/accessibility.cpp
-    playback/handlers/ButtonClickHandler.cpp
+    playback/handlers/class_check.cpp
+    playback/handlers/ButtonHandlers.cpp
+    playback/handlers/MouseHandlers.cpp
+    playback/handlers/MouseAreaHandlers.cpp
+    playback/handlers/TouchHandlers.cpp
     playback/gestures/gesture_result.cpp
     playback/gestures/gesture_target.cpp
     playback/gestures/mouse_gesture.cpp

@@ -9,6 +9,55 @@
 #include "common/ipc_playback_protocol.hpp"
 
 namespace qtiva::playback {
+namespace {
+    JsOptError buildMouseClickParams(const QJSValueList &args, QJsonObject &out) noexcept
+    {
+        Q_ASSERT(args.size() == 3);
+        const auto &button = args.at(0);
+        const auto &x = args.at(1);
+        const auto &y = args.at(2);
+
+        int buttonValue = Qt::LeftButton;
+        if (argPassed(button)) {
+            auto unwrapRes = unwrapMouseButton(button);
+            if (unwrapRes.second.has_value()) {
+                return unwrapRes.second;
+            }
+            buttonValue = unwrapRes.first;
+        }
+        out.insert(QLatin1String(ipc::playback::key::kButton), buttonValue);
+
+        const auto xPassed = argPassed(x);
+        const auto yPassed = argPassed(y);
+        if (!xPassed && !yPassed) {
+            return std::nullopt; // no coordinates - using target centre
+        }
+        if (!argPassed(button) || !xPassed || !yPassed || !x.isNumber() || !y.isNumber()) {
+            return getApiUsageError();
+        }
+        out.insert(QLatin1String(ipc::playback::key::kX), x.toInt());
+        out.insert(QLatin1String(ipc::playback::key::kY), y.toInt());
+        return std::nullopt;
+    }
+
+    JsOptError buildTouchParams(const QJSValueList &args, QJsonObject &out) noexcept
+    {
+        Q_ASSERT(args.size() == 2);
+        const auto &x = args.at(0);
+        const auto &y = args.at(1);
+        const auto xPassed = argPassed(x);
+        const auto yPassed = argPassed(y);
+        if (!xPassed && !yPassed) {
+            return std::nullopt; // no position - agent uses target centre
+        }
+        if (!xPassed || !yPassed || !x.isNumber() || !y.isNumber()) {
+            return getApiUsageError();
+        }
+        out.insert(QLatin1String(ipc::playback::key::kX), x.toInt());
+        out.insert(QLatin1String(ipc::playback::key::kY), y.toInt());
+        return std::nullopt;
+    }
+} // namespace
 
 // ============================================================================
 // Applications API
@@ -166,6 +215,132 @@ void JsBridge::buttonClick(const QJSValue &target) noexcept
         ResultShape::None,
     };
     ActionRunner::run(runner_, spec, target, {}, QJSValue(), {}, {});
+}
+
+void JsBridge::buttonDblClick(const QJSValue &target) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::ButtonDblClick,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    ActionRunner::run(runner_, spec, target, {}, QJSValue(), {}, {});
+}
+
+void JsBridge::buttonPress(const QJSValue &target) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::ButtonPress,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    ActionRunner::run(runner_, spec, target, {}, QJSValue(), {}, {});
+}
+
+void JsBridge::checkButton(const QJSValue &target, const QJSValue &checked) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::CheckButton,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams
+        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
+        Q_ASSERT(args.size() == 1);
+        const auto &checked = args.at(0);
+        if (!argPassed(checked) || !checked.isBool()) {
+            return getApiUsageError();
+        }
+        out.insert(QLatin1String(ipc::playback::key::kChecked), checked.toBool());
+        return std::nullopt;
+    };
+    ActionRunner::run(runner_, spec, target, { checked }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::mouseClick(const QJSValue &target, const QJSValue &button, const QJSValue &x,
+                          const QJSValue &y) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::MouseClick,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams = &buildMouseClickParams;
+    ActionRunner::run(runner_, spec, target, { button, x, y }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::mouseDblClick(const QJSValue &target, const QJSValue &button, const QJSValue &x,
+                             const QJSValue &y) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::MouseDblClick,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams = &buildMouseClickParams;
+    ActionRunner::run(runner_, spec, target, { button, x, y }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::mouseAreaClick(const QJSValue &target) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::MouseAreaClick,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    ActionRunner::run(runner_, spec, target, {}, QJSValue(), {}, {});
+}
+
+void JsBridge::mouseAreaDblClick(const QJSValue &target) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::MouseAreaDblClick,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    ActionRunner::run(runner_, spec, target, {}, QJSValue(), {}, {});
+}
+
+void JsBridge::mouseAreaPress(const QJSValue &target) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::MouseAreaPress,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    ActionRunner::run(runner_, spec, target, {}, QJSValue(), {}, {});
+}
+
+void JsBridge::touchClick(const QJSValue &target, const QJSValue &x, const QJSValue &y) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::TouchClick,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams = &buildTouchParams;
+    ActionRunner::run(runner_, spec, target, { x, y }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::touchDblClick(const QJSValue &target, const QJSValue &x, const QJSValue &y) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::TouchDblClick,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams = &buildTouchParams;
+    ActionRunner::run(runner_, spec, target, { x, y }, QJSValue(), buildParams, {});
 }
 
 // ============================================================================

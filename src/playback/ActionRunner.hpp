@@ -36,6 +36,7 @@ std::pair<quint64, JsOptError> unwrapHandleId(const QJSValue &handle,
 std::pair<int, JsOptError> unwrapTimeout(double timeout) noexcept;
 std::pair<int, JsOptError> unwrapJsTimeout(const QJSValue &raw) noexcept;
 std::pair<QString, JsOptError> unwrapMappingId(const QJSValue &target) noexcept;
+std::pair<int, JsOptError> unwrapMouseButton(const QJSValue &raw) noexcept;
 
 // ---------------------------------------------------------------------------
 // Action pipeline

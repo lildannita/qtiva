@@ -30,6 +30,22 @@ public:
     Q_INVOKABLE QJSValue waitForCreation(const QJSValue &target,
                                          const QJSValue &timeout = QJSValue()) noexcept;
     Q_INVOKABLE void buttonClick(const QJSValue &target) noexcept;
+    Q_INVOKABLE void buttonDblClick(const QJSValue &target) noexcept;
+    Q_INVOKABLE void buttonPress(const QJSValue &target) noexcept;
+    Q_INVOKABLE void checkButton(const QJSValue &target, const QJSValue &checked) noexcept;
+    Q_INVOKABLE void mouseClick(const QJSValue &target, const QJSValue &button = QJSValue(),
+                                const QJSValue &x = QJSValue(),
+                                const QJSValue &y = QJSValue()) noexcept;
+    Q_INVOKABLE void mouseDblClick(const QJSValue &target, const QJSValue &button = QJSValue(),
+                                   const QJSValue &x = QJSValue(),
+                                   const QJSValue &y = QJSValue()) noexcept;
+    Q_INVOKABLE void mouseAreaClick(const QJSValue &target) noexcept;
+    Q_INVOKABLE void mouseAreaDblClick(const QJSValue &target) noexcept;
+    Q_INVOKABLE void mouseAreaPress(const QJSValue &target) noexcept;
+    Q_INVOKABLE void touchClick(const QJSValue &target, const QJSValue &x = QJSValue(),
+                                const QJSValue &y = QJSValue()) noexcept;
+    Q_INVOKABLE void touchDblClick(const QJSValue &target, const QJSValue &x = QJSValue(),
+                                   const QJSValue &y = QJSValue()) noexcept;
 
     // ============================================================================
     // Tools API

@@ -11,7 +11,10 @@
 #include "GuiBridge.hpp"
 #include "common/ipc_protocol.hpp"
 #include "common/ipc_playback_protocol.hpp"
-#include "handlers/ButtonClickHandler.hpp"
+#include "handlers/ButtonHandlers.hpp"
+#include "handlers/MouseAreaHandlers.hpp"
+#include "handlers/MouseHandlers.hpp"
+#include "handlers/TouchHandlers.hpp"
 #include "handlers/WaitForHandlers.hpp"
 #include "utils/object_path.hpp"
 
@@ -56,6 +59,16 @@ PlaybackDispatcher::PlaybackDispatcher(GuiBridge *guiBridge, QObject *parent) no
     handlers_.insert(Command::WaitForCreation, new handlers::WaitForCreationHandler);
     handlers_.insert(Command::WaitFor, new handlers::WaitForHandler);
     handlers_.insert(Command::ButtonClick, new handlers::ButtonClickHandler);
+    handlers_.insert(Command::CheckButton, new handlers::CheckButtonHandler);
+    handlers_.insert(Command::MouseClick, new handlers::MouseClickHandler);
+    handlers_.insert(Command::MouseDblClick, new handlers::MouseDblClickHandler);
+    handlers_.insert(Command::TouchClick, new handlers::TouchClickHandler);
+    handlers_.insert(Command::TouchDblClick, new handlers::TouchDblClickHandler);
+    handlers_.insert(Command::ButtonPress, new handlers::ButtonPressHandler);
+    handlers_.insert(Command::ButtonDblClick, new handlers::ButtonDblClickHandler);
+    handlers_.insert(Command::MouseAreaPress, new handlers::MouseAreaPressHandler);
+    handlers_.insert(Command::MouseAreaClick, new handlers::MouseAreaClickHandler);
+    handlers_.insert(Command::MouseAreaDblClick, new handlers::MouseAreaDblClickHandler);
 }
 
 PlaybackDispatcher::~PlaybackDispatcher() noexcept
