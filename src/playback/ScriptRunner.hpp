@@ -12,9 +12,10 @@
 #include "common/ipc_playback_protocol.hpp"
 #include "cpp/Session.hpp"
 
-using JsOptError = std::optional<QString>;
-
 namespace qtiva::playback {
+using JsOptError = std::optional<QString>;
+class ActionRunner;
+
 class ScriptRunner {
 public:
     struct StepReport {
@@ -45,6 +46,7 @@ public:
 
 private:
     friend class JsBridge;
+    friend class ActionRunner;
 
     struct HandleState {
         QString instanceId;

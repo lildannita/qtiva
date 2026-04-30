@@ -1,0 +1,196 @@
+#include "ActionRunner.hpp"
+
+#include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QLatin1String>
+
+namespace qtiva::playback {
+bool argPassed(const QJSValue &arg) noexcept
+{
+    return !arg.isUndefined() && !arg.isNull();
+}
+
+QString getApiUsageError() noexcept
+{
+    return QCoreApplication::translate("JsBridge", "Incorrect API usage");
+}
+
+std::pair<quint64, JsOptError> unwrapHandleId(const QJSValue &handle, bool isAppHandle) noexcept
+{
+    bool isIdOk = false;
+    const auto idRaw = handle
+                           .property(isAppHandle ? QLatin1String(kAppHandleMark)
+                                                 : QLatin1String(kTargetHandleMark))
+                           .toString();
+    const auto id = idRaw.toULongLong(&isIdOk);
+    Q_ASSERT(isIdOk || idRaw.isEmpty());
+
+    if (!isIdOk) {
+        if (isAppHandle) {
+            return { 0, QCoreApplication::translate("JsBridge", "Invalid application handle") };
+        }
+        else {
+            return { 0, QCoreApplication::translate("JsBridge", "Invalid target handle") };
+        }
+    }
+    return { id, std::nullopt };
+}
+
+std::pair<int, JsOptError> unwrapTimeout(double timeout) noexcept
+{
+    if (timeout < 1e-3) {
+        return { -1, QCoreApplication::translate("JsBridge",
+                                                 "Timeout value must be >= 1 millisecond") };
+    }
+    // TODO: check if timeout <= int::max()
+    return { static_cast<int>(timeout * 1000.0), std::nullopt };
+}
+
+std::pair<int, JsOptError> unwrapJsTimeout(const QJSValue &raw) noexcept
+{
+    Q_ASSERT(raw.isNumber());
+    const auto rawTimeout = raw.toNumber();
+    return unwrapTimeout(rawTimeout);
+}
+
+std::pair<QString, JsOptError> unwrapMappingId(const QJSValue &target) noexcept
+{
+    if (target.isString()) {
+        const auto mappingId = target.toString();
+        if (!mappingId.isEmpty()) {
+            return { mappingId, std::nullopt };
+        }
+    }
+    return { {},
+             QCoreApplication::translate("JsBridge", "Expected a non-empty mapping id string") };
+}
+
+// ---------------------------------------------------------------------------
+// ActionRunner
+// ---------------------------------------------------------------------------
+
+QJSValue ActionRunner::run(ScriptRunner &runner, const CallSpec &spec, const QJSValue &target,
+                           const QJSValueList &extraArgs, const QJSValue &timeoutArg,
+                           const ParamsBuilder &buildParams, const ResultMapper &mapResult) noexcept
+{
+    // Spec invariant: Custom shape <=> mapper supplied. The mapper is only
+    // consulted when resultShape == Custom; carrying one for None/TargetRef
+    // would be dead weight, and missing one for Custom would crash on use.
+    Q_ASSERT((spec.resultShape == ResultShape::Custom) == static_cast<bool>(mapResult));
+
+    // A method whose spec says NotAccepted should never receive a defined
+    // timeoutArg from its JsBridge stub - this catches a wiring mistake at
+    // the call site rather than letting it slip past as a usage error.
+    Q_ASSERT(spec.timeoutPolicy != TimeoutPolicy::NotAccepted || !argPassed(timeoutArg));
+
+    QElapsedTimer timer;
+    timer.start();
+
+    JsOptError error;
+    auto timeoutMs = runner.defaultTimeoutMs_;
+
+    // (1) Optional trailing timeout
+    if (spec.timeoutPolicy == TimeoutPolicy::Accepted && argPassed(timeoutArg)) {
+        if (!timeoutArg.isNumber()) {
+            error = getApiUsageError();
+        }
+        else {
+            auto unwrapRes = unwrapJsTimeout(timeoutArg);
+            timeoutMs = unwrapRes.first;
+            error = std::move(unwrapRes.second);
+        }
+    }
+
+    // (2) Target resolution
+    ScriptRunner::ResolvedTarget resolvedTarget;
+    if (!error.has_value()) {
+        const auto isChained = spec.targetSource == TargetSource::TargetRefOrMapping
+                               && target.isObject()
+                               && target.property(QLatin1String(kTargetRefMark)).toBool();
+
+        if (isChained) {
+            auto unwrapRes = unwrapHandleId(target);
+            if (unwrapRes.second.has_value()) {
+                error = std::move(unwrapRes.second);
+            }
+            else {
+                Q_ASSERT(unwrapRes.first != 0);
+                const auto targetPath = target.property(QLatin1String(kTargetPathMark)).toString();
+                const auto mappingId
+                    = target.property(QLatin1String(kTargetMappingIdMark)).toString();
+                auto resolveRes = runner.resolveExplicitTarget(
+                    unwrapRes.first, targetPath,
+                    mappingId.isEmpty() ? std::nullopt : std::optional<QString>(mappingId));
+                resolvedTarget = std::move(resolveRes.first);
+                error = std::move(resolveRes.second);
+            }
+        }
+        else {
+            auto mappingRes = unwrapMappingId(target);
+            if (mappingRes.second.has_value()) {
+                error = std::move(mappingRes.second);
+            }
+            else {
+                auto resolveRes = runner.resolveCurrentTarget(mappingRes.first);
+                resolvedTarget = std::move(resolveRes.first);
+                error = std::move(resolveRes.second);
+            }
+        }
+    }
+
+    // (3) Command-specific params
+    QJsonObject params;
+    if (!error.has_value() && buildParams) {
+        error = buildParams(extraArgs, params);
+    }
+
+    // (4) IPC round-trip + result shaping
+    QJSValue result(QJSValue::UndefinedValue);
+    if (!error.has_value()) {
+        auto requestRes = runner.sendPlaybackRequest(resolvedTarget, spec.command,
+                                                     std::move(params), timeoutMs);
+        const auto reply = requestRes.first;
+        error = std::move(requestRes.second);
+
+        if (!error.has_value()) {
+            switch (spec.resultShape) {
+            case ResultShape::None:
+                break;
+            case ResultShape::TargetRef: {
+                auto obj = runner.engine_.newObject();
+                obj.setProperty(QLatin1String(kTargetRefMark), true);
+                obj.setProperty(QLatin1String(kTargetHandleMark),
+                                QString::number(resolvedTarget.handleId));
+                obj.setProperty(QLatin1String(kTargetPathMark), resolvedTarget.targetPath);
+                if (!resolvedTarget.mappingId.isEmpty()) {
+                    obj.setProperty(QLatin1String(kTargetMappingIdMark), resolvedTarget.mappingId);
+                }
+                result = obj;
+                break;
+            }
+            case ResultShape::Custom:
+                result = mapResult(reply.result, runner.engine_);
+                break;
+            default:
+                Q_UNREACHABLE();
+            }
+        }
+    }
+
+    // (5) StepReport
+    ScriptRunner::StepReport step;
+    step.success = !error.has_value();
+    step.elapsedMs = timer.elapsed();
+    step.apiName = QString::fromLatin1(ipc::playback::commandName(spec.command));
+    if (!resolvedTarget.appId.isEmpty()) {
+        step.appId = resolvedTarget.appId;
+    }
+    if (!resolvedTarget.mappingId.isEmpty()) {
+        step.mappingId = resolvedTarget.mappingId;
+    }
+    step.error = std::move(error);
+    runner.handleStep(step);
+
+    return result;
+}
+} // namespace qtiva::playback

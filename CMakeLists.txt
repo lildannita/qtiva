@@ -67,6 +67,7 @@ set(qtiva_HEADERS
     src/common/change_type.hpp
     src/utils/result.hpp
     src/record/Style.hpp
+    src/playback/ActionRunner.hpp
     src/playback/PlaybackController.hpp
     src/playback/PlaybackError.hpp
     src/playback/ScriptRunner.hpp
@@ -81,6 +82,7 @@ set(qtiva_SOURCES
     src/record/RunningAppRow.cpp
     src/record/VerificationsPanel.cpp
     src/record/CommentsPanel.cpp
+    src/playback/ActionRunner.cpp
     src/playback/PlaybackController.cpp
     src/playback/ScriptRunner.cpp
     src/playback/JsBridge.cpp
