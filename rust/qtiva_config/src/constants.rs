@@ -47,13 +47,13 @@ pub enum TextIndexBehavior {
 impl TextIndexBehavior {
     fn parse(s: &str) -> Result<Self, ConfigError> {
         match s {
-            "only_index" => Ok(Self::OnlyIndex),
-            "only_text" => Ok(Self::OnlyText),
-            "text_index" => Ok(Self::TextIndex),
+            "OnlyIndex" => Ok(Self::OnlyIndex),
+            "OnlyText" => Ok(Self::OnlyText),
+            "TextIndex" => Ok(Self::TextIndex),
             _ => Err(ConfigError::InvalidFieldValue {
                 field: "text_index_behavior".into(),
                 value: s.into(),
-                expected: "only_index, only_text, or text_index".into(),
+                expected: "OnlyIndex, OnlyText, or TextIndex".into(),
             }),
         }
     }
@@ -87,15 +87,15 @@ mod tests {
     #[test]
     fn text_index_behavior_parse() {
         assert_eq!(
-            TextIndexBehavior::parse("only_index").unwrap(),
+            TextIndexBehavior::parse("OnlyIndex").unwrap(),
             TextIndexBehavior::OnlyIndex
         );
         assert_eq!(
-            TextIndexBehavior::parse("only_text").unwrap(),
+            TextIndexBehavior::parse("OnlyText").unwrap(),
             TextIndexBehavior::OnlyText
         );
         assert_eq!(
-            TextIndexBehavior::parse("text_index").unwrap(),
+            TextIndexBehavior::parse("TextIndex").unwrap(),
             TextIndexBehavior::TextIndex
         );
         assert!(TextIndexBehavior::parse("invalid").is_err());

@@ -14,7 +14,7 @@ record:
   output_dir: ./scripts
   script_template: "test_{date}_{index:03}.js"
   indent_width: 4
-  text_index_behavior: only_index
+  text_index_behavior: OnlyIndex
   generate_cycles: false
   cycle_min_count: 3
   profiles:
