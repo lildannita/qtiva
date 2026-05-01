@@ -19,7 +19,12 @@ int main(int argc, char *argv[])
     QVector<QString> args;
     args.reserve(argc - 1);
     for (int i = 1; i < argc; i++) {
-        args.push_back(QString::fromLocal8Bit(argv[i]));
+        auto arg = QString::fromLocal8Bit(argv[i]);
+        // Added by Qt Creator / QML debugger in debug mode
+        if (arg.startsWith(QStringLiteral("-qmljsdebugger="))) {
+            continue;
+        }
+        args.push_back(std::move(arg));
     }
 
     auto sessionRaw = qtiva::core::Session::init(std::move(args));
