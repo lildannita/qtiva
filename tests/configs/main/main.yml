@@ -1,0 +1,234 @@
+project: main
+
+env:
+  TEST_QT515_DIR: ${QTIVA_TEST_APPS_DIR}/qt-5.15.18
+  TEST_QT65_DIR: ${QTIVA_TEST_APPS_DIR}/qt-6.5.8
+  TEST_QT68_DIR: ${QTIVA_TEST_APPS_DIR}/qt-6.8.3
+
+  TEST_QT515_ANDROID: ${QTIVA_TEST_QT_DIR}/Qt-5.15.18-Android/lib/
+  TEST_QT65_ANDROID: ${QTIVA_TEST_QT_DIR}/Qt-6.5.8-Android-x86_64/lib/
+  TEST_QT68_ANDROID: ${QTIVA_TEST_QT_DIR}/Qt-6.8.3-Android-x86_64/lib/
+  TEST_QT65_EMULATOR_ANDROID: ${QTIVA_TEST_QT_DIR}/Qt-6.5.8-Android-arm64-v8a/lib/
+  TEST_QT68_EMULATOR_ANDROID: ${QTIVA_TEST_QT_DIR}/Qt-6.8.3-Android-arm64-v8a/lib/
+  
+apps:
+  # ========== Qt 5.15 ==========
+
+  # => no Qt
+  no_qt_app_515:
+    mapping: /tmp/should_not_be_created.yml
+    profiles:
+      linux:
+        path: ${TEST_QT515_DIR}/linux-x86_64/bin/no_qt_app
+      macos:
+        path: ${TEST_QT515_DIR}/macos-arm64/bin/no_qt_app
+
+  # => simple
+  qtquick_app_515:
+    mapping: mappings/qtquick_515_mapping.yml
+    profiles:
+      linux:
+        path: ${TEST_QT515_DIR}/linux-x86_64/bin/qtquick_app
+      macos:
+        path: ${TEST_QT515_DIR}/macos-arm64/bin/qtquick_app
+      android:
+        apk: ${TEST_QT515_DIR}/android-arm64-v8a/apk/qtquick_app.apk
+        qt_libs: ${TEST_QT515_ANDROID}
+      android-emulator:
+        apk: ${TEST_QT515_DIR}/android-x86_64/apk/qtquick_app.apk
+        qt_libs: ${TEST_QT515_ANDROID}
+
+  qtwidgets_app_515:
+    mapping: mappings/qtwidgets_515_mapping.yml
+    profiles:
+      linux:
+        path: ${TEST_QT515_DIR}/linux-x86_64/bin/qtwidgets_app
+      macos:
+        path: ${TEST_QT515_DIR}/macos-arm64/bin/qtwidgets_app
+      android:
+        apk: ${TEST_QT515_DIR}/android-arm64-v8a/apk/qtwidgets_app.apk
+        qt_libs: ${TEST_QT515_ANDROID}
+      android-emulator:
+        apk: ${TEST_QT515_DIR}/android-x86_64/apk/qtwidgets_app.apk
+        qt_libs: ${TEST_QT515_ANDROID}
+
+  # => full
+  qtquick_full_app_515:
+    mapping: mappings/qtquick_full_515_mapping.yml
+    profiles:
+      linux:
+        path: ${TEST_QT515_DIR}/linux-x86_64/bin/qtquick_full_app
+      macos:
+        path: ${TEST_QT515_DIR}/macos-arm64/bin/qtquick_full_app
+      android:
+        apk: ${TEST_QT515_DIR}/android-arm64-v8a/apk/qtquick_full_app.apk
+        qt_libs: ${TEST_QT515_ANDROID}
+      android-emulator:
+        apk: ${TEST_QT515_DIR}/android-x86_64/apk/qtquick_full_app.apk
+        qt_libs: ${TEST_QT515_ANDROID}
+
+  qtwidgets_full_app_515:
+    mapping: mappings/qtwidgets_full_515_mapping.yml
+    profiles:
+      linux:
+        path: ${TEST_QT515_DIR}/linux-x86_64/bin/qtwidgets_full_app
+      macos:
+        path: ${TEST_QT515_DIR}/macos-arm64/bin/qtwidgets_full_app
+      android:
+        apk: ${TEST_QT515_DIR}/android-arm64-v8a/apk/qtwidgets_full_app.apk
+        qt_libs: ${TEST_QT515_ANDROID}
+      android-emulator:
+        apk: ${TEST_QT515_DIR}/android-x86_64/apk/qtwidgets_full_app.apk
+        qt_libs: ${TEST_QT515_ANDROID}
+
+
+  # ========== Qt 6.5 ==========
+
+  # => no Qt
+  no_qt_app_65:
+    mapping: /tmp/should_not_be_created.yml
+    profiles:
+      linux:
+        path: ${TEST_QT65_DIR}/linux-x86_64/bin/no_qt_app
+      macos:
+        path: ${TEST_QT65_DIR}/macos-arm64/bin/no_qt_app
+
+  # => simple
+  qtquick_app_65:
+    mapping: mappings/qtquick_65_mapping.yml
+    profiles:
+      linux:
+        path: ${TEST_QT65_DIR}/linux-x86_64/bin/qtquick_app
+      macos:
+        path: ${TEST_QT65_DIR}/macos-arm64/bin/qtquick_app
+      android:
+        apk: ${TEST_QT65_DIR}/android-arm64-v8a/apk/qtquick_app.apk
+        qt_libs: ${TEST_QT65_ANDROID}
+      android-emulator:
+        apk: ${TEST_QT65_DIR}/android-x86_64/apk/qtquick_app.apk
+        qt_libs: ${TEST_QT65_EMULATOR_ANDROID}
+
+  qtwidgets_app_65:
+    mapping: mappings/qtwidgets_65_mapping.yml
+    profiles:
+      linux:
+        path: ${TEST_QT65_DIR}/linux-x86_64/bin/qtwidgets_app
+      macos:
+        path: ${TEST_QT65_DIR}/macos-arm64/bin/qtwidgets_app
+      android:
+        apk: ${TEST_QT65_DIR}/android-arm64-v8a/apk/qtwidgets_app.apk
+        qt_libs: ${TEST_QT65_ANDROID}
+      android-emulator:
+        apk: ${TEST_QT65_DIR}/android-x86_64/apk/qtwidgets_app.apk
+        qt_libs: ${TEST_QT65_EMULATOR_ANDROID}
+
+  # => full
+  qtquick_full_app_65:
+    mapping: mappings/qtquick_full_65_mapping.yml
+    profiles:
+      linux:
+        path: ${TEST_QT65_DIR}/linux-x86_64/bin/qtquick_full_app
+      macos:
+        path: ${TEST_QT65_DIR}/macos-arm64/bin/qtquick_full_app
+      android:
+        apk: ${TEST_QT65_DIR}/android-arm64-v8a/apk/qtquick_full_app.apk
+        qt_libs: ${TEST_QT65_ANDROID}
+      android-emulator:
+        apk: ${TEST_QT65_DIR}/android-x86_64/apk/qtquick_full_app.apk
+        qt_libs: ${TEST_QT65_EMULATOR_ANDROID}
+
+  qtwidgets_full_app_65:
+    mapping: mappings/qtwidgets_full_65_mapping.yml
+    profiles:
+      linux:
+        path: ${TEST_QT65_DIR}/linux-x86_64/bin/qtwidgets_full_app
+      macos:
+        path: ${TEST_QT65_DIR}/macos-arm64/bin/qtwidgets_full_app
+      android:
+        apk: ${TEST_QT65_DIR}/android-arm64-v8a/apk/qtwidgets_full_app.apk
+        qt_libs: ${TEST_QT65_ANDROID}
+      android-emulator:
+        apk: ${TEST_QT65_DIR}/android-x86_64/apk/qtwidgets_full_app.apk
+        qt_libs: ${TEST_QT65_EMULATOR_ANDROID}
+
+
+  # ========== Qt 6.8 ==========
+
+  # => no Qt
+  no_qt_app_68:
+    mapping: /tmp/should_not_be_created.yml
+    profiles:
+      linux:
+        path: ${TEST_QT68_DIR}/linux-x86_64/bin/no_qt_app
+      macos:
+        path: ${TEST_QT68_DIR}/macos-arm64/bin/no_qt_app
+
+  # => simple
+  qtquick_app_68:
+    mapping: mappings/qtquick_68_mapping.yml
+    profiles:
+      linux:
+        path: ${TEST_QT68_DIR}/linux-x86_64/bin/qtquick_app
+      macos:
+        path: ${TEST_QT68_DIR}/macos-arm64/bin/qtquick_app
+      android:
+        apk: ${TEST_QT68_DIR}/android-arm64-v8a/apk/qtquick_app.apk
+        qt_libs: ${TEST_QT68_ANDROID}
+      android-emulator:
+        apk: ${TEST_QT68_DIR}/android-x86_64/apk/qtquick_app.apk
+        qt_libs: ${TEST_QT68_EMULATOR_ANDROID}
+
+  qtwidgets_app_68:
+    mapping: mappings/qtwidgets_68_mapping.yml
+    profiles:
+      linux:
+        path: ${TEST_QT68_DIR}/linux-x86_64/bin/qtwidgets_app
+      macos:
+        path: ${TEST_QT68_DIR}/macos-arm64/bin/qtwidgets_app
+      android:
+        apk: ${TEST_QT68_DIR}/android-arm64-v8a/apk/qtwidgets_app.apk
+        qt_libs: ${TEST_QT68_ANDROID}
+      android-emulator:
+        apk: ${TEST_QT68_DIR}/android-x86_64/apk/qtwidgets_app.apk
+        qt_libs: ${TEST_QT68_EMULATOR_ANDROID}
+
+  # => full
+  qtquick_full_app_68:
+    mapping: mappings/qtquick_full_68_mapping.yml
+    profiles:
+      linux:
+        path: ${TEST_QT68_DIR}/linux-x86_64/bin/qtquick_full_app
+      macos:
+        path: ${TEST_QT68_DIR}/macos-arm64/bin/qtquick_full_app
+      android:
+        apk: ${TEST_QT68_DIR}/android-arm64-v8a/apk/qtquick_full_app.apk
+        qt_libs: ${TEST_QT68_ANDROID}
+      android-emulator:
+        apk: ${TEST_QT68_DIR}/android-x86_64/apk/qtquick_full_app.apk
+        qt_libs: ${TEST_QT68_EMULATOR_ANDROID}
+
+  qtwidgets_full_app_68:
+    mapping: mappings/qtwidgets_full_68_mapping.yml
+    profiles:
+      linux:
+        path: ${TEST_QT68_DIR}/linux-x86_64/bin/qtwidgets_full_app
+      macos:
+        path: ${TEST_QT68_DIR}/macos-arm64/bin/qtwidgets_full_app
+      android:
+        apk: ${TEST_QT68_DIR}/android-arm64-v8a/apk/qtwidgets_full_app.apk
+        qt_libs: ${TEST_QT68_ANDROID}
+      android-emulator:
+        apk: ${TEST_QT68_DIR}/android-x86_64/apk/qtwidgets_full_app.apk
+        qt_libs: ${TEST_QT68_EMULATOR_ANDROID}
+
+record:
+  output_dir: scripts
+  script_template: "test_{index:03}.js"
+  indent_width: 4
+  text_index_behavior: TextIndex
+  generate_cycles: true
+  cycle_min_count: 3
+
+playback:
+  show_app_log: true
+  show_elapsed: true
