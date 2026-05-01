@@ -67,7 +67,9 @@ else()
 endif()
 
 add_subdirectory(qtwidgets_app)
+add_subdirectory(qtwidgets_full_app)
 add_subdirectory(qtquick_app)
+add_subdirectory(qtquick_full_app)
 
 # no_qt_app - desktop only (plain C++ executable, no sense on Android)
 if(NOT ANDROID)
