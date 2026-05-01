@@ -4,6 +4,8 @@
 #include <QElapsedTimer>
 #include <QLatin1String>
 
+#include "common/change_type.hpp"
+
 namespace qtiva::playback {
 bool argPassed(const QJSValue &arg) noexcept
 {
@@ -71,7 +73,7 @@ std::pair<int, JsOptError> unwrapMouseButton(const QJSValue &raw) noexcept
         return { 0, getApiUsageError() };
     }
     const auto value = raw.toInt();
-    static constexpr int kAllowed[] = {
+    static constexpr std::array<int, 6> kAllowed = {
         Qt::NoButton,     Qt::LeftButton, Qt::RightButton,
         Qt::MiddleButton, Qt::BackButton, Qt::ForwardButton,
     };
@@ -81,6 +83,44 @@ std::pair<int, JsOptError> unwrapMouseButton(const QJSValue &raw) noexcept
         }
     }
     return { 0, QCoreApplication::translate("JsBridge", "Invalid mouse button value") };
+}
+
+std::pair<QString, JsOptError> unwrapString(const QJSValue &raw, bool nonEmpty) noexcept
+{
+    if (!argPassed(raw) || !raw.isString()) {
+        return { {}, getApiUsageError() };
+    }
+    auto value = raw.toString();
+    if (nonEmpty && value.isEmpty()) {
+        return { {}, getApiUsageError() };
+    }
+    return { value, std::nullopt };
+}
+
+std::pair<int, JsOptError> unwrapChangeType(const QJSValue &raw) noexcept
+{
+    if (!argPassed(raw) || !raw.isNumber()) {
+        return { 0, getApiUsageError() };
+    }
+    const auto value = raw.toInt();
+    static constexpr std::array<int, 10> kAllowed = {
+        int(common::ChangeType::Up),
+        int(common::ChangeType::DblUp),
+        int(common::ChangeType::Down),
+        int(common::ChangeType::DblDown),
+        int(common::ChangeType::SingleStepAdd),
+        int(common::ChangeType::SingleStepSub),
+        int(common::ChangeType::PageStepAdd),
+        int(common::ChangeType::PageStepSub),
+        int(common::ChangeType::ToMinimum),
+        int(common::ChangeType::ToMaximum),
+    };
+    for (auto allowed : kAllowed) {
+        if (value == allowed) {
+            return { value, std::nullopt };
+        }
+    }
+    return { 0, QCoreApplication::translate("JsBridge", "Invalid change type value") };
 }
 
 // ---------------------------------------------------------------------------

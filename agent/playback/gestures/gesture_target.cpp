@@ -5,16 +5,52 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRectF>
+#include <QStringLiteral>
 #include <QWidget>
 #include <QWindow>
 
+namespace {
+// Common "object -> (widget) OR (QQuickItem + window)" classification
+void classifyTarget(QObject *object,
+                    qtiva::agent::playback::gestures::TargetResolutionBase &resolution,
+                    qtiva::agent::playback::gestures::ResolvedTargetBase &target)
+{
+    if (object == nullptr) {
+        resolution.errorCode = qtiva::ipc::playback::Error::InternalError;
+        resolution.diagnostic = QStringLiteral("null object passed to gesture target resolver");
+        return;
+    }
+    target.object = object;
+
+    if (auto *widget = qobject_cast<QWidget *>(object)) {
+        target.isWidget = true;
+        target.widget = widget;
+        return;
+    }
+
+    // TODO: maybe better `if inherits("QQuickItem") + static_cast<QQuickItem *>`?
+    if (auto *item = qobject_cast<QQuickItem *>(object)) {
+        target.isWidget = false;
+        target.quickItem = item;
+        // Window may legitimately be null while the item is detached from
+        // the scene. Don't error here - hand the missing-window case off
+        // to the caller, who decides whether to insist on visibility.
+        target.window = item->window();
+        return;
+    }
+
+    resolution.errorCode = qtiva::ipc::playback::Error::UnsupportedObject;
+    resolution.objectClass = QString::fromUtf8(object->metaObject()->className());
+}
+} // namespace
+
 namespace qtiva::agent::playback::gestures {
-bool ResolvedTarget::isWidgetValid() const noexcept
+bool ResolvedTargetBase::isWidgetValid() const noexcept
 {
     return isWidget && !widget.isNull();
 }
 
-bool ResolvedTarget::isWindowValid() const noexcept
+bool ResolvedTargetBase::isWindowValid() const noexcept
 {
     return !isWidget && !window.isNull();
 }
@@ -22,15 +58,14 @@ bool ResolvedTarget::isWindowValid() const noexcept
 TargetResolution resolveGestureTarget(QObject *object, std::optional<QPoint> explicitLocal) noexcept
 {
     TargetResolution out;
-    if (object == nullptr) {
-        out.errorCode = qtiva::ipc::playback::Error::InternalError;
-        out.diagnostic = QStringLiteral("null object passed to resolveGestureTarget");
+    classifyTarget(object, out, out.target);
+    if (!out.ok()) {
         return out;
     }
 
-    out.target.object = object;
-
-    if (auto *widget = qobject_cast<QWidget *>(object)) {
+    // Target is widget
+    if (out.target.isWidget) {
+        auto *widget = out.target.widget.data();
         auto *top = widget->window();
         if (top == nullptr || !top->isVisible()) {
             // The window not being shown is a transient state - caller
@@ -47,38 +82,58 @@ TargetResolution resolveGestureTarget(QObject *object, std::optional<QPoint> exp
             out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
             return out;
         }
-        out.target.isWidget = true;
-        out.target.widget = widget;
         out.target.size = QSize(width, height);
         out.target.localPos = explicitLocal.value_or(QPoint(width / 2, height / 2));
     }
-    // TODO: maybe better `if inherits("QQuickItem") + static_cast<QQuickItem *>`?
-    else if (auto *item = qobject_cast<QQuickItem *>(object)) {
-        auto *win = item->window();
+    // Target is item
+    else {
+        auto *win = out.target.window.data();
         if (win == nullptr || !win->isVisible()) {
             out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
             return out;
         }
+
+        auto *item = out.target.quickItem.data();
         const auto rect = item->boundingRect();
         if (rect.width() <= 0.0 || rect.height() <= 0.0) {
             out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
             return out;
         }
         // Centre of the item in item-local coords, unless the caller
-        // specified an explicit offset. Then translate to window-local
+        // specified an explicit offset. Then translate to window-local.
         const auto itemCenter = explicitLocal.has_value()
                                     ? QPointF(*explicitLocal)
                                     : QPointF(rect.width() / 2.0, rect.height() / 2.0);
         const auto scenePos = item->mapToScene(itemCenter);
-
-        out.target.isWidget = false;
-        out.target.window = win;
         out.target.size = rect.size().toSize();
         out.target.localPos = scenePos.toPoint();
     }
-    else {
-        out.errorCode = qtiva::ipc::playback::Error::UnsupportedObject;
-        out.objectClass = QString::fromUtf8(object->metaObject()->className());
+
+    return out;
+}
+
+KbdTargetResolution resolveKbdTarget(QObject *object) noexcept
+{
+    KbdTargetResolution out;
+    classifyTarget(object, out, out.target);
+    if (!out.ok()) {
+        return out;
+    }
+
+    // Keyboard precondition: the target's window must be realised and
+    // visible. We deliberately skip the size > 0 check that the mouse
+    // resolver enforces - keyboard input doesn't depend on a hit area.
+
+    // Check for widget target
+    if (out.target.isWidget) {
+        auto *top = out.target.widget->window();
+        if (top == nullptr || !top->isVisible()) {
+            out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
+        }
+    }
+    // Check for item target
+    else if (out.target.window.isNull() || !out.target.window->isVisible()) {
+        out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
     }
 
     return out;

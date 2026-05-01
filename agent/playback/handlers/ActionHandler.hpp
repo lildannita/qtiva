@@ -62,6 +62,14 @@ struct ActionOutcome {
     {
     }
 
+    explicit ActionOutcome(gestures::Inner &&inner) noexcept
+        : errorCode(inner.errorCode)
+        , objectClass(std::move(inner.objectClass))
+        , missingProperty(std::move(inner.missingProperty))
+        , diagnostic(std::move(inner.diagnostic))
+    {
+    }
+
     bool ok() const noexcept
     {
         return errorCode == qtiva::ipc::playback::Error::None;

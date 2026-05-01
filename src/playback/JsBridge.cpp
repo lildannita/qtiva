@@ -343,6 +343,136 @@ void JsBridge::touchDblClick(const QJSValue &target, const QJSValue &x, const QJ
     ActionRunner::run(runner_, spec, target, { x, y }, QJSValue(), buildParams, {});
 }
 
+void JsBridge::setText(const QJSValue &target, const QJSValue &text) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::SetText,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams
+        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
+        Q_ASSERT(args.size() == 1);
+        auto unwrapRes = unwrapString(args.at(0), /*nonEmpty=*/false);
+        if (unwrapRes.second.has_value()) {
+            return unwrapRes.second;
+        }
+        out.insert(QLatin1String(ipc::playback::key::kText), unwrapRes.first);
+        return std::nullopt;
+    };
+    ActionRunner::run(runner_, spec, target, { text }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::typeText(const QJSValue &target, const QJSValue &text) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::TypeText,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams
+        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
+        Q_ASSERT(args.size() == 1);
+        auto unwrapRes = unwrapString(args.at(0), /*nonEmpty=*/false);
+        if (unwrapRes.second.has_value()) {
+            return unwrapRes.second;
+        }
+        out.insert(QLatin1String(ipc::playback::key::kText), unwrapRes.first);
+        return std::nullopt;
+    };
+    ActionRunner::run(runner_, spec, target, { text }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::keyEvent(const QJSValue &target, const QJSValue &key) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::KeyEvent,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams
+        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
+        Q_ASSERT(args.size() == 1);
+        auto unwrapRes = unwrapString(args.at(0), /*nonEmpty=*/true);
+        if (unwrapRes.second.has_value()) {
+            return unwrapRes.second;
+        }
+        out.insert(QLatin1String(ipc::playback::key::kKey), unwrapRes.first);
+        return std::nullopt;
+    };
+    ActionRunner::run(runner_, spec, target, { key }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::setValue(const QJSValue &target, const QJSValue &value,
+                        const QJSValue &second) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::SetValue,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams
+        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
+        Q_ASSERT(args.size() == 2);
+        const auto &val = args.at(0);
+        const auto &snd = args.at(1);
+
+        if (!argPassed(val)) {
+            return getApiUsageError();
+        }
+        // Number value: optional second value (range slider)
+        if (val.isNumber()) {
+            out.insert(QLatin1String(ipc::playback::key::kValue), val.toNumber());
+            if (argPassed(snd)) {
+                if (!snd.isNumber()) {
+                    return getApiUsageError();
+                }
+                out.insert(QLatin1String(ipc::playback::key::kSecondValue), snd.toNumber());
+            }
+            return std::nullopt;
+        }
+        // String value (date/time): second value is meaningless here.
+        if (val.isString()) {
+            if (argPassed(snd)) {
+                return getApiUsageError();
+            }
+            const auto s = val.toString();
+            if (s.isEmpty()) {
+                return getApiUsageError();
+            }
+            out.insert(QLatin1String(ipc::playback::key::kValue), s);
+            return std::nullopt;
+        }
+        return getApiUsageError();
+    };
+    ActionRunner::run(runner_, spec, target, { value, second }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::changeValue(const QJSValue &target, const QJSValue &changeType) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::ChangeValue,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams
+        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
+        Q_ASSERT(args.size() == 1);
+        auto unwrapRes = unwrapChangeType(args.at(0));
+        if (unwrapRes.second.has_value()) {
+            return unwrapRes.second;
+        }
+        out.insert(QLatin1String(ipc::playback::key::kChangeType), unwrapRes.first);
+        return std::nullopt;
+    };
+    ActionRunner::run(runner_, spec, target, { changeType }, QJSValue(), buildParams, {});
+}
+
 // ============================================================================
 // Tools API
 // ============================================================================

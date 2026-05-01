@@ -110,6 +110,11 @@ void ScriptRunner::registerApi() noexcept
         var mouseAreaPress = function(){ return __qtiva.mouseAreaPress.apply(__qtiva, arguments); };
         var touchClick = function(){ return __qtiva.touchClick.apply(__qtiva, arguments); };
         var touchDblClick = function(){ return __qtiva.touchDblClick.apply(__qtiva, arguments); };
+        var setText = function(){ return __qtiva.setText.apply(__qtiva, arguments); };
+        var typeText = function(){ return __qtiva.typeText.apply(__qtiva, arguments); };
+        var keyEvent = function(){ return __qtiva.keyEvent.apply(__qtiva, arguments); };
+        var setValue = function(){ return __qtiva.setValue.apply(__qtiva, arguments); };
+        var changeValue = function(){ return __qtiva.changeValue.apply(__qtiva, arguments); };
 
         var sleep = function(){ return __qtiva.sleep.apply(__qtiva, arguments); };
         var setDefaultTimeout = function(){ return __qtiva.setDefaultTimeout.apply(__qtiva, arguments); };

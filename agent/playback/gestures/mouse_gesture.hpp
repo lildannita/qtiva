@@ -5,7 +5,6 @@
 #include <optional>
 
 #include "gesture_result.hpp"
-#include "gesture_target.hpp"
 
 QT_BEGIN_NAMESPACE
 class QObject;

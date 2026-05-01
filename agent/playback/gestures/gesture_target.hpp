@@ -12,6 +12,7 @@ QT_BEGIN_NAMESPACE
 class QObject;
 class QWidget;
 class QWindow;
+class QQuickItem;
 QT_END_NAMESPACE
 
 namespace qtiva::agent::playback::gestures {
@@ -19,35 +20,36 @@ namespace qtiva::agent::playback::gestures {
 // Target resolution
 // ============================================================================
 
-/// Geometry/targeting info for a gesture (mouse or touch). One of two shapes:
+/// Common identification info shared by mouse / touch / keyboard gestures.
+/// One of two shapes after a successful resolve:
 ///
-///  - Widget variant (isWidget == true, widget != null):
-///      localPos is in widget-local coordinates (suitable for
-///      QTest::mouseClick(QWidget*, ..., localPos, ...)).
+///  - Widget mode (isWidget == true): widget points to the target QWidget.
+///  - Quick mode (isWidget == false): quickItem points to the target
+///    QQuickItem and window points to its enclosing QWindow.
 ///
-///  - Quick variant (isWidget == false, window != null):
-///      QQuickItem targets are always addressed via their enclosing QWindow;
-///      localPos is ALREADY mapped from item-local to window-local (via
-///      item->mapToScene(...)). That makes it directly usable with
-///      QTest::mouseClick(QWindow*, ..., localPos, ...).
-///
-/// size stores the source rect (widget rect / item boundingRect) - useful
-/// for gestures that need to place a release point far outside the target
-/// (e.g. mousePressReleaseOutside).
-struct ResolvedTarget {
+/// Pointers held as QPointer to survive AUT-side destruction races between
+/// resolution and the actual gesture call.
+struct ResolvedTargetBase {
     QPointer<QObject> object;
     bool isWidget = false;
     QPointer<QWidget> widget;
+    QPointer<QQuickItem> quickItem;
     QPointer<QWindow> window;
-    QPoint localPos;
-    QSize size;
 
     bool isWidgetValid() const noexcept;
     bool isWindowValid() const noexcept;
 };
+/// Mouse / touch resolved target: adds the hit-test geometry the gesture needs.
+///  - Widget mode: localPos is widget-local.
+///  - Quick mode: localPos has ALREADY been mapped from item-local to window-local.
+struct ResolvedTarget : ResolvedTargetBase {
+    QPoint localPos;
+    QSize size;
+};
+/// Keyboard resolved target.
+struct ResolvedKbdTarget : ResolvedTargetBase {};
 
-struct TargetResolution {
-    ResolvedTarget target;
+struct TargetResolutionBase {
     qtiva::ipc::playback::Error errorCode = qtiva::ipc::playback::Error::None;
     QString objectClass; // only for UnsupportedObject (names the class we couldn't handle)
     QString diagnostic; // for InternalError or other shapes with no structured field
@@ -57,10 +59,20 @@ struct TargetResolution {
         return errorCode == qtiva::ipc::playback::Error::None;
     }
 };
+struct TargetResolution : TargetResolutionBase {
+    ResolvedTarget target;
+};
+struct KbdTargetResolution : TargetResolutionBase {
+    ResolvedKbdTarget target;
+};
 
+/// Mouse / touch resolver.
 /// GUI thread only!
 TargetResolution resolveGestureTarget(QObject *object,
                                       std::optional<QPoint> explicitLocal = std::nullopt) noexcept;
+/// Keyboard resolver.
+/// GUI thread only!
+KbdTargetResolution resolveKbdTarget(QObject *object) noexcept;
 
 // ============================================================================
 // Window projection

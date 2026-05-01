@@ -5,6 +5,7 @@
 #include <QWindow>
 #include <QtTest/QTest>
 
+#include "gesture_target.hpp"
 #include "common/ipc_playback_protocol.hpp"
 
 namespace {
@@ -21,9 +22,7 @@ void runMouseOperation(const MouseOperation op, QObject *object, Qt::MouseButton
 {
     auto resolution = resolveGestureTarget(object, localPos);
     if (!resolution.ok()) {
-        inner.errorCode = resolution.errorCode;
-        inner.objectClass = resolution.objectClass;
-        inner.diagnostic = resolution.diagnostic;
+        inner.fromResolution(std::move(resolution));
         return;
     }
 

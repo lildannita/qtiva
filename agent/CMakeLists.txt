@@ -147,10 +147,14 @@ set(agent_HEADERS
     playback/handlers/MouseHandlers.hpp
     playback/handlers/MouseAreaHandlers.hpp
     playback/handlers/TouchHandlers.hpp
+    playback/handlers/KeyHandlers.hpp
+    playback/handlers/TextHandlers.hpp
+    playback/handlers/ValueHandlers.hpp
     playback/gestures/gesture_result.hpp
     playback/gestures/gesture_target.hpp
     playback/gestures/mouse_gesture.hpp
     playback/gestures/touch_gesture.hpp
+    playback/gestures/keyboard_gesture.hpp
 )
 set(agent_SOURCES
     utils/object_path.cpp
@@ -184,10 +188,14 @@ set(agent_SOURCES
     playback/handlers/MouseHandlers.cpp
     playback/handlers/MouseAreaHandlers.cpp
     playback/handlers/TouchHandlers.cpp
+    playback/handlers/KeyHandlers.cpp
+    playback/handlers/TextHandlers.cpp
+    playback/handlers/ValueHandlers.cpp
     playback/gestures/gesture_result.cpp
     playback/gestures/gesture_target.cpp
     playback/gestures/mouse_gesture.cpp
     playback/gestures/touch_gesture.cpp
+    playback/gestures/keyboard_gesture.cpp
 )
 if(_PLATFORM STREQUAL "android")
     list(APPEND agent_MOC_HEADERS

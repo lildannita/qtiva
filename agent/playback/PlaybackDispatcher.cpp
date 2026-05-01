@@ -15,6 +15,9 @@
 #include "handlers/MouseAreaHandlers.hpp"
 #include "handlers/MouseHandlers.hpp"
 #include "handlers/TouchHandlers.hpp"
+#include "handlers/KeyHandlers.hpp"
+#include "handlers/TextHandlers.hpp"
+#include "handlers/ValueHandlers.hpp"
 #include "handlers/WaitForHandlers.hpp"
 #include "utils/object_path.hpp"
 
@@ -69,6 +72,11 @@ PlaybackDispatcher::PlaybackDispatcher(GuiBridge *guiBridge, QObject *parent) no
     handlers_.insert(Command::MouseAreaPress, new handlers::MouseAreaPressHandler);
     handlers_.insert(Command::MouseAreaClick, new handlers::MouseAreaClickHandler);
     handlers_.insert(Command::MouseAreaDblClick, new handlers::MouseAreaDblClickHandler);
+    handlers_.insert(Command::SetText, new handlers::SetTextHandler);
+    handlers_.insert(Command::TypeText, new handlers::TypeTextHandler);
+    handlers_.insert(Command::KeyEvent, new handlers::KeyEventHandler);
+    handlers_.insert(Command::SetValue, new handlers::SetValueHandler);
+    handlers_.insert(Command::ChangeValue, new handlers::ChangeValueHandler);
 }
 
 PlaybackDispatcher::~PlaybackDispatcher() noexcept

@@ -33,16 +33,14 @@ void runSingleTapOperation(QObject *object, std::optional<QPoint> localPos, Inne
     using namespace qtiva::ipc::playback;
     auto resolution = resolveGestureTarget(object, localPos);
     if (!resolution.ok()) {
-        inner.errorCode = resolution.errorCode;
-        inner.objectClass = resolution.objectClass;
-        inner.diagnostic = resolution.diagnostic;
+        inner.fromResolution(std::move(resolution));
         return;
     }
 
     auto projection = projectToWindow(resolution.target);
     if (!projection.ok()) {
         inner.errorCode = projection.errorCode;
-        inner.diagnostic = projection.diagnostic;
+        inner.diagnostic = std::move(projection.diagnostic);
         return;
     }
 

@@ -86,6 +86,7 @@ enum class Command : int {
     SetSelection = 32,
     ClearSelection = 33,
     SetDelayProgress = 34,
+    TypeText = 35,
 };
 
 /// QHash<Command, ...> support.
@@ -102,8 +103,7 @@ inline int commandToWire(Command c) noexcept
 
 inline Command wireToCommand(int v) noexcept
 {
-    if (v >= static_cast<int>(Command::Unknown)
-        && v <= static_cast<int>(Command::SetDelayProgress)) {
+    if (v >= static_cast<int>(Command::Unknown) && v <= static_cast<int>(Command::TypeText)) {
         return static_cast<Command>(v);
     }
     Q_UNREACHABLE();
@@ -180,6 +180,8 @@ inline const char *commandName(Command c) noexcept
         return "clearSelection";
     case Command::SetDelayProgress:
         return "setDelayProgress";
+    case Command::TypeText:
+        return "typeText";
     case Command::Unknown:
         return "unknown";
     }
@@ -201,6 +203,7 @@ enum class Error : int {
     ActionFailed = 7,
     Timeout = 8,
     InternalError = 9,
+    UnsupportedEnum = 10,
 };
 
 inline int errorToWire(Error e) noexcept

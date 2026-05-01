@@ -19,6 +19,7 @@ const std::map<WidgetClass, std::pair<QLatin1String, std::size_t>> &widgetMetaMa
         // QCalendarView is the inner item-view owned by QCalendarWidget; its
         // depth is 2 because the click bubbles from a delegate through the
         // calendar view itself
+        // TODO: on Qt6 analyzer don't recognize QCalendarWidget
         { WidgetClass::Calendar, { QLatin1String("QCalendarView"), 2 } },
         { WidgetClass::ColumnViewGrip, { QLatin1String("QColumnViewGrip"), 1 } },
         { WidgetClass::Dialog, { QLatin1String("QDialog"), 1 } },
