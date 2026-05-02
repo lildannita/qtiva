@@ -34,7 +34,6 @@ ActionOutcome KeyEventHandler::perform(const ActionContext &ctx) noexcept
     const Qt::KeyboardModifiers mods
         = static_cast<Qt::KeyboardModifiers>(chord & Qt::KeyboardModifierMask);
 
-    return ActionOutcome(
-        gestures::keyClick(ctx.guiBridge, ctx.target, key, mods, ctx.guiTimeoutMs));
+    return gestures::keyClick(ctx.guiBridge, ctx.target, key, mods, ctx.guiTimeoutMs);
 }
 } // namespace qtiva::agent::playback::handlers

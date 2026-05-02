@@ -5,7 +5,7 @@
 
 namespace qtiva::agent::playback::handlers {
 void writeQuickProperty(QObject *target, const char *prop, const QVariant &value,
-                        gestures::Inner &inner) noexcept
+                        ActionOutcome &inner) noexcept
 {
     QQmlProperty qmlProp(target, QLatin1String(prop));
     if (!qmlProp.isValid() || !qmlProp.isWritable()) {

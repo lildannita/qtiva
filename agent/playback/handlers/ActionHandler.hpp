@@ -4,8 +4,7 @@
 #include <QJsonValue>
 #include <QString>
 
-#include "common/ipc_playback_protocol.hpp"
-#include "playback/gestures/gesture_result.hpp"
+#include "playback/ActionOutcome.hpp"
 
 QT_BEGIN_NAMESPACE
 class QObject;
@@ -47,44 +46,6 @@ struct ActionContext {
     /// readiness). Chosen so that a normal gesture completes well inside
     /// it and a gesture that opens a nested event loop is detected.
     int guiTimeoutMs = 1000;
-};
-
-/// Result of executing a handler's perform().
-struct ActionOutcome {
-    qtiva::ipc::playback::Error errorCode = qtiva::ipc::playback::Error::None;
-    QString objectClass;
-    QString missingProperty;
-    QString diagnostic;
-
-    // Set together with errorCode == VerificationFailed - carries the
-    // last observed property value and the user-supplied expected value
-    // so the daemon can build a precise localised message
-    QString actualValue;
-    QString expectedValue;
-
-    QJsonValue result;
-
-    ActionOutcome() = default;
-    explicit ActionOutcome(gestures::GestureResult &&gr) noexcept
-        : errorCode(gr.errorCode)
-        , objectClass(std::move(gr.objectClass))
-        , missingProperty(std::move(gr.missingProperty))
-        , diagnostic(std::move(gr.diagnostic))
-    {
-    }
-
-    explicit ActionOutcome(gestures::Inner &&inner) noexcept
-        : errorCode(inner.errorCode)
-        , objectClass(std::move(inner.objectClass))
-        , missingProperty(std::move(inner.missingProperty))
-        , diagnostic(std::move(inner.diagnostic))
-    {
-    }
-
-    bool ok() const noexcept
-    {
-        return errorCode == qtiva::ipc::playback::Error::None;
-    }
 };
 
 /// Base class for all playback action handlers

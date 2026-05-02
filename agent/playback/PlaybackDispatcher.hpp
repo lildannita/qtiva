@@ -56,7 +56,7 @@ private:
         // lifetime, so a raw pointer is safe here.
         handlers::ActionHandler *handler = nullptr;
         // Most recent "not ready, here's why" outcome from the handler's isReady
-        handlers::ActionOutcome lastSoftOutcome;
+        ActionOutcome lastSoftOutcome;
     };
 
     enum class AttemptKind {
@@ -97,7 +97,7 @@ private:
     void adjustPollTimer() noexcept;
 
     QJsonObject buildResult(const PendingRequest &request,
-                            const handlers::ActionOutcome &outcome) const noexcept;
+                            const ActionOutcome &outcome) const noexcept;
     QJsonObject buildTimeoutResult(const PendingRequest &request) const noexcept;
     QJsonObject buildEarlyErrorResult(const QString &requestId,
                                       qtiva::ipc::playback::Command command,

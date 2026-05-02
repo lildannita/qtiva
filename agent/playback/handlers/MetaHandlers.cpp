@@ -15,7 +15,7 @@
 namespace {
 bool resolveMetaProperty(const QObject *target, const QString &propertyName,
                          QMetaProperty &outProperty,
-                         qtiva::agent::playback::handlers::ActionOutcome *outcome) noexcept
+                         qtiva::agent::playback::ActionOutcome *outcome) noexcept
 {
     if (propertyName.isEmpty()) {
         if (outcome != nullptr) {

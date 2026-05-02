@@ -4,7 +4,7 @@
 #include <QString>
 #include <optional>
 
-#include "gesture_result.hpp"
+#include "playback/ActionOutcome.hpp"
 
 QT_BEGIN_NAMESPACE
 class QObject;
@@ -28,15 +28,15 @@ namespace qtiva::agent::playback::gestures {
 // (buttonClick, buttonDblClick, mouseAreaClick, ...) are thin wrappers
 // that add class checks then delegate here.
 
-GestureResult mouseClick(GuiBridge *bridge, QObject *object, Qt::MouseButton button,
+ActionOutcome mouseClick(GuiBridge *bridge, QObject *object, Qt::MouseButton button,
                          std::optional<QPoint> localPos, int timeoutMs) noexcept;
-GestureResult mouseDblClick(GuiBridge *bridge, QObject *object, Qt::MouseButton button,
+ActionOutcome mouseDblClick(GuiBridge *bridge, QObject *object, Qt::MouseButton button,
                             std::optional<QPoint> localPos, int timeoutMs) noexcept;
 // Press on target, release outside it (used by buttonPress/mouseAreaPress - Qt cancels the click if
 // release lands outside the pressed widget's hit-area).
-GestureResult mousePressReleaseOutside(GuiBridge *bridge, QObject *object, Qt::MouseButton button,
+ActionOutcome mousePressReleaseOutside(GuiBridge *bridge, QObject *object, Qt::MouseButton button,
                                        std::optional<QPoint> localPos, int timeoutMs) noexcept;
 
-GestureResult wheelEvent(GuiBridge *bridge, QObject *object, QPoint pixelDelta, QPoint angleDelta,
+ActionOutcome wheelEvent(GuiBridge *bridge, QObject *object, QPoint pixelDelta, QPoint angleDelta,
                          std::optional<QPoint> localPos, int timeoutMs) noexcept;
 } // namespace qtiva::agent::playback::gestures

@@ -38,8 +38,7 @@ namespace qtiva::agent::playback::handlers {
 ActionOutcome MouseClickHandler::perform(const ActionContext &ctx) noexcept
 {
     const auto p = readMouseParams(ctx.params);
-    return ActionOutcome(
-        gestures::mouseClick(ctx.guiBridge, ctx.target, p.button, p.pos, ctx.guiTimeoutMs));
+    return gestures::mouseClick(ctx.guiBridge, ctx.target, p.button, p.pos, ctx.guiTimeoutMs);
 }
 
 // ---------------------------------------------------------------------------
@@ -48,8 +47,7 @@ ActionOutcome MouseClickHandler::perform(const ActionContext &ctx) noexcept
 ActionOutcome MouseDblClickHandler::perform(const ActionContext &ctx) noexcept
 {
     const auto p = readMouseParams(ctx.params);
-    return ActionOutcome(
-        gestures::mouseDblClick(ctx.guiBridge, ctx.target, p.button, p.pos, ctx.guiTimeoutMs));
+    return gestures::mouseDblClick(ctx.guiBridge, ctx.target, p.button, p.pos, ctx.guiTimeoutMs);
 }
 
 // ---------------------------------------------------------------------------
@@ -62,7 +60,7 @@ ActionOutcome WheelEventHandler::perform(const ActionContext &ctx) noexcept
                             ctx.params.value(QLatin1String(key::kDeltaY)).toInt(0));
     const QPoint angleDelta(ctx.params.value(QLatin1String(key::kAngleDeltaX)).toInt(0),
                             ctx.params.value(QLatin1String(key::kAngleDeltaY)).toInt(0));
-    return ActionOutcome(gestures::wheelEvent(ctx.guiBridge, ctx.target, pixelDelta, angleDelta,
-                                              std::nullopt, ctx.guiTimeoutMs));
+    return gestures::wheelEvent(ctx.guiBridge, ctx.target, pixelDelta, angleDelta, std::nullopt,
+                                ctx.guiTimeoutMs);
 }
 } // namespace qtiva::agent::playback::handlers

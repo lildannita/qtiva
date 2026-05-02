@@ -4,7 +4,7 @@
 #include <QString>
 #include <optional>
 
-#include "gesture_result.hpp"
+#include "playback/ActionOutcome.hpp"
 
 QT_BEGIN_NAMESPACE
 class QObject;
@@ -29,8 +29,8 @@ namespace qtiva::agent::playback::gestures {
 //
 // These primitives are the shared low-level layer.
 
-GestureResult touchClick(GuiBridge *bridge, QObject *object, std::optional<QPoint> localPos,
+ActionOutcome touchClick(GuiBridge *bridge, QObject *object, std::optional<QPoint> localPos,
                          int timeoutMs) noexcept;
-GestureResult touchDblClick(GuiBridge *bridge, QObject *object, std::optional<QPoint> localPos,
+ActionOutcome touchDblClick(GuiBridge *bridge, QObject *object, std::optional<QPoint> localPos,
                             int timeoutMs) noexcept;
 } // namespace qtiva::agent::playback::gestures

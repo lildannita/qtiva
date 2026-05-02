@@ -23,13 +23,13 @@
 namespace {
 using namespace qtiva::agent::playback;
 
-void recordUnsupportedClass(QObject *target, gestures::Inner &inner) noexcept
+void recordUnsupportedClass(QObject *target, ActionOutcome &inner) noexcept
 {
     inner.errorCode = qtiva::ipc::playback::Error::UnsupportedObject;
     inner.objectClass = QString::fromUtf8(target->metaObject()->className());
 }
 
-void recordActionFailed(const QString &diagnostic, gestures::Inner &inner) noexcept
+void recordActionFailed(const QString &diagnostic, ActionOutcome &inner) noexcept
 {
     inner.errorCode = qtiva::ipc::playback::Error::ActionFailed;
     inner.diagnostic = diagnostic;
@@ -41,7 +41,7 @@ void recordActionFailed(const QString &diagnostic, gestures::Inner &inner) noexc
 
 // Plain QObject::setProperty wrapper for QtWidgets targets
 void writeWidgetProperty(QObject *target, const char *prop, const QVariant &value,
-                         gestures::Inner &inner) noexcept
+                         ActionOutcome &inner) noexcept
 {
     // Widgets don't have QML bindings or aliases, so the extra ceremony of QQmlProperty
     // would only pull in Qml dependency for no benefit here
@@ -57,7 +57,7 @@ void writeWidgetProperty(QObject *target, const char *prop, const QVariant &valu
 
 // Wraps QMetaObject::invokeMethod with explicit Qt::DirectConnection
 template <typename... Args>
-void invokeSlot(QObject *target, const char *slot, gestures::Inner &inner, Args &&...args) noexcept
+void invokeSlot(QObject *target, const char *slot, ActionOutcome &inner, Args &&...args) noexcept
 {
     // We are always on the GUI thread inside the dispatch lambda, so AutoConnection
     // would also resolve to direct - but pinning it makes any future misuse from
@@ -111,7 +111,7 @@ std::optional<int> tryValueFromText(QObject *target, const QString &text) noexce
 // ---------------------------------------------------------------------------
 
 void setNumericValue(QObject *target, double value, std::optional<double> secondValue,
-                     gestures::Inner &inner) noexcept
+                     ActionOutcome &inner) noexcept
 {
     using namespace qtiva::agent::playback::handlers;
     if (secondValue.has_value()) {
@@ -172,7 +172,7 @@ void setNumericValue(QObject *target, double value, std::optional<double> second
     }
 }
 
-void setStringValue(QObject *target, const QString &text, gestures::Inner &inner) noexcept
+void setStringValue(QObject *target, const QString &text, ActionOutcome &inner) noexcept
 {
     using namespace qtiva::agent::playback::handlers;
     if (target->inherits("QDateTimeEdit")) {
@@ -237,8 +237,7 @@ bool isWidgetSpinBox(QObject *target) noexcept
     return target->inherits("QSpinBox") || target->inherits("QDoubleSpinBox");
 }
 
-void changeSliderValue(QObject *target, qtiva::common::ChangeType ct,
-                       gestures::Inner &inner) noexcept
+void changeSliderValue(QObject *target, qtiva::common::ChangeType ct, ActionOutcome &inner) noexcept
 {
     // QAbstractSlider exposes value/singleStep/pageStep/minimum/maximum as
     // properties. Compute the new value and call setValue. The slider clamps
@@ -311,7 +310,7 @@ void changeSliderValue(QObject *target, qtiva::common::ChangeType ct,
 }
 
 void changeSpinBoxValue(QObject *target, qtiva::common::ChangeType ct, bool isQuick,
-                        gestures::Inner &inner) noexcept
+                        ActionOutcome &inner) noexcept
 {
     const char *upSlot = isQuick ? "increase" : "stepUp";
     const char *downSlot = isQuick ? "decrease" : "stepDown";
@@ -362,7 +361,7 @@ ActionOutcome SetValueHandler::perform(const ActionContext &ctx) noexcept
         = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kSecondValue));
     auto *target = ctx.target;
 
-    gestures::Inner inner;
+    ActionOutcome inner;
     const auto outcome = ctx.guiBridge->runInGuiThreadSyncWithTimeout(
         [target, valueField, hasSecond, secondField, &inner]() {
             if (target == nullptr) {
@@ -402,7 +401,7 @@ ActionOutcome SetValueHandler::perform(const ActionContext &ctx) noexcept
         return res;
     }
 
-    return ActionOutcome(std::move(inner));
+    return inner;
 }
 
 // ---------------------------------------------------------------------------
@@ -425,7 +424,7 @@ ActionOutcome ChangeValueHandler::perform(const ActionContext &ctx) noexcept
     const auto ct = static_cast<qtiva::common::ChangeType>(ctRaw);
     auto *target = ctx.target;
 
-    gestures::Inner inner;
+    ActionOutcome inner;
     const auto outcome = ctx.guiBridge->runInGuiThreadSyncWithTimeout(
         [target, ct, &inner]() {
             if (target == nullptr) {
@@ -458,6 +457,6 @@ ActionOutcome ChangeValueHandler::perform(const ActionContext &ctx) noexcept
         return res;
     }
 
-    return ActionOutcome(std::move(inner));
+    return inner;
 }
 } // namespace qtiva::agent::playback::handlers

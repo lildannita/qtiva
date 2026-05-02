@@ -23,8 +23,8 @@ bool hasInvokableClose(const QObject *target) noexcept
     return method.methodType() == QMetaMethod::Slot || method.methodType() == QMetaMethod::Method;
 }
 
-using namespace qtiva::agent::playback::handlers;
-ActionOutcome invokeCloseOnGui(const ActionContext &ctx) noexcept
+using namespace qtiva::agent::playback;
+ActionOutcome invokeCloseOnGui(const handlers::ActionContext &ctx) noexcept
 {
     auto *target = ctx.target;
     ActionOutcome outcome;

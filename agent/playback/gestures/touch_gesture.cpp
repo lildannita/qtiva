@@ -17,7 +17,7 @@ namespace {
 // One logical finger - a single touch point ID is enough for (double-)tap
 constexpr int kTouchPointId = 0;
 
-using namespace qtiva::agent::playback::gestures;
+using namespace qtiva::agent::playback;
 
 int doubleTapGapMs() noexcept
 {
@@ -28,10 +28,11 @@ int doubleTapGapMs() noexcept
     return std::max(100, interval / 2);
 }
 
-void runSingleTapOperation(QObject *object, std::optional<QPoint> localPos, Inner &inner) noexcept
+void runSingleTapOperation(QObject *object, std::optional<QPoint> localPos,
+                           ActionOutcome &inner) noexcept
 {
     using namespace qtiva::ipc::playback;
-    auto resolution = resolveGestureTarget(object, localPos);
+    auto resolution = gestures::resolveGestureTarget(object, localPos);
     if (!resolution.ok()) {
         inner.fromResolution(std::move(resolution));
         return;
@@ -61,18 +62,18 @@ void runSingleTapOperation(QObject *object, std::optional<QPoint> localPos, Inne
 } // namespace
 
 namespace qtiva::agent::playback::gestures {
-GestureResult touchClick(GuiBridge *bridge, QObject *object, std::optional<QPoint> localPos,
+ActionOutcome touchClick(GuiBridge *bridge, QObject *object, std::optional<QPoint> localPos,
                          int timeoutMs) noexcept
 {
-    return dispatch(bridge, timeoutMs, [object, localPos](Inner &inner) {
+    return ActionOutcome::dispatch(bridge, timeoutMs, [object, localPos](ActionOutcome &inner) {
         runSingleTapOperation(object, localPos, inner);
     });
 }
 
-GestureResult touchDblClick(GuiBridge *bridge, QObject *object, std::optional<QPoint> localPos,
+ActionOutcome touchDblClick(GuiBridge *bridge, QObject *object, std::optional<QPoint> localPos,
                             int timeoutMs) noexcept
 {
-    return dispatch(bridge, timeoutMs, [object, localPos](Inner &inner) {
+    return ActionOutcome::dispatch(bridge, timeoutMs, [object, localPos](ActionOutcome &inner) {
         runSingleTapOperation(object, localPos, inner);
         if (!inner.ok()) {
             return;

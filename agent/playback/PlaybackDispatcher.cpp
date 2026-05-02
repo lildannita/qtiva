@@ -275,7 +275,7 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(PendingRequest &r
     // would deadlock inside a nested runInGuiThreadSync. We call
     // perform() after returning from this block.
     auto readiness = Readiness::NotReady;
-    handlers::ActionOutcome hardOutcome;
+    ActionOutcome hardOutcome;
 
     handlers::ActionContext ctx;
     ctx.target = obj;
@@ -408,7 +408,7 @@ PlaybackDispatcher::parseRequest(const QJsonObject &msg, QJsonObject *immediateR
 // -----------------------------------------------------------------------
 
 QJsonObject PlaybackDispatcher::buildResult(const PendingRequest &request,
-                                            const handlers::ActionOutcome &outcome) const noexcept
+                                            const ActionOutcome &outcome) const noexcept
 {
     using namespace qtiva::ipc::playback;
     QJsonObject result;
@@ -433,7 +433,7 @@ QJsonObject PlaybackDispatcher::buildResult(const PendingRequest &request,
 
 QJsonObject PlaybackDispatcher::buildTimeoutResult(const PendingRequest &request) const noexcept
 {
-    handlers::ActionOutcome outcome;
+    ActionOutcome outcome;
 
     // Verify-style soft outcome: actual/expected populated by isReady on
     // mismatch. If we time out in that state, the request didn't fail

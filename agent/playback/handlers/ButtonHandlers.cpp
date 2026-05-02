@@ -25,8 +25,8 @@ bool ButtonClickHandler::isReady(QObject *target, ActionOutcome *outcome) const 
 }
 ActionOutcome ButtonClickHandler::perform(const ActionContext &ctx) noexcept
 {
-    return ActionOutcome(gestures::mouseClick(ctx.guiBridge, ctx.target, Qt::LeftButton,
-                                              std::nullopt, ctx.guiTimeoutMs));
+    return gestures::mouseClick(ctx.guiBridge, ctx.target, Qt::LeftButton, std::nullopt,
+                                ctx.guiTimeoutMs);
 }
 
 // ---------------------------------------------------------------------------
@@ -38,8 +38,8 @@ bool ButtonDblClickHandler::isReady(QObject *target, ActionOutcome *outcome) con
 }
 ActionOutcome ButtonDblClickHandler::perform(const ActionContext &ctx) noexcept
 {
-    return ActionOutcome(gestures::mouseDblClick(ctx.guiBridge, ctx.target, Qt::LeftButton,
-                                                 std::nullopt, ctx.guiTimeoutMs));
+    return gestures::mouseDblClick(ctx.guiBridge, ctx.target, Qt::LeftButton, std::nullopt,
+                                   ctx.guiTimeoutMs);
 }
 
 // ---------------------------------------------------------------------------
@@ -52,8 +52,8 @@ bool ButtonPressHandler::isReady(QObject *target, ActionOutcome *outcome) const 
 ActionOutcome ButtonPressHandler::perform(const ActionContext &ctx) noexcept
 {
     // press-on-target + release-outside
-    return ActionOutcome(gestures::mousePressReleaseOutside(
-        ctx.guiBridge, ctx.target, Qt::LeftButton, std::nullopt, ctx.guiTimeoutMs));
+    return gestures::mousePressReleaseOutside(ctx.guiBridge, ctx.target, Qt::LeftButton,
+                                              std::nullopt, ctx.guiTimeoutMs);
 }
 
 // ---------------------------------------------------------------------------
@@ -105,8 +105,8 @@ ActionOutcome CheckButtonHandler::perform(const ActionContext &ctx) noexcept
         return {};
     }
 
-    return ActionOutcome(gestures::mouseClick(ctx.guiBridge, ctx.target, Qt::LeftButton,
-                                              std::nullopt, ctx.guiTimeoutMs));
+    return gestures::mouseClick(ctx.guiBridge, ctx.target, Qt::LeftButton, std::nullopt,
+                                ctx.guiTimeoutMs);
 }
 
 // ---------------------------------------------------------------------------
@@ -130,11 +130,10 @@ ActionOutcome SetDelayProgressHandler::perform(const ActionContext &ctx) noexcep
     }
 
     auto *target = ctx.target;
-    auto gr = gestures::dispatch(ctx.guiBridge, ctx.guiTimeoutMs,
-                                 [target, progress](gestures::Inner &inner) {
-                                     // TODO: needs long tap, not property setting
-                                     writeQuickProperty(target, "progress", progress, inner);
-                                 });
-    return ActionOutcome(std::move(gr));
+    return ActionOutcome::dispatch(ctx.guiBridge, ctx.guiTimeoutMs,
+                                   [target, progress](ActionOutcome &inner) {
+                                       // TODO: needs long tap, not property setting
+                                       writeQuickProperty(target, "progress", progress, inner);
+                                   });
 }
 } // namespace qtiva::agent::playback::handlers
