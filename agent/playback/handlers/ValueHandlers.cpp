@@ -18,7 +18,6 @@
 #include "property_writer.hpp"
 #include "common/change_type.hpp"
 #include "common/ipc_playback_protocol.hpp"
-#include "playback/GuiBridge.hpp"
 
 namespace {
 using namespace qtiva::agent::playback;
@@ -361,9 +360,9 @@ ActionOutcome SetValueHandler::perform(const ActionContext &ctx) noexcept
         = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kSecondValue));
     auto *target = ctx.target;
 
-    ActionOutcome inner;
-    const auto outcome = ctx.guiBridge->runInGuiThreadSyncWithTimeout(
-        [target, valueField, hasSecond, secondField, &inner]() {
+    return ActionOutcome::dispatch(
+        ctx.guiBridge, ctx.guiTimeoutMs,
+        [target, valueField, hasSecond, secondField](ActionOutcome &inner) {
             if (target == nullptr) {
                 inner.errorCode = qtiva::ipc::playback::Error::InternalError;
                 inner.diagnostic = QStringLiteral("null target in SetValueHandler");
@@ -391,17 +390,7 @@ ActionOutcome SetValueHandler::perform(const ActionContext &ctx) noexcept
 
             inner.errorCode = qtiva::ipc::playback::Error::InvalidRequest;
             inner.diagnostic = QStringLiteral("value field is neither number nor string");
-        },
-        ctx.guiTimeoutMs);
-
-    if (outcome == GuiBridge::Outcome::TimedOut) {
-        ActionOutcome res;
-        res.errorCode = qtiva::ipc::playback::Error::Timeout;
-        res.diagnostic = QStringLiteral("setValue did not return within budget");
-        return res;
-    }
-
-    return inner;
+        });
 }
 
 // ---------------------------------------------------------------------------
@@ -424,9 +413,8 @@ ActionOutcome ChangeValueHandler::perform(const ActionContext &ctx) noexcept
     const auto ct = static_cast<qtiva::common::ChangeType>(ctRaw);
     auto *target = ctx.target;
 
-    ActionOutcome inner;
-    const auto outcome = ctx.guiBridge->runInGuiThreadSyncWithTimeout(
-        [target, ct, &inner]() {
+    return ActionOutcome::dispatch(
+        ctx.guiBridge, ctx.guiTimeoutMs, [target, ct](ActionOutcome &inner) {
             if (target == nullptr) {
                 inner.errorCode = qtiva::ipc::playback::Error::InternalError;
                 inner.diagnostic = QStringLiteral("null target in ChangeValueHandler");
@@ -447,16 +435,6 @@ ActionOutcome ChangeValueHandler::perform(const ActionContext &ctx) noexcept
             }
 
             recordUnsupportedClass(target, inner);
-        },
-        ctx.guiTimeoutMs);
-
-    if (outcome == GuiBridge::Outcome::TimedOut) {
-        ActionOutcome res;
-        res.errorCode = qtiva::ipc::playback::Error::Timeout;
-        res.diagnostic = QStringLiteral("changeValue did not return within budget");
-        return res;
-    }
-
-    return inner;
+        });
 }
 } // namespace qtiva::agent::playback::handlers
