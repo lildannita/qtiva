@@ -473,6 +473,174 @@ void JsBridge::changeValue(const QJSValue &target, const QJSValue &changeType) n
     ActionRunner::run(runner_, spec, target, { changeType }, QJSValue(), buildParams, {});
 }
 
+QJSValue JsBridge::getProperty(const QJSValue &target, const QJSValue &property) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::GetProperty,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::Custom,
+    };
+    static const ParamsBuilder buildParams
+        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
+        Q_ASSERT(args.size() == 1);
+        auto unwrapRes = unwrapString(args.at(0), /*nonEmpty=*/true);
+        if (unwrapRes.second.has_value()) {
+            return unwrapRes.second;
+        }
+        out.insert(QLatin1String(ipc::playback::key::kProperty), unwrapRes.first);
+        return std::nullopt;
+    };
+    static const ResultMapper mapResult
+        = [](const QJsonValue &reply, QJSEngine &engine) -> QJSValue {
+        Q_UNUSED(engine);
+        if (reply.isNull() || reply.isUndefined()) {
+            return QJSValue(QJSValue::UndefinedValue);
+        }
+        Q_ASSERT(reply.isString());
+        return QJSValue(reply.toString());
+    };
+    return ActionRunner::run(runner_, spec, target, { property }, QJSValue(), buildParams,
+                             mapResult);
+}
+
+QJSValue JsBridge::getEnv(const QJSValue &variable) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::GetEnv,
+        TargetSource::Targetless,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::Custom,
+    };
+    static const ParamsBuilder buildParams
+        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
+        Q_ASSERT(args.size() == 1);
+        auto unwrapRes = unwrapString(args.at(0), /*nonEmpty=*/true);
+        if (unwrapRes.second.has_value()) {
+            return unwrapRes.second;
+        }
+        out.insert(QLatin1String(ipc::playback::key::kVariable), unwrapRes.first);
+        return std::nullopt;
+    };
+    static const ResultMapper mapResult
+        = [](const QJsonValue &reply, QJSEngine &engine) -> QJSValue {
+        Q_UNUSED(engine);
+        if (reply.isNull() || reply.isUndefined()) {
+            return QJSValue(QJSValue::UndefinedValue);
+        }
+        Q_ASSERT(reply.isString());
+        return QJSValue(reply.toString());
+    };
+    return ActionRunner::run(runner_, spec, QJSValue(), { variable }, QJSValue(), buildParams,
+                             mapResult);
+}
+
+void JsBridge::verify(const QJSValue &target, const QJSValue &property, const QJSValue &expected,
+                      const QJSValue &timeout) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::Verify,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::Accepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams
+        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
+        Q_ASSERT(args.size() == 2);
+        auto propRes = unwrapString(args.at(0), /*nonEmpty=*/true);
+        if (propRes.second.has_value()) {
+            return propRes.second;
+        }
+        // Expected value is required but may be empty
+        auto expected = unwrapString(args.at(1), /*nonEmpty=*/false);
+        if (expected.second.has_value()) {
+            return expected.second;
+        }
+        out.insert(QLatin1String(ipc::playback::key::kProperty), propRes.first);
+        out.insert(QLatin1String(ipc::playback::key::kExpected), expected.first);
+        return std::nullopt;
+    };
+    ActionRunner::run(runner_, spec, target, { property, expected }, timeout, buildParams, {});
+}
+
+void JsBridge::closeDialog(const QJSValue &target) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::CloseDialog,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    ActionRunner::run(runner_, spec, target, {}, QJSValue(), {}, {});
+}
+
+void JsBridge::closeWindow(const QJSValue &target) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::CloseWindow,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    ActionRunner::run(runner_, spec, target, {}, QJSValue(), {}, {});
+}
+
+void JsBridge::setDelayProgress(const QJSValue &target, const QJSValue &progress) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::SetDelayProgress,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams
+        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
+        Q_ASSERT(args.size() == 1);
+        const auto rawArg = args.at(0);
+        if (!argPassed(rawArg) || !rawArg.isNumber()) {
+            return getApiUsageError();
+        }
+        const auto value = rawArg.toNumber();
+        if (value < 0.0 || value > 1.0) {
+            return QCoreApplication::translate("JsBridge",
+                                               "Progress value must be in range [0.0, 1.0]");
+        }
+        out.insert(QLatin1String(ipc::playback::key::kProgress), value);
+        return std::nullopt;
+    };
+    ActionRunner::run(runner_, spec, target, { progress }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::wheelEvent(const QJSValue &target, const QJSValue &deltaX, const QJSValue &deltaY,
+                          const QJSValue &angleDeltaX, const QJSValue &angleDeltaY) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::WheelEvent,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams
+        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
+        Q_ASSERT(args.size() == 4);
+        // All four deltas are required integers. Passing 0 is fine, that's
+        // how a script targets a single axis. NaN / strings / undefined
+        // are not - this catches typos and missing args.
+        for (const auto &a : args) {
+            if (!argPassed(a) || !a.isNumber()) {
+                return getApiUsageError();
+            }
+        }
+        out.insert(QLatin1String(ipc::playback::key::kDeltaX), args.at(0).toInt());
+        out.insert(QLatin1String(ipc::playback::key::kDeltaY), args.at(1).toInt());
+        out.insert(QLatin1String(ipc::playback::key::kAngleDeltaX), args.at(2).toInt());
+        out.insert(QLatin1String(ipc::playback::key::kAngleDeltaY), args.at(3).toInt());
+        return std::nullopt;
+    };
+    ActionRunner::run(runner_, spec, target, { deltaX, deltaY, angleDeltaX, angleDeltaY },
+                      QJSValue(), buildParams, {});
+}
+
 // ============================================================================
 // Tools API
 // ============================================================================

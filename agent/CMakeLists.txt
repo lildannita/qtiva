@@ -141,6 +141,7 @@ set(agent_HEADERS
     verification/selection.hpp
     playback/accessibility.hpp
     playback/handlers/class_check.hpp
+    playback/handlers/property_writer.hpp
     playback/handlers/ActionHandler.hpp
     playback/handlers/WaitForHandlers.hpp
     playback/handlers/ButtonHandlers.hpp
@@ -150,6 +151,8 @@ set(agent_HEADERS
     playback/handlers/KeyHandlers.hpp
     playback/handlers/TextHandlers.hpp
     playback/handlers/ValueHandlers.hpp
+    playback/handlers/MetaHandlers.hpp
+    playback/handlers/WindowHandlers.hpp
     playback/gestures/gesture_result.hpp
     playback/gestures/gesture_target.hpp
     playback/gestures/mouse_gesture.hpp
@@ -184,6 +187,7 @@ set(agent_SOURCES
     playback/GuiBridge.cpp
     playback/accessibility.cpp
     playback/handlers/class_check.cpp
+    playback/handlers/property_writer.cpp
     playback/handlers/ButtonHandlers.cpp
     playback/handlers/MouseHandlers.cpp
     playback/handlers/MouseAreaHandlers.cpp
@@ -191,6 +195,8 @@ set(agent_SOURCES
     playback/handlers/KeyHandlers.cpp
     playback/handlers/TextHandlers.cpp
     playback/handlers/ValueHandlers.cpp
+    playback/handlers/MetaHandlers.cpp
+    playback/handlers/WindowHandlers.cpp
     playback/gestures/gesture_result.cpp
     playback/gestures/gesture_target.cpp
     playback/gestures/mouse_gesture.cpp

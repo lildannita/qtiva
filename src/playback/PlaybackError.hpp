@@ -22,6 +22,9 @@ struct ErrorDetails {
     QString missingProperty;
     // For debug diagnostic
     QString diagnostic;
+    // For Error::VerificationFailed
+    QString actualValue;
+    QString expectedValue;
 };
 
 /// Builds a localised, user-visible message for a non-zero playback error.

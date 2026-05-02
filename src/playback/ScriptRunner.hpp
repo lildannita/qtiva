@@ -65,10 +65,15 @@ private:
 
     struct PlaybackReply {
         bool ok = false;
+
         ipc::playback::Error errorCode = ipc::playback::Error::None;
         QString errorObjectClass;
         QString errorMissingProperty;
         QString errorDiagnostic;
+        // Filled only for Error::VerificationFailed
+        QString errorActual;
+        QString errorExpected;
+
         qint64 elapsedMs = 0;
         QJsonValue result;
     };
@@ -105,6 +110,9 @@ private:
     ResolveRes resolveCurrentTarget(const QString &mappingId) noexcept;
     ResolveRes resolveExplicitTarget(quint64 handleId, const QString &targetPath,
                                      std::optional<QString> mappingId) noexcept;
+    /// For targetless commands (e.g. getEnv): produce a ResolvedTarget that
+    /// points at the current AUT (handleId + instanceId + appId)
+    ResolveRes resolveCurrentApp() noexcept;
 
     ReplayRes sendPlaybackRequest(const ResolvedTarget &target, ipc::playback::Command command,
                                   QJsonObject params = QJsonObject(), int timeoutMs = -1) noexcept;
@@ -113,5 +121,6 @@ private:
     void handleError(const QString &error) noexcept;
 
     JsOptError checkAUTIsAlive(HandleState &state) noexcept;
+    JsOptError checkAUTIsSelected() noexcept;
 };
 } // namespace qtiva::playback

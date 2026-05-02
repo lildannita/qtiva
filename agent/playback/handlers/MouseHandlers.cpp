@@ -51,4 +51,18 @@ ActionOutcome MouseDblClickHandler::perform(const ActionContext &ctx) noexcept
     return ActionOutcome(
         gestures::mouseDblClick(ctx.guiBridge, ctx.target, p.button, p.pos, ctx.guiTimeoutMs));
 }
+
+// ---------------------------------------------------------------------------
+// WheelEventHandler
+// ---------------------------------------------------------------------------
+ActionOutcome WheelEventHandler::perform(const ActionContext &ctx) noexcept
+{
+    using namespace qtiva::ipc::playback;
+    const QPoint pixelDelta(ctx.params.value(QLatin1String(key::kDeltaX)).toInt(0),
+                            ctx.params.value(QLatin1String(key::kDeltaY)).toInt(0));
+    const QPoint angleDelta(ctx.params.value(QLatin1String(key::kAngleDeltaX)).toInt(0),
+                            ctx.params.value(QLatin1String(key::kAngleDeltaY)).toInt(0));
+    return ActionOutcome(gestures::wheelEvent(ctx.guiBridge, ctx.target, pixelDelta, angleDelta,
+                                              std::nullopt, ctx.guiTimeoutMs));
+}
 } // namespace qtiva::agent::playback::handlers

@@ -50,6 +50,10 @@ enum class TargetSource {
     TargetRefOrMapping,
     /// `target` must be a non-empty mapping id string.
     MappingOnly,
+    /// No `target` is required - the JsBridge passes QJSValue() as `target`
+    /// and the runner only needs to know the current AUT (handle) so the
+    /// IPC request can be routed to it.
+    Targetless,
 };
 
 /// Whether the JsBridge method exposes an optional trailing timeout argument.

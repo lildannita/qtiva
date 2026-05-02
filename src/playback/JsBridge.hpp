@@ -52,6 +52,17 @@ public:
     Q_INVOKABLE void setValue(const QJSValue &target, const QJSValue &value,
                               const QJSValue &second = QJSValue()) noexcept;
     Q_INVOKABLE void changeValue(const QJSValue &target, const QJSValue &changeType) noexcept;
+    Q_INVOKABLE QJSValue getProperty(const QJSValue &target, const QJSValue &property) noexcept;
+    Q_INVOKABLE QJSValue getEnv(const QJSValue &variable) noexcept;
+    Q_INVOKABLE void verify(const QJSValue &target, const QJSValue &property,
+                            const QJSValue &expected,
+                            const QJSValue &timeout = QJSValue()) noexcept;
+    Q_INVOKABLE void closeDialog(const QJSValue &target) noexcept;
+    Q_INVOKABLE void closeWindow(const QJSValue &target) noexcept;
+    Q_INVOKABLE void setDelayProgress(const QJSValue &target, const QJSValue &progress) noexcept;
+    Q_INVOKABLE void wheelEvent(const QJSValue &target, const QJSValue &deltaX,
+                                const QJSValue &deltaY, const QJSValue &angleDeltaX,
+                                const QJSValue &angleDeltaY) noexcept;
 
     // ============================================================================
     // Tools API

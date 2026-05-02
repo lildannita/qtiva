@@ -5,6 +5,7 @@
 #include <QVariant>
 
 #include "class_check.hpp"
+#include "property_writer.hpp"
 #include "common/ipc_playback_protocol.hpp"
 #include "playback/GuiBridge.hpp"
 #include "playback/gestures/mouse_gesture.hpp"
@@ -106,5 +107,34 @@ ActionOutcome CheckButtonHandler::perform(const ActionContext &ctx) noexcept
 
     return ActionOutcome(gestures::mouseClick(ctx.guiBridge, ctx.target, Qt::LeftButton,
                                               std::nullopt, ctx.guiTimeoutMs));
+}
+
+// ---------------------------------------------------------------------------
+// SetDelayProgressHandler
+// ---------------------------------------------------------------------------
+
+bool SetDelayProgressHandler::isReady(QObject *target, ActionOutcome *outcome) const noexcept
+{
+    return requireClass(target, { "QQuickDelayButton" }, *outcome);
+}
+
+ActionOutcome SetDelayProgressHandler::perform(const ActionContext &ctx) noexcept
+{
+    const auto progress
+        = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kProgress)).toDouble(-1.0);
+    if (progress < 0.0 || progress > 1.0) {
+        ActionOutcome outcome;
+        outcome.errorCode = qtiva::ipc::playback::Error::InvalidRequest;
+        outcome.diagnostic = QStringLiteral("progress %1 is out of range [0.0, 1.0]").arg(progress);
+        return outcome;
+    }
+
+    auto *target = ctx.target;
+    auto gr = gestures::dispatch(ctx.guiBridge, ctx.guiTimeoutMs,
+                                 [target, progress](gestures::Inner &inner) {
+                                     // TODO: needs long tap, not property setting
+                                     writeQuickProperty(target, "progress", progress, inner);
+                                 });
+    return ActionOutcome(std::move(gr));
 }
 } // namespace qtiva::agent::playback::handlers

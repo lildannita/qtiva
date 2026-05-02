@@ -115,6 +115,13 @@ void ScriptRunner::registerApi() noexcept
         var keyEvent = function(){ return __qtiva.keyEvent.apply(__qtiva, arguments); };
         var setValue = function(){ return __qtiva.setValue.apply(__qtiva, arguments); };
         var changeValue = function(){ return __qtiva.changeValue.apply(__qtiva, arguments); };
+        var getProperty = function(){ return __qtiva.getProperty.apply(__qtiva, arguments); };
+        var getEnv = function(){ return __qtiva.getEnv.apply(__qtiva, arguments); };
+        var verify = function(){ return __qtiva.verify.apply(__qtiva, arguments); };
+        var closeDialog = function(){ return __qtiva.closeDialog.apply(__qtiva, arguments); };
+        var closeWindow = function(){ return __qtiva.closeWindow.apply(__qtiva, arguments); };
+        var setDelayProgress = function(){ return __qtiva.setDelayProgress.apply(__qtiva, arguments); };
+        var wheelEvent = function(){ return __qtiva.wheelEvent.apply(__qtiva, arguments); };
 
         var sleep = function(){ return __qtiva.sleep.apply(__qtiva, arguments); };
         var setDefaultTimeout = function(){ return __qtiva.setDefaultTimeout.apply(__qtiva, arguments); };
@@ -220,6 +227,18 @@ JsOptError ScriptRunner::checkAUTIsAlive(HandleState &state) noexcept
     return term->error.isEmpty() ? QCoreApplication::translate(
                                        "ScriptRunner", "Application terminated unsuccessfully")
                                  : term->error;
+}
+
+JsOptError ScriptRunner::checkAUTIsSelected() noexcept
+{
+    if (currentHandle_ == 0) {
+        return QCoreApplication::translate(
+            "ScriptRunner", "No current AUT selected. Call use(AUT) before object actions.");
+    }
+    if (!handles_.contains(currentHandle_)) {
+        return QCoreApplication::translate("ScriptRunner", "Current app handle is invalid");
+    }
+    return std::nullopt;
 }
 
 std::pair<quint64, JsOptError>
@@ -390,14 +409,9 @@ ScriptRunner::ResolveRes ScriptRunner::resolveCurrentTarget(const QString &mappi
     if (mappingId.isEmpty()) {
         return { {}, QCoreApplication::translate("ScriptRunner", "Mapping id must not be empty") };
     }
-    if (currentHandle_ == 0) {
-        return { {},
-                 QCoreApplication::translate(
-                     "ScriptRunner",
-                     "No current AUT selected. Call use(AUT) before object actions.") };
-    }
-    if (!handles_.contains(currentHandle_)) {
-        return { {}, QCoreApplication::translate("ScriptRunner", "Current app handle is invalid") };
+
+    if (auto autIsNotSelected = checkAUTIsSelected()) {
+        return { {}, autIsNotSelected };
     }
 
     auto &state = handles_[currentHandle_];
@@ -443,6 +457,19 @@ ScriptRunner::resolveExplicitTarget(quint64 handleId, const QString &targetPath,
 
     return { ResolvedTarget{ handleId, state.instanceId, state.appId, mappingId.value_or(QString()),
                              targetPath },
+             std::nullopt };
+}
+
+ScriptRunner::ResolveRes ScriptRunner::resolveCurrentApp() noexcept
+{
+    if (auto autIsNotSelected = checkAUTIsSelected()) {
+        return { {}, autIsNotSelected };
+    }
+    auto &state = handles_[currentHandle_];
+    if (auto autIsDead = checkAUTIsAlive(state)) {
+        return { {}, autIsDead };
+    }
+    return { ResolvedTarget{ currentHandle_, state.instanceId, state.appId, QString(), QString() },
              std::nullopt };
 }
 
@@ -515,6 +542,10 @@ ScriptRunner::ReplayRes ScriptRunner::sendPlaybackRequest(const ResolvedTarget &
                 = msg.value(QLatin1String(ipc::playback::key::kErrorMissingProperty)).toString();
             reply.errorDiagnostic
                 = msg.value(QLatin1String(ipc::playback::key::kErrorDiagnostic)).toString();
+            reply.errorActual
+                = msg.value(QLatin1String(ipc::playback::key::kErrorActual)).toString();
+            reply.errorExpected
+                = msg.value(QLatin1String(ipc::playback::key::kErrorExpected)).toString();
             reply.elapsedMs = msg.value(QLatin1String(ipc::playback::key::kElapsedMs)).toInt(0);
             reply.result = msg.value(QLatin1String(ipc::playback::key::kResult));
 
@@ -585,6 +616,8 @@ ScriptRunner::ReplayRes ScriptRunner::sendPlaybackRequest(const ResolvedTarget &
         details.objectClass = reply.errorObjectClass;
         details.missingProperty = reply.errorMissingProperty;
         details.diagnostic = reply.errorDiagnostic;
+        details.actualValue = reply.errorActual;
+        details.expectedValue = reply.errorExpected;
         return { reply, formatPlaybackError(reply.errorCode, ctx, details) };
     }
 

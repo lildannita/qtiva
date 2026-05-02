@@ -18,7 +18,9 @@
 #include "handlers/KeyHandlers.hpp"
 #include "handlers/TextHandlers.hpp"
 #include "handlers/ValueHandlers.hpp"
+#include "handlers/MetaHandlers.hpp"
 #include "handlers/WaitForHandlers.hpp"
+#include "handlers/WindowHandlers.hpp"
 #include "utils/object_path.hpp"
 
 namespace {
@@ -77,6 +79,13 @@ PlaybackDispatcher::PlaybackDispatcher(GuiBridge *guiBridge, QObject *parent) no
     handlers_.insert(Command::KeyEvent, new handlers::KeyEventHandler);
     handlers_.insert(Command::SetValue, new handlers::SetValueHandler);
     handlers_.insert(Command::ChangeValue, new handlers::ChangeValueHandler);
+    handlers_.insert(Command::GetProperty, new handlers::GetPropertyHandler);
+    handlers_.insert(Command::GetEnv, new handlers::GetEnvHandler);
+    handlers_.insert(Command::Verify, new handlers::VerifyHandler);
+    handlers_.insert(Command::CloseDialog, new handlers::CloseDialogHandler);
+    handlers_.insert(Command::CloseWindow, new handlers::CloseWindowHandler);
+    handlers_.insert(Command::SetDelayProgress, new handlers::SetDelayProgressHandler);
+    handlers_.insert(Command::WheelEvent, new handlers::WheelEventHandler);
 }
 
 PlaybackDispatcher::~PlaybackDispatcher() noexcept
@@ -234,9 +243,22 @@ void PlaybackDispatcher::pollTick() noexcept
     adjustPollTimer();
 }
 
-PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(const PendingRequest &request,
+PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(PendingRequest &request,
                                                                QJsonObject *result) noexcept
 {
+    // Targetless command: no cache lookup, no readiness checks - hand
+    // the request straight to perform() with a null target.
+    if (request.handler->conditionKind() == handlers::ConditionKind::None) {
+        handlers::ActionContext ctx;
+        ctx.target = nullptr;
+        ctx.params = request.params;
+        ctx.guiBridge = guiBridge_;
+        ctx.guiTimeoutMs = kGuiRoundTripMs;
+        const auto outcome = request.handler->perform(ctx);
+        *result = buildResult(request, outcome);
+        return AttemptKind::Finalized;
+    }
+
     auto *obj = lookupObject(request.targetPath);
     if (obj == nullptr) {
         // Object not (yet) tracked
@@ -244,7 +266,7 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(const PendingRequ
     }
 
     // All readiness checks run in ONE sync call into the GUI thread:
-    //  - handler-specific isReady (class check etc.)
+    //  - handler-specific isReady (class check etc., possibly using params)
     //  - accessibility (visible+enabled) for Accessible-condition handlers
     // Doing both in a single round-trip avoids a window where the
     // object's state changes between checks, and halves the IPC cost.
@@ -255,9 +277,15 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(const PendingRequ
     auto readiness = Readiness::NotReady;
     handlers::ActionOutcome hardOutcome;
 
-    guiBridge_->runInGuiThreadSync([&request, obj, &readiness, &hardOutcome] {
-        // (1) Handler-specific check (class etc.)
-        if (!request.handler->isReady(obj, &hardOutcome)) {
+    handlers::ActionContext ctx;
+    ctx.target = obj;
+    ctx.params = request.params;
+    ctx.guiBridge = guiBridge_;
+    ctx.guiTimeoutMs = kGuiRoundTripMs;
+
+    guiBridge_->runInGuiThreadSync([&request, &ctx, obj, &readiness, &hardOutcome] {
+        // (1) Handler-specific check (class etc., may consult ctx.params).
+        if (!request.handler->isReady(ctx, &hardOutcome)) {
             readiness = hardOutcome.ok() ? Readiness::NotReady : Readiness::HardError;
             return;
         }
@@ -284,14 +312,16 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(const PendingRequ
         *result = buildResult(request, hardOutcome);
         return AttemptKind::Finalized;
     case Readiness::NotReady:
+        // Snapshot the soft-outcome the handler may have populated even
+        // when returning false - VerifyHandler uses this to remember the
+        // last observed property value so the timeout result can carry
+        // accurate actual / expected fields.
+        if (!hardOutcome.ok() || !hardOutcome.actualValue.isEmpty()
+            || !hardOutcome.expectedValue.isEmpty()) {
+            request.lastSoftOutcome = hardOutcome;
+        }
         return AttemptKind::KeepWaiting;
     case Readiness::Ready: {
-        handlers::ActionContext ctx;
-        ctx.target = obj;
-        ctx.params = request.params;
-        ctx.guiBridge = guiBridge_;
-        ctx.guiTimeoutMs = kGuiRoundTripMs;
-
         const auto outcome = request.handler->perform(ctx);
         *result = buildResult(request, outcome);
         return AttemptKind::Finalized;
@@ -344,8 +374,12 @@ PlaybackDispatcher::parseRequest(const QJsonObject &msg, QJsonObject *immediateR
         return std::nullopt;
     }
 
+    // Targetless commands don't carry a target_path - they query AUT-process state,
+    // not a specific QObject. The dispatcher
+    // skips the cache lookup and accessibility checks for them.
+    const bool requiresTarget = handlerIt.value()->conditionKind() != handlers::ConditionKind::None;
     const auto targetPath = msg.value(QLatin1String(ipc::key::kTargetPath)).toString();
-    if (targetPath.isEmpty()) {
+    if (requiresTarget && targetPath.isEmpty()) {
         *immediateResult = buildEarlyErrorResult(requestId, command, Error::InvalidRequest,
                                                  QStringLiteral("missing target_path"));
         return std::nullopt;
@@ -388,6 +422,8 @@ QJsonObject PlaybackDispatcher::buildResult(const PendingRequest &request,
         putIfSet(result, key::kErrorObjectClass, outcome.objectClass);
         putIfSet(result, key::kErrorMissingProperty, outcome.missingProperty);
         putIfSet(result, key::kErrorDiagnostic, outcome.diagnostic);
+        putIfSet(result, key::kErrorActual, outcome.actualValue);
+        putIfSet(result, key::kErrorExpected, outcome.expectedValue);
     }
     if (!outcome.result.isNull() && !outcome.result.isUndefined()) {
         result.insert(QLatin1String(key::kResult), outcome.result);
@@ -398,6 +434,20 @@ QJsonObject PlaybackDispatcher::buildResult(const PendingRequest &request,
 QJsonObject PlaybackDispatcher::buildTimeoutResult(const PendingRequest &request) const noexcept
 {
     handlers::ActionOutcome outcome;
+
+    // Verify-style soft outcome: actual/expected populated by isReady on
+    // mismatch. If we time out in that state, the request didn't fail
+    // because the AUT was unavailable - it failed because the value never
+    // matched. Surface VerificationFailed with the last observed values.
+    const auto &soft = request.lastSoftOutcome;
+    if (!soft.actualValue.isEmpty() || !soft.expectedValue.isEmpty()) {
+        outcome.errorCode = qtiva::ipc::playback::Error::VerificationFailed;
+        outcome.actualValue = soft.actualValue;
+        outcome.expectedValue = soft.expectedValue;
+        outcome.missingProperty = soft.missingProperty;
+        return buildResult(request, outcome);
+    }
+
     outcome.errorCode = qtiva::ipc::playback::Error::Timeout;
     return buildResult(request, outcome);
 }

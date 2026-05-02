@@ -63,6 +63,17 @@ QString formatPlaybackError(ipc::playback::Error code, const ErrorFormatContext 
                    "PlaybackError",
                    "Command '%1' uses a ChangeType value that is not valid for object '%2'")
             .arg(commandToken, objId);
+    case ipc::playback::Error::VerificationFailed: {
+        if (!details.missingProperty.isEmpty()) {
+            return QCoreApplication::translate(
+                       "PlaybackError",
+                       "Verification failed for '%1': property '%2' has value '%3', expected '%4'")
+                .arg(objId, details.missingProperty, details.actualValue, details.expectedValue);
+        }
+        return QCoreApplication::translate(
+                   "PlaybackError", "Verification failed for '%1': value is '%2', expected '%3'")
+            .arg(objId, details.actualValue, details.expectedValue);
+    }
     }
     Q_UNREACHABLE();
 }

@@ -19,6 +19,10 @@ namespace qtiva::agent::playback::handlers {
 /// What the dispatcher must observe about the target BEFORE calling the
 /// handler's perform().
 enum class ConditionKind {
+    /// Action does not depend on any AUT object - target lookup is skipped
+    /// entirely. Used for queries that read AUT-process-level state
+    /// (environment variables etc).
+    None,
     /// Object exists in the agent's tracked model - it has been created
     /// and not yet destroyed. Nothing more is checked.
     CreatedOnly,
@@ -51,6 +55,13 @@ struct ActionOutcome {
     QString objectClass;
     QString missingProperty;
     QString diagnostic;
+
+    // Set together with errorCode == VerificationFailed - carries the
+    // last observed property value and the user-supplied expected value
+    // so the daemon can build a precise localised message
+    QString actualValue;
+    QString expectedValue;
+
     QJsonValue result;
 
     ActionOutcome() = default;
@@ -87,11 +98,18 @@ public:
 
     /// Optional handler-specific precondition. Runs on the GUI thread!
     /// Typical use: verify the target is of an expected class (e.g. a QAbstractButton).
+    /// Used in most cases.
     virtual bool isReady(QObject *target, ActionOutcome *outcome) const noexcept
     {
         Q_UNUSED(target);
         Q_UNUSED(outcome);
         return true;
+    }
+    /// Used (overridden) in cases when we need to wait not just for an object to be ready,
+    /// but for a specific condition to be met, which may require parameters (e.g. verify).
+    virtual bool isReady(const ActionContext &ctx, ActionOutcome *outcome) const noexcept
+    {
+        return isReady(ctx.target, outcome);
     }
 
     /// Executes the action. Called on the playback thread AFTER the

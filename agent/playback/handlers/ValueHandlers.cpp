@@ -15,6 +15,7 @@
 #include <QTime>
 #include <QVariant>
 
+#include "property_writer.hpp"
 #include "common/change_type.hpp"
 #include "common/ipc_playback_protocol.hpp"
 #include "playback/GuiBridge.hpp"
@@ -35,25 +36,8 @@ void recordActionFailed(const QString &diagnostic, gestures::Inner &inner) noexc
 }
 
 // ---------------------------------------------------------------------------
-// Property write helpers
+// Property write ext helpers
 // ---------------------------------------------------------------------------
-
-// Write to a QtQuick element's property via QQmlProperty
-void writeQuickProperty(QObject *target, const char *prop, const QVariant &value,
-                        gestures::Inner &inner) noexcept
-{
-    QQmlProperty qmlProp(target, QLatin1String(prop));
-    if (!qmlProp.isValid() || !qmlProp.isWritable()) {
-        recordActionFailed(
-            QStringLiteral("property '%1' is not writable on the target").arg(QLatin1String(prop)),
-            inner);
-        return;
-    }
-    if (!qmlProp.write(value)) {
-        recordActionFailed(QStringLiteral("write to property '%1' failed").arg(QLatin1String(prop)),
-                           inner);
-    }
-}
 
 // Plain QObject::setProperty wrapper for QtWidgets targets
 void writeWidgetProperty(QObject *target, const char *prop, const QVariant &value,
@@ -129,6 +113,7 @@ std::optional<int> tryValueFromText(QObject *target, const QString &text) noexce
 void setNumericValue(QObject *target, double value, std::optional<double> secondValue,
                      gestures::Inner &inner) noexcept
 {
+    using namespace qtiva::agent::playback::handlers;
     if (secondValue.has_value()) {
         // Range slider: only valid when both values are numeric and target is
         // QQuickRangeSlider. Any other class with a second value present is a
@@ -189,6 +174,7 @@ void setNumericValue(QObject *target, double value, std::optional<double> second
 
 void setStringValue(QObject *target, const QString &text, gestures::Inner &inner) noexcept
 {
+    using namespace qtiva::agent::playback::handlers;
     if (target->inherits("QDateTimeEdit")) {
         // Try the most informative parse first (datetime), then fall back
         const auto dateTime = QDateTime::fromString(text, Qt::ISODate);

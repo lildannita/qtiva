@@ -99,4 +99,55 @@ GestureResult mousePressReleaseOutside(GuiBridge *bridge, QObject *object, Qt::M
         runMouseOperation(MouseOperation::CancelledClick, object, button, localPos, inner);
     });
 }
+
+GestureResult wheelEvent(GuiBridge *bridge, QObject *object, QPoint pixelDelta, QPoint angleDelta,
+                         std::optional<QPoint> localPos, int timeoutMs) noexcept
+{
+    return dispatch(bridge, timeoutMs, [object, pixelDelta, angleDelta, localPos](Inner &inner) {
+        // QtTest has no wheel helper. We post a QWheelEvent directly to
+        // the receiving QWidget / QWindow.
+        auto resolution = resolveGestureTarget(object, localPos);
+        if (!resolution.ok()) {
+            inner.errorCode = resolution.errorCode;
+            inner.objectClass = resolution.objectClass;
+            inner.diagnostic = resolution.diagnostic;
+            return;
+        }
+
+        const auto &target = resolution.target;
+        const QPointF posF(target.localPos);
+
+        // globalPosition: a hardware wheel event carries screen coords too.
+        // QWidget::mapToGlobal handles the widget-local case directly.
+        // QQuickItem flow: target.localPos has already been mapToScene'd
+        // by the resolver, i.e. it's window-local; map through the window.
+        QPointF globalPosF = posF;
+        if (target.isWidgetValid()) {
+            globalPosF = target.widget->mapToGlobal(posF.toPoint());
+        }
+        else if (target.isWindowValid()) {
+            globalPosF = target.window->mapToGlobal(posF.toPoint());
+        }
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        QWheelEvent event(posF, globalPosF, pixelDelta, angleDelta, Qt::NoButton, Qt::NoModifier,
+                          Qt::NoScrollPhase, /*inverted=*/false, Qt::MouseEventNotSynthesized);
+#else
+        QWheelEvent event(posF, globalPosF, pixelDelta, angleDelta,
+                          /*qt4Delta=*/0, Qt::Vertical, Qt::NoButton, Qt::NoModifier,
+                          Qt::NoScrollPhase, Qt::MouseEventNotSynthesized);
+#endif
+
+        if (target.isWidgetValid()) {
+            QCoreApplication::sendEvent(target.widget.data(), &event);
+        }
+        else if (target.isWindowValid()) {
+            QCoreApplication::sendEvent(target.window.data(), &event);
+        }
+        else {
+            inner.errorCode = qtiva::ipc::playback::Error::InternalError;
+            inner.diagnostic = QStringLiteral("resolved target lost its widget/window");
+        }
+    });
+}
 } // namespace qtiva::agent::playback::gestures

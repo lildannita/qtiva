@@ -162,36 +162,43 @@ QJSValue ActionRunner::run(ScriptRunner &runner, const CallSpec &spec, const QJS
     // (2) Target resolution
     ScriptRunner::ResolvedTarget resolvedTarget;
     if (!error.has_value()) {
-        const auto isChained = spec.targetSource == TargetSource::TargetRefOrMapping
-                               && target.isObject()
-                               && target.property(QLatin1String(kTargetRefMark)).toBool();
-
-        if (isChained) {
-            auto unwrapRes = unwrapHandleId(target);
-            if (unwrapRes.second.has_value()) {
-                error = std::move(unwrapRes.second);
-            }
-            else {
-                Q_ASSERT(unwrapRes.first != 0);
-                const auto targetPath = target.property(QLatin1String(kTargetPathMark)).toString();
-                const auto mappingId
-                    = target.property(QLatin1String(kTargetMappingIdMark)).toString();
-                auto resolveRes = runner.resolveExplicitTarget(
-                    unwrapRes.first, targetPath,
-                    mappingId.isEmpty() ? std::nullopt : std::optional<QString>(mappingId));
-                resolvedTarget = std::move(resolveRes.first);
-                error = std::move(resolveRes.second);
-            }
+        if (spec.targetSource == TargetSource::Targetless) {
+            auto resolveRes = runner.resolveCurrentApp();
+            resolvedTarget = std::move(resolveRes.first);
+            error = std::move(resolveRes.second);
         }
         else {
-            auto mappingRes = unwrapMappingId(target);
-            if (mappingRes.second.has_value()) {
-                error = std::move(mappingRes.second);
+            const auto isChained = spec.targetSource == TargetSource::TargetRefOrMapping
+                                   && target.isObject()
+                                   && target.property(QLatin1String(kTargetRefMark)).toBool();
+            if (isChained) {
+                auto unwrapRes = unwrapHandleId(target);
+                if (unwrapRes.second.has_value()) {
+                    error = std::move(unwrapRes.second);
+                }
+                else {
+                    Q_ASSERT(unwrapRes.first != 0);
+                    const auto targetPath
+                        = target.property(QLatin1String(kTargetPathMark)).toString();
+                    const auto mappingId
+                        = target.property(QLatin1String(kTargetMappingIdMark)).toString();
+                    auto resolveRes = runner.resolveExplicitTarget(
+                        unwrapRes.first, targetPath,
+                        mappingId.isEmpty() ? std::nullopt : std::optional<QString>(mappingId));
+                    resolvedTarget = std::move(resolveRes.first);
+                    error = std::move(resolveRes.second);
+                }
             }
             else {
-                auto resolveRes = runner.resolveCurrentTarget(mappingRes.first);
-                resolvedTarget = std::move(resolveRes.first);
-                error = std::move(resolveRes.second);
+                auto mappingRes = unwrapMappingId(target);
+                if (mappingRes.second.has_value()) {
+                    error = std::move(mappingRes.second);
+                }
+                else {
+                    auto resolveRes = runner.resolveCurrentTarget(mappingRes.first);
+                    resolvedTarget = std::move(resolveRes.first);
+                    error = std::move(resolveRes.second);
+                }
             }
         }
     }

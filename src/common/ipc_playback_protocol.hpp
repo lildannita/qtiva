@@ -30,6 +30,7 @@ inline constexpr char kAngleDeltaY[] = "angle_delta_y";
 inline constexpr char kIndexPath[] = "index_path";
 inline constexpr char kCells[] = "cells";
 inline constexpr char kProgress[] = "progress";
+inline constexpr char kExpected[] = "expected";
 
 // Error context - optional structured fields the agent sends together
 // with a non-zero error_code so the daemon can build a localised
@@ -37,6 +38,8 @@ inline constexpr char kProgress[] = "progress";
 inline constexpr char kErrorObjectClass[] = "error_object_class";
 inline constexpr char kErrorMissingProperty[] = "error_missing_property";
 inline constexpr char kErrorDiagnostic[] = "error_diagnostic";
+inline constexpr char kErrorActual[] = "error_actual";
+inline constexpr char kErrorExpected[] = "error_expected";
 } // namespace qtiva::ipc::playback::key
 
 namespace qtiva::ipc::playback::msg {
@@ -87,6 +90,7 @@ enum class Command : int {
     ClearSelection = 33,
     SetDelayProgress = 34,
     TypeText = 35,
+    Verify = 36,
 };
 
 /// QHash<Command, ...> support.
@@ -103,7 +107,7 @@ inline int commandToWire(Command c) noexcept
 
 inline Command wireToCommand(int v) noexcept
 {
-    if (v >= static_cast<int>(Command::Unknown) && v <= static_cast<int>(Command::TypeText)) {
+    if (v >= static_cast<int>(Command::Unknown) && v <= static_cast<int>(Command::Verify)) {
         return static_cast<Command>(v);
     }
     Q_UNREACHABLE();
@@ -182,6 +186,8 @@ inline const char *commandName(Command c) noexcept
         return "setDelayProgress";
     case Command::TypeText:
         return "typeText";
+    case Command::Verify:
+        return "verify";
     case Command::Unknown:
         return "unknown";
     }
@@ -204,6 +210,7 @@ enum class Error : int {
     Timeout = 8,
     InternalError = 9,
     UnsupportedEnum = 10,
+    VerificationFailed = 11,
 };
 
 inline int errorToWire(Error e) noexcept
@@ -213,7 +220,7 @@ inline int errorToWire(Error e) noexcept
 
 inline Error wireToError(int v) noexcept
 {
-    if (v >= static_cast<int>(Error::None) && v <= static_cast<int>(Error::InternalError)) {
+    if (v >= static_cast<int>(Error::None) && v <= static_cast<int>(Error::VerificationFailed)) {
         return static_cast<Error>(v);
     }
     Q_UNREACHABLE();

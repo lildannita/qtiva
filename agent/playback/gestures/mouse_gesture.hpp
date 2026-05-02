@@ -36,4 +36,7 @@ GestureResult mouseDblClick(GuiBridge *bridge, QObject *object, Qt::MouseButton 
 // release lands outside the pressed widget's hit-area).
 GestureResult mousePressReleaseOutside(GuiBridge *bridge, QObject *object, Qt::MouseButton button,
                                        std::optional<QPoint> localPos, int timeoutMs) noexcept;
+
+GestureResult wheelEvent(GuiBridge *bridge, QObject *object, QPoint pixelDelta, QPoint angleDelta,
+                         std::optional<QPoint> localPos, int timeoutMs) noexcept;
 } // namespace qtiva::agent::playback::gestures

@@ -55,6 +55,8 @@ private:
         // by the dispatcher's handlers map for the dispatcher's entire
         // lifetime, so a raw pointer is safe here.
         handlers::ActionHandler *handler = nullptr;
+        // Most recent "not ready, here's why" outcome from the handler's isReady
+        handlers::ActionOutcome lastSoftOutcome;
     };
 
     enum class AttemptKind {
@@ -91,7 +93,7 @@ private:
                                                QJsonObject *immediateResult) noexcept;
     QObject *lookupObject(const QString &path) const noexcept;
 
-    AttemptKind tryProcess(const PendingRequest &request, QJsonObject *result) noexcept;
+    AttemptKind tryProcess(PendingRequest &request, QJsonObject *result) noexcept;
     void adjustPollTimer() noexcept;
 
     QJsonObject buildResult(const PendingRequest &request,
