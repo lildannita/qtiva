@@ -13,6 +13,7 @@
 #include <QTimer>
 #include <QMutexLocker>
 #include <QRecursiveMutex>
+#include <QAbstractSocket>
 
 #include <private/qhooks_p.h>
 
@@ -47,6 +48,12 @@ Agent::Agent(LaunchEnv launchEnv) noexcept
 {
     Q_ASSERT(qApp != nullptr);
     Q_ASSERT(thread() == qApp->thread());
+
+    // TODO: quick fix for:
+    // QObject::connect: Cannot queue arguments of type 'QAbstractSocket::SocketState'
+    // (Make sure 'QAbstractSocket::SocketState' is registered using qRegisterMetaType().)
+    qRegisterMetaType<QAbstractSocket::SocketState>("QAbstractSocket::SocketState");
+    qRegisterMetaType<QAbstractSocket::SocketError>("QAbstractSocket::SocketError");
 
     queueTimer_->setSingleShot(false);
     queueTimer_->setInterval(0);
