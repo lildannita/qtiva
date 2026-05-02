@@ -6,6 +6,7 @@
 #include <QStringLiteral>
 #include <QVariant>
 #include <QWidget>
+#include <QTimer>
 
 #include "common/ipc_playback_protocol.hpp"
 #include "playback/GuiBridge.hpp"
@@ -28,13 +29,26 @@ ActionOutcome invokeCloseOnGui(const handlers::ActionContext &ctx) noexcept
 {
     auto *target = ctx.target;
     ActionOutcome outcome;
-    ctx.guiBridge->runInGuiThreadSync([target, &outcome]() {
-        const bool ok = QMetaObject::invokeMethod(target, "close", Qt::DirectConnection);
-        if (!ok) {
-            outcome.errorCode = qtiva::ipc::playback::Error::ActionFailed;
-            outcome.diagnostic = QStringLiteral("invokeMethod 'close' returned false");
-        }
+
+    // ctx.guiBridge->runInGuiThreadSync([target, &outcome]() {
+    //     const bool ok = QMetaObject::invokeMethod(target, "close", Qt::DirectConnection);
+    //     if (!ok) {
+    //         outcome.errorCode = qtiva::ipc::playback::Error::ActionFailed;
+    //         outcome.diagnostic = QStringLiteral("invokeMethod 'close' returned false");
+    //     }
+    // });
+
+    // TODO: find better solution:
+    // Use `QueuedConnection + delay` so the reply IPC has a chance to leave the
+    // socket buffer BEFORE close() takes the AUT (and the socket) down.
+    // Direct call would race the AUT exit against our reply.
+    ctx.guiBridge->runInGuiThreadSync([target]() {
+        // QTimer::singleShot(100, target, [target] {
+        //     QMetaObject::invokeMethod(target, "close", Qt::QueuedConnection);
+        // });
+        QMetaObject::invokeMethod(target, "close", Qt::QueuedConnection);
     });
+
     return outcome;
 }
 } // namespace
