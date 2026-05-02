@@ -7,6 +7,7 @@ from typing import Dict, List, Optional
 
 from buildlib.constants import (QT5_VERSION_MAJOR, QT6_VERSION_MAJOR)
 from buildlib.log import die
+from buildlib.platform import is_windows
 from buildlib.process import run
 
 
@@ -43,9 +44,12 @@ def cmake_configure(
 ) -> None:
     cmake = "cmake"
     if qt6_install:
-        qt_cmake = qt6_install / "bin" / "qt-cmake"
+        if is_windows():
+            qt_cmake = qt6_install / "bin" / "qt-cmake.bat"
+        else:
+            qt_cmake = qt6_install / "bin" / "qt-cmake"
         if not qt_cmake.is_file():
-            die(f"qt-cmake (Qt6) not found: {qt_cmake}")
+            die(f"qt-cmake not found: {qt_cmake}")
             return None  # unreachable
         cmake = str(qt_cmake)
 

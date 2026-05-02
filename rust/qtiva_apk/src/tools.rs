@@ -190,7 +190,7 @@ fn sdk_standard_locations() -> Vec<PathBuf> {
     #[cfg(target_os = "windows")]
     {
         if let Some(local) = env::var_os("LOCALAPPDATA") {
-            let android_dir = PathBuf::from(home).join("Android");
+            let android_dir = PathBuf::from(local).join("Android");
             locations.push(android_dir.join("sdk"));
             locations.push(android_dir.join("Sdk"));
         }

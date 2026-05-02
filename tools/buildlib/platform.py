@@ -7,7 +7,7 @@ import platform as _platform
 import sys
 from typing import Optional, Tuple
 
-from buildlib.log import die
+from buildlib.log import warn, die
 
 
 JOBS = os.cpu_count() or 1
@@ -19,6 +19,10 @@ def is_linux() -> bool:
 
 def is_macos() -> bool:
     return sys.platform == "darwin"
+
+
+def is_windows() -> bool:
+    return sys.platform == "win32"
 
 
 def which(cmd: str) -> Optional[str]:
@@ -33,6 +37,31 @@ def find_make() -> str:
             return p
     die("Neither make nor gmake found in PATH.")
     return "make"
+
+
+def find_windows_make(toolchain: str) -> str:
+    """
+    MinGW: mingw32-make
+    MSVC:  jom (parallel, preferred) or nmake (single-threaded fallback)
+    """
+    if toolchain == "mingw":
+        p = which("mingw32-make")
+        if p:
+            return p
+        die("mingw32-make not found in PATH.")
+    elif toolchain == "msvc":
+        p = which("jom")
+        if p:
+            return p
+        p = which("nmake")
+        if p:
+            warn("jom not found - using nmake (single-threaded, slower).")
+            return p
+        die("Neither jom nor nmake found in PATH.")
+    else:
+        die(f"Unknown Windows toolchain: {toolchain}")
+    return "nmake"  # unreachable
+
 
 def find_generator() -> Optional[str]:
     if which("ninja"):

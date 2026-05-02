@@ -4,11 +4,9 @@
 from __future__ import annotations
 
 import argparse
-import shutil
-import subprocess
 import sys
 from pathlib import Path
-from typing import Final, List, Optional, Tuple
+from typing import Final, Optional, Tuple
 
 # Make `buildlib` importable.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -16,6 +14,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from buildlib.log import set_tag, log, warn, die
 from buildlib.platform import is_linux, is_macos, which, find_make, JOBS
 from buildlib.process import run
+from buildlib.qtbuild import (
+    QT_SUPER_REPO_HTTPS_URL,
+    QT515_SUPER_SHA, QT65_SUPER_SHA, QT68_SUPER_SHA,
+    QT515_LABEL, QT65_LABEL, QT68_LABEL,
+    WT_QT515_NAME, WT_QT65_NAME, WT_QT68_NAME,
+    BUILD_QT_PREFIX_DIRNAME, BUILD_QT_ANDROID_SUFFIX_DIRNAME,
+    INSTALL_QT_PREFIX_DIRNAME, INSTALL_QT_ANDROID_SUFFIX_DIRNAME,
+    ensure_super_repo, ensure_worktree, run_init_repository, reset_all_submodules,
+    apply_patches, clean_build_directory, find_configure,
+)
 from buildlib.xcode import (
     XCODE_FULL_DEVELOPER_DIR,
     xcode_get_current_developer_dir,
@@ -38,32 +46,6 @@ from buildlib.java import (
 )
 
 set_tag("qtbuild")
-
-# --- Git ----------------------------------------------------------------------
-QT_SUPER_REPO_HTTPS_URL: Final[str] = "https://invent.kde.org/qt/qt/qt5.git"
-QT_SUPER_DIRNAME_DEFAULT: Final[str] = "qt5-kde-super"
-
-QT515_SUPER_SHA: Final[str] = "b966a9ddb282501e772dd6aad66a7b8cb1d6559a"
-# QT62_SUPER_SHA: Final[str] = "ddc22d5d868e82f1348523fa64f24d4df58e29b9"
-QT65_SUPER_SHA: Final[str] = "a2204e70bed0f4dc57e4b2a60f63e88de0e48dc0"
-QT68_SUPER_SHA: Final[str] = "5d18cb403cc6f0335570a693cf7cde9092eb2f2b"
-
-QT515_LABEL: Final[str] = "5.15.18"
-# QT62_LABEL: Final[str] = "6.2.13"
-QT65_LABEL: Final[str] = "6.5.8"
-QT68_LABEL: Final[str] = "6.8.3"
-
-# --- Worktree directory names -------------------------------
-WT_QT515_NAME: Final[str] = "qt-5.15"
-# WT_QT62_NAME: Final[str] = "qt-6.2"
-WT_QT65_NAME: Final[str] = "qt-6.5"
-WT_QT68_NAME: Final[str] = "qt-6.8"
-
-# --- Build & Install roots (relative to repo_path/..) ------------------------
-BUILD_QT_PREFIX_DIRNAME: Final[str] = "build-qt-"
-BUILD_QT_ANDROID_SUFFIX_DIRNAME: Final[str] = "-Android"
-INSTALL_QT_PREFIX_DIRNAME: Final[str] = "Qt-"
-INSTALL_QT_ANDROID_SUFFIX_DIRNAME: Final[str] = "-Android"
 
 # --- Module lists -------------------------------------------------------------
 QT5_MODULES_LIST: Final[Tuple[str, ...]] = (
@@ -183,128 +165,16 @@ QT6_CONFIGURE_ANDROID_ARGS: Final[Tuple[str, ...]] = (
     "-no-feature-qml-debug",
 )
 
-# --- Patches ------------------------------------------------------------------
-BASE_DIR: Final[Path] = Path(__file__).resolve().parent
-QT_PATCHES_DIR: Final[Path] = BASE_DIR / "qt-patches"
-PATCH_FILE_EXTS: Final[Tuple[str, ...]] = (".patch", ".diff")
-
 # --- Required tools -----------------------------------------------------------
 REQUIRED_TOOLS: Tuple[str, ...] = ("git", "perl", "cmake", "ninja")
-
-
-# =============================================================================
-# Git / repo setup
-# =============================================================================
-
-def ensure_super_repo(repo_path: Path) -> None:
-    if (repo_path / ".git").exists() or (repo_path / ".git").is_file():
-        log(f"Super repo exists: {repo_path}")
-        return
-    log(f"Cloning super repo via HTTPS into: {repo_path}")
-    repo_path.parent.mkdir(parents=True, exist_ok=True)
-    run(["git", "clone", QT_SUPER_REPO_HTTPS_URL, str(repo_path)])
-
-
-def ensure_worktree(repo_path: Path, worktree_path: Path, ref: str) -> None:
-    if worktree_path.exists() and worktree_path.is_dir():
-        log(f"Worktree exists: {worktree_path}")
-        return
-    worktree_path.parent.mkdir(parents=True, exist_ok=True)
-    log(f"Creating worktree: {worktree_path} @ {ref}")
-    run(["git", "-C", str(repo_path), "worktree", "add", str(worktree_path), ref])
-
-
-def run_init_repository(src: Path, module_subset: Tuple[str, ...]) -> None:
-    subset_str = ",".join(module_subset)
-    init_repo = src / "init-repository"
-    init_repo_pl = src / "init-repository.pl"
-    if init_repo.exists():
-        cmd = [str(init_repo), f"--module-subset={subset_str}", "-f"]
-    elif init_repo_pl.exists():
-        cmd = ["perl", str(init_repo_pl), f"--module-subset={subset_str}", "-f"]
-    else:
-        die(f"init-repository not found in {src}")
-    run(cmd, cwd=src)
-
-
-# =============================================================================
-# Patching
-# =============================================================================
-
-def patch_files_in(dir_path: Path) -> List[Path]:
-    if not dir_path.exists():
-        return []
-    return sorted([p for p in dir_path.iterdir() if p.is_file() and p.suffix in PATCH_FILE_EXTS])
-
-
-def git_apply_patch(module_dir: Path, patch_file: Path) -> bool:
-    patch_bytes = patch_file.read_bytes()
-
-    p = subprocess.run(
-        ["git", "-C", str(module_dir), "apply", "--check"],
-        input=patch_bytes,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-    if p.returncode != 0:
-        return False
-
-    run(["git", "-C", str(module_dir), "apply", str(patch_file)])
-    return True
-
-
-def reset_all_submodules(worktree: Path) -> None:
-    log(f"Resetting all submodules in {worktree.name}")
-    subprocess.run(
-        ["git", "-C", str(worktree), "submodule", "foreach", "git", "reset", "--hard", "HEAD"],
-        check=True,
-    )
-
-
-def apply_patches(src: Path, prefix: Path) -> None:
-    patch_set_dir = QT_PATCHES_DIR / prefix.name
-    if not patch_set_dir.is_dir():
-        return
-
-    # Discover modules with patches
-    for module_dir in sorted(patch_set_dir.iterdir()):
-        if not module_dir.is_dir():
-            continue
-        patches = patch_files_in(module_dir)
-        if not patches:
-            continue
-
-        target_dir = src / module_dir.name
-        if not target_dir.exists():
-            die(f"Module directory missing, can't apply patches: {target_dir}")
-
-        log(f"Applying patches for [{prefix.name}] -> {module_dir.name}")
-        for pf in patches:
-            if git_apply_patch(target_dir, pf):
-                log(f"  [applied] {pf.name}")
-            else:
-                die(f"Patch does not apply to {module_dir.name}: {pf}")
 
 
 # =============================================================================
 # Build helpers
 # =============================================================================
 
-def clean_build_directory(build_dir: Path, clean_build_dir: bool) -> None:
-    if clean_build_dir and build_dir.exists():
-        log(f"Removing build directory: {build_dir}")
-        shutil.rmtree(build_dir)
-
-
 def looks_like_qt6_installed(prefix: Path) -> bool:
     return (prefix / "bin" / "qtpaths").exists() or (prefix / "bin" / "qtpaths6").exists()
-
-
-def find_configure(src: Path) -> Path:
-    configure = src / "configure"
-    if not configure.exists():
-        die(f"configure not found: {configure}")
-    return configure    
 
 
 def build_qt6_desktop(
@@ -515,8 +385,8 @@ def main() -> None:
                 log("Switched to full Xcode (preferred for all Qt builds).")
             else:
                 # Full Xcode is not installed.
-                # Qt 5.15 and 6.5 can still build with CLT — just warn.
-                # Qt 6.8 absolutely requires full Xcode — die.
+                # Qt 5.15 and 6.5 can still build with CLT - just warn.
+                # Qt 6.8 absolutely requires full Xcode - die.
                 if not args.skip_qt68:
                     die(
                         "Qt 6.8 requires full Xcode, but /Applications/Xcode.app was not found.\n"

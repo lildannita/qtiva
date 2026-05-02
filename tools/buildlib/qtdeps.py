@@ -3,10 +3,10 @@
 Determines which Qt shared libraries a given binary (agent, daemon, etc.) depends on,
 including transitive dependencies. Uses platform-appropriate tools:
 
-    Linux  (desktop + Android cross): readelf -d
-    macOS  (desktop):                 otool -L
-    macOS  (Android cross):           llvm-readelf from NDK
-    Windows:                          TODO (dumpbin /dependents or PE parsing)
+    Linux   (desktop + Android cross): readelf -d
+    macOS   (desktop):                 otool -L
+    macOS   (Android cross):           llvm-readelf from NDK
+    Windows (desktop):                 Pure-Python PE parser
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import struct
 import subprocess
 from pathlib import Path
 from typing import List, Optional, Set, Tuple
@@ -51,7 +52,8 @@ def find_readelf(android_ndk: Optional[Path] = None) -> Optional[str]:
 def find_dumpbin() -> Optional[str]:
     """Find `dumpbin.exe` for PE dependency analysis (Windows only).
 
-    TODO: implement proper discovery via vswhere or VS Developer environment.
+    Not strictly required - the Python-based PE parser works without it.
+    Kept for optional use if present.
     """
     if which("dumpbin"):
         return "dumpbin"
@@ -104,10 +106,110 @@ def get_macho_deps(dylib_path: Path) -> List[str]:
     return deps
 
 
-def get_pe_imports(dll_path: Path, dumpbin_cmd: str) -> List[str]:
-    # TODO: parse `dumpbin /dependents <dll_path>` output
-    warn(f"PE import extraction not yet implemented (for {dll_path.name})")
-    return []
+def get_pe_imports(dll_path: Path) -> List[str]:
+    """Extract imported DLL names from a PE file using only Python stdlib.
+
+    Parses the PE import directory to find all DLL names this binary
+    depends on.  Works on both PE32 (32-bit) and PE32+ (64-bit) files.
+    """
+    try:
+        data = dll_path.read_bytes()
+    except IOError as e:
+        warn(f"Cannot read PE file {dll_path.name}: {e}")
+        return []
+
+    try:
+        return _parse_pe_imports(data, dll_path.name)
+    except (struct.error, IndexError, ValueError) as e:
+        warn(f"Failed to parse PE file {dll_path.name}: {e}")
+        return []
+
+
+def _parse_pe_imports(data: bytes, filename: str) -> List[str]:
+    # DOS header
+    if data[:2] != b"MZ":
+        warn(f"Not a valid PE file (no MZ signature): {filename}")
+        return []
+
+    pe_offset = struct.unpack_from("<I", data, 0x3C)[0]
+
+    # PE signature
+    if data[pe_offset:pe_offset + 4] != b"PE\0\0":
+        warn(f"Not a valid PE file (no PE signature): {filename}")
+        return []
+
+    # COFF header (starts right after PE signature)
+    coff_offset = pe_offset + 4
+    num_sections = struct.unpack_from("<H", data, coff_offset + 2)[0]
+    optional_header_size = struct.unpack_from("<H", data, coff_offset + 16)[0]
+
+    # Optional header
+    opt_offset = coff_offset + 20
+    opt_magic = struct.unpack_from("<H", data, opt_offset)[0]
+
+    if opt_magic == 0x10B:       # PE32
+        data_dir_offset = opt_offset + 96
+    elif opt_magic == 0x20B:     # PE32+ (64-bit)
+        data_dir_offset = opt_offset + 112
+    else:
+        warn(f"Unknown PE optional header magic 0x{opt_magic:X}: {filename}")
+        return []
+
+    # Import directory is DataDirectory[1] (index 1, each entry is 8 bytes)
+    import_rva = struct.unpack_from("<I", data, data_dir_offset + 8)[0]
+    import_size = struct.unpack_from("<I", data, data_dir_offset + 12)[0]
+
+    if import_rva == 0 or import_size == 0:
+        return []
+
+    # Section table
+    section_table_offset = opt_offset + optional_header_size
+    sections: List[Tuple[int, int, int, int]] = []
+    for i in range(num_sections):
+        off = section_table_offset + i * 40
+        sec_vaddr = struct.unpack_from("<I", data, off + 12)[0]
+        sec_vsize = struct.unpack_from("<I", data, off + 8)[0]
+        sec_raw_size = struct.unpack_from("<I", data, off + 16)[0]
+        sec_raw_ptr = struct.unpack_from("<I", data, off + 20)[0]
+        sections.append((sec_vaddr, sec_vsize, sec_raw_ptr, sec_raw_size))
+
+    def rva_to_offset(rva: int) -> Optional[int]:
+        for vaddr, vsize, raw_ptr, raw_size in sections:
+            if vaddr <= rva < vaddr + max(vsize, raw_size):
+                return rva - vaddr + raw_ptr
+        return None
+
+    # Read import directory table entries (each 20 bytes, null-terminated)
+    import_file_offset = rva_to_offset(import_rva)
+    if import_file_offset is None:
+        warn(f"Could not resolve import directory RVA: {filename}")
+        return []
+
+    imports: List[str] = []
+    pos = import_file_offset
+    while pos + 20 <= len(data):
+        entry = data[pos:pos + 20]
+        if entry == b"\0" * 20:
+            break
+        pos += 20
+
+        name_rva = struct.unpack_from("<I", entry, 12)[0]
+        if name_rva == 0:
+            break
+
+        name_offset = rva_to_offset(name_rva)
+        if name_offset is None:
+            continue
+
+        # Read null-terminated ASCII string
+        end = data.index(b"\0", name_offset)
+        try:
+            dll_name = data[name_offset:end].decode("ascii")
+            imports.append(dll_name)
+        except (UnicodeDecodeError, ValueError):
+            continue
+
+    return imports
 
 
 # =============================================================================
@@ -123,8 +225,8 @@ def _is_qt_macho_dep(dep: str) -> bool:
 
 
 def _is_qt_pe_dep(name: str) -> bool:
-    # TODO: check
-    return name.startswith("Qt") and name.endswith(".dll")
+    lower = name.lower()
+    return lower.startswith("qt") and lower.endswith(".dll")
 
 
 # =============================================================================
@@ -213,11 +315,34 @@ def collect_qt_macho_deps(
 def collect_qt_pe_deps(
     binary_path: Path,
     qt_bin_dir: Path,
-    dumpbin_cmd: str,
+    _dumpbin_cmd: str,
 ) -> Set[str]:
-    # TODO: transitive resolution similar to collect_qt_elf_deps
-    warn(f"PE dependency collection not yet implemented (for {binary_path.name})")
-    return set()
+    """Transitively collect Qt DLL dependencies using the Python PE parser.
+
+    *dumpbin_cmd* is accepted for API compatibility but is not used;
+    the pure-Python parser (``get_pe_imports``) is used instead.
+    """
+    direct = [n for n in get_pe_imports(binary_path) if _is_qt_pe_dep(n)]
+    to_process = set(direct)
+    collected: Set[str] = set()
+
+    while to_process:
+        dll_name = to_process.pop()
+        if dll_name in collected:
+            continue
+        collected.add(dll_name)
+
+        dll_path = _resolve_pe_in_dir(dll_name, qt_bin_dir)
+        if dll_path is None:
+            die(f"Qt dep not found in {qt_bin_dir.name}: {dll_name}")
+            continue  # unreachable
+
+        sub_needed = [n for n in get_pe_imports(dll_path) if _is_qt_pe_dep(n)]
+        for dep in sub_needed:
+            if dep not in collected:
+                to_process.add(dep)
+
+    return collected
 
 
 # =============================================================================
@@ -275,6 +400,23 @@ def _find_related_files(lib_name: str, qt_lib_dir: Path) -> List[Path]:
         elif p.name.startswith(lib_name) and p.name[len(lib_name):].startswith("."):
             results.append(p)
     return sorted(results)
+
+
+# =============================================================================
+# Helpers: PE (Windows)
+# =============================================================================
+
+def _resolve_pe_in_dir(dll_name: str, qt_bin_dir: Path) -> Optional[Path]:
+    """Case-insensitive DLL lookup in a directory."""
+    direct = qt_bin_dir / dll_name
+    if direct.exists():
+        return direct
+
+    lower = dll_name.lower()
+    for p in qt_bin_dir.iterdir():
+        if p.is_file() and p.name.lower() == lower:
+            return p
+    return None
 
 
 # =============================================================================
@@ -342,5 +484,16 @@ def copy_pe_deps(
     qt_bin_dir: Path,
     dest_dir: Path,
 ) -> None:
-    # TODO: simple shutil.copy2 for each Qt*.dll
-    warn(f"PE dependency copying not yet implemented")
+    dest_dir.mkdir(parents=True, exist_ok=True)
+
+    for dll_name in sorted(deps):
+        src = _resolve_pe_in_dir(dll_name, qt_bin_dir)
+        if not src:
+            die(f"Cannot find {dll_name} in {qt_bin_dir}")
+            continue  # unreachable
+
+        dest = dest_dir / src.name
+        if dest.exists():
+            continue
+        shutil.copy2(src, dest)
+        log(f"    {src.name}")

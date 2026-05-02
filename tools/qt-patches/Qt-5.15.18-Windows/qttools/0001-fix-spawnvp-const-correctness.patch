@@ -1,0 +1,25 @@
+From e582bdd4f6d8c642cf9b71ca86214d47e1a8aa33 Mon Sep 17 00:00:00 2001
+From: Danil Goldyshev <goldyshev02@mail.ru>
+Date: Sat, 2 May 2026 19:47:51 +0300
+Subject: [PATCH] Fix spawnvp const correctness
+
+---
+ src/assistant/qcollectiongenerator/main.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/src/assistant/qcollectiongenerator/main.c b/src/assistant/qcollectiongenerator/main.c
+index 783a799a1..f0183ad37 100644
+--- a/src/assistant/qcollectiongenerator/main.c
++++ b/src/assistant/qcollectiongenerator/main.c
+@@ -98,7 +98,9 @@ int main(int argc, char *argv[])
+ 
+     argv[0] = newPath;
+ #ifdef _WIN32
+-    const intptr_t ret = _spawnvp(_P_WAIT, newPath, argv);
++    // const intptr_t ret = _spawnvp(_P_WAIT, newPath, argv);
++    const char * const *args = (const char * const*)argv;
++    const intptr_t ret = _spawnvp(_P_WAIT, newPath, args);
+     if (ret == -1) {
+         fprintf(stderr, "Error while executing \"%s\" tool.\n", newPath);
+         return 3;
+-- 
