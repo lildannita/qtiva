@@ -152,13 +152,11 @@ QT6_CONFIGURE_WINDOWS_ARGS: Final[Tuple[str, ...]] = (
     "-skip", "qtwayland",
 )
 
-# --- Install dir suffixes ----------------------------------------------------
-INSTALL_SUFFIX_MINGW: Final[str] = "-mingw"
-INSTALL_SUFFIX_MSVC: Final[str] = "-msvc"
-
-# --- Build dir suffixes (same as install) ------------------------------------
-BUILD_SUFFIX_MINGW: Final[str] = "-mingw"
-BUILD_SUFFIX_MSVC: Final[str] = "-msvc"
+# --- Windows toolchain roots --------------------------------------------------
+# Keep MinGW and MSVC builds in separate sibling directories of the Qt supermodule
+# repository.  This lets install/build directory names stay toolchain-neutral.
+TOOLCHAIN_ROOT_MINGW: Final[str] = "MinGW"
+TOOLCHAIN_ROOT_MSVC: Final[str] = "MSVC"
 
 # --- Required tools -----------------------------------------------------------
 REQUIRED_TOOLS_MINGW: Final[Tuple[str, ...]] = (
@@ -194,6 +192,30 @@ def _dedupe_existing_path_entries(entries: List[Path]) -> List[str]:
         seen.add(key)
         out.append(str(entry))
     return out
+
+
+def _env_get_ci(env: Dict[str, str], key: str, default: str = "") -> str:
+    """Read an environment variable using Windows-style case-insensitive keys."""
+    if key in env:
+        return env[key]
+    key_lower = key.lower()
+    for env_key, value in env.items():
+        if env_key.lower() == key_lower:
+            return value
+    return default
+
+
+def _env_set_ci(env: Dict[str, str], key: str, value: str) -> None:
+    """Set an environment variable while removing differently-cased duplicates."""
+    key_lower = key.lower()
+    for env_key in list(env):
+        if env_key.lower() == key_lower and env_key != key:
+            del env[env_key]
+    env[key] = value
+
+
+def _path_entries_from_string(path_str: str) -> List[Path]:
+    return [Path(part) for part in path_str.split(os.pathsep) if part]
 
 
 def _find_git_cmd_dir() -> Optional[Path]:
@@ -308,9 +330,20 @@ def prepare_msvc_env(msys2_mingw_bin: Path) -> Dict[str, str]:
             "  Install MSYS2 or pass --msys2-path."
         )
 
-    current_path = env.get("PATH", "")
-    current_path = f"{msys2_mingw_bin}{os.pathsep}{current_path}"
-    env["PATH"] = _filter_sh_from_path(current_path)
+    # vcvarsall.bat commonly prints the variable as "Path" rather than "PATH".
+    # Treat it case-insensitively, otherwise cl.exe/nmake.exe from the captured
+    # Visual Studio environment are accidentally discarded before verification.
+    path_entries: List[Path] = [msys2_mingw_bin]
+
+    git_cmd_dir = _find_git_cmd_dir()
+    if git_cmd_dir:
+        path_entries.append(git_cmd_dir)
+    else:
+        warn("Git was not found in a PATH-safe location")
+
+    path_entries.extend(_path_entries_from_string(_env_get_ci(env, "PATH")))
+    clean_path = os.pathsep.join(_dedupe_existing_path_entries(path_entries))
+    _env_set_ci(env, "PATH", _filter_sh_from_path(clean_path))
 
     return env
 
@@ -343,14 +376,14 @@ def prepare_mingw_env(msys2_mingw_bin: Path) -> Dict[str, str]:
 
     # Start from the current environment and replace PATH
     env = dict(os.environ)
-    env["PATH"] = _filter_sh_from_path(clean_path)
+    _env_set_ci(env, "PATH", _filter_sh_from_path(clean_path))
 
     return env
 
 
 def verify_tools_in_env(env: Dict[str, str], required: Tuple[str, ...]) -> None:
     """Verify that all required tools are accessible in the given environment."""
-    path = env.get("PATH", "")
+    path = _env_get_ci(env, "PATH")
     missing: List[str] = []
     for tool in required:
         found = shutil.which(tool, path=path)
@@ -362,10 +395,10 @@ def verify_tools_in_env(env: Dict[str, str], required: Tuple[str, ...]) -> None:
         die(f"Required tools not found in PATH: {', '.join(missing)}")
 
 
-def _toolchain_suffix(toolchain: str) -> str:
+def _toolchain_root_dirname(toolchain: str) -> str:
     if toolchain == "mingw":
-        return INSTALL_SUFFIX_MINGW
-    return INSTALL_SUFFIX_MSVC
+        return TOOLCHAIN_ROOT_MINGW
+    return TOOLCHAIN_ROOT_MSVC
 
 
 # =============================================================================
@@ -389,16 +422,22 @@ def _make_install_cmd(make_cmd: str) -> List[str]:
 # Patch helpers
 # =============================================================================
 
-def _apply_windows_patches(src: Path, prefix: Path, qt_label: str) -> None:
-    """Apply common Windows patches, then toolchain-specific patches.
+def _apply_windows_patches(src: Path, prefix: Path, qt_label: str, toolchain: str) -> None:
+    """Apply common Windows patches, then optional toolchain-specific patches.
+
+    Since Windows MinGW/MSVC builds now live under separate root directories
+    (MinGW/ and MSVC/), the install prefix name no longer contains -mingw or
+    -msvc.  Do not use prefix.name as a patch lookup key here, otherwise generic
+    Unix patch sets such as qt-patches/Qt-5.15.18/ could be applied on Windows.
 
     Looks for patch directories in this order:
       1. qt-patches/Qt-{label}-Windows/   (common to both MinGW and MSVC)
-      2. qt-patches/{prefix.name}/        (toolchain-specific, e.g. Qt-5.15.18-mingw)
+      2. qt-patches/Qt-{label}-{toolchain}/ (optional, e.g. Qt-5.15.18-mingw)
     """
     common_name = f"{INSTALL_QT_PREFIX_DIRNAME}{qt_label}-Windows"
+    toolchain_name = f"{INSTALL_QT_PREFIX_DIRNAME}{qt_label}-{toolchain}"
     apply_patches(src, prefix, patch_set_name=common_name)
-    apply_patches(src, prefix)
+    apply_patches(src, prefix, patch_set_name=toolchain_name)
 
 
 # =============================================================================
@@ -414,7 +453,7 @@ def build_qt5_windows(
     env: Dict[str, str],
     clean_build_dir: bool,
 ) -> None:
-    _apply_windows_patches(src, prefix, qt_label)
+    _apply_windows_patches(src, prefix, qt_label, toolchain)
 
     name = prefix.name
     configure = find_configure(src)
@@ -457,7 +496,7 @@ def build_qt6_windows(
     env: Dict[str, str],
     clean_build_dir: bool,
 ) -> None:
-    _apply_windows_patches(src, prefix, qt_label)
+    _apply_windows_patches(src, prefix, qt_label, toolchain)
 
     name = prefix.name
     configure = find_configure(src)
@@ -534,27 +573,28 @@ def main() -> None:
     verify_tools_in_env(env, required_tools)
     os.environ.update(env)
 
-    suffix = _toolchain_suffix(toolchain)
-
     repo_path = args.repo_path.resolve()
     ensure_super_repo(repo_path)
 
     sibling_root = repo_path.parent
+    toolchain_root = sibling_root / _toolchain_root_dirname(toolchain)
+    toolchain_root.mkdir(parents=True, exist_ok=True)
+    log(f"Toolchain root: {toolchain_root}")
 
     # Worktrees
-    wt515 = sibling_root / WT_QT515_NAME
-    wt65 = sibling_root / WT_QT65_NAME
-    wt68 = sibling_root / WT_QT68_NAME
+    wt515 = toolchain_root / WT_QT515_NAME
+    wt65 = toolchain_root / WT_QT65_NAME
+    wt68 = toolchain_root / WT_QT68_NAME
 
-    # Install roots (e.g. Qt-5.15.18-mingw, Qt-6.8.3-msvc)
-    inst515 = sibling_root / f"{INSTALL_QT_PREFIX_DIRNAME}{QT515_LABEL}{suffix}"
-    inst65 = sibling_root / f"{INSTALL_QT_PREFIX_DIRNAME}{QT65_LABEL}{suffix}"
-    inst68 = sibling_root / f"{INSTALL_QT_PREFIX_DIRNAME}{QT68_LABEL}{suffix}"
+    # Install roots
+    inst515 = toolchain_root / f"{INSTALL_QT_PREFIX_DIRNAME}{QT515_LABEL}"
+    inst65 = toolchain_root / f"{INSTALL_QT_PREFIX_DIRNAME}{QT65_LABEL}"
+    inst68 = toolchain_root / f"{INSTALL_QT_PREFIX_DIRNAME}{QT68_LABEL}"
 
     # Build roots
-    bld515 = wt515 / f"{BUILD_QT_PREFIX_DIRNAME}{QT515_LABEL}{suffix}"
-    bld65 = wt65 / f"{BUILD_QT_PREFIX_DIRNAME}{QT65_LABEL}{suffix}"
-    bld68 = wt68 / f"{BUILD_QT_PREFIX_DIRNAME}{QT68_LABEL}{suffix}"
+    bld515 = wt515 / f"{BUILD_QT_PREFIX_DIRNAME}{QT515_LABEL}"
+    bld65 = wt65 / f"{BUILD_QT_PREFIX_DIRNAME}{QT65_LABEL}"
+    bld68 = wt68 / f"{BUILD_QT_PREFIX_DIRNAME}{QT68_LABEL}"
 
     # Create worktrees / init-repository
     if not args.skip_qt515:
