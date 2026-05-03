@@ -655,7 +655,7 @@ mod tests {
     #[test]
     fn resolve_no_hint_uses_host_platform() {
         let session = make_session(make_playback_profile(None));
-        let app = make_app(&["linux", "macos", "android"]);
+        let app = make_app(&["linux", "macos", "android", "windows"]);
 
         let (key, _) = session.resolve_profile("my_app", &app, None).unwrap();
         assert_eq!(key, Platform::host().as_ref());

@@ -6,6 +6,9 @@ use crate::error::PlatformError;
 use qtiva_common::{LaunchMode, Platform};
 use qtiva_pack::PackInfo;
 
+const UNIX_ENV_PATH_SEPARATOR: &str = ":";
+const WINDOWS_ENV_PATH_SEPARATOR: &str = ";";
+
 /// A fully resolved command for launching the AUT with agent injection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaunchCommand {
@@ -84,17 +87,17 @@ fn build_linux_launch(params: &LaunchParams) -> Result<LaunchCommand, PlatformEr
 
     // LD_PRELOAD: inject the agent
     let agent_str = agent_lib.display().to_string();
-    build_preload_env(&mut env, "LD_PRELOAD", &agent_str);
+    build_unix_preload_env(&mut env, "LD_PRELOAD", &agent_str);
 
     // LD_LIBRARY_PATH: AUT's Qt libs first, then user's, then pack fallback:
     // LD_LIBRARY_PATH={qt_lib_dir}:{user's LD_LIBRARY_PATH}:{pack/lib if unsafe}
     if let Some(qt_dir) = params.qt_lib_dir {
-        prepend_env_path(&mut env, "LD_LIBRARY_PATH", &qt_dir.display().to_string());
+        prepend_unix_env_path(&mut env, "LD_LIBRARY_PATH", &qt_dir.display().to_string());
     }
     if params.unsafe_pack_libs_fallback {
         let qt_deps_dir = params.pack.qt_deps_dir();
         if qt_deps_dir.is_dir() {
-            append_env_path(
+            append_unix_env_path(
                 &mut env,
                 "LD_LIBRARY_PATH",
                 &qt_deps_dir.display().to_string(),
@@ -145,21 +148,21 @@ fn build_macos_launch(params: &LaunchParams) -> Result<LaunchCommand, PlatformEr
 
     // DYLD_INSERT_LIBRARIES: inject the agent
     let agent_str = agent_lib.display().to_string();
-    build_preload_env(&mut env, "DYLD_INSERT_LIBRARIES", &agent_str);
+    build_unix_preload_env(&mut env, "DYLD_INSERT_LIBRARIES", &agent_str);
 
     // DYLD_LIBRARY_PATH + DYLD_FRAMEWORK_PATH: AUT's Qt libs first, then
     // user's, then pack fallback
     if let Some(qt_dir) = params.qt_lib_dir {
         let qt_dir_str = qt_dir.display().to_string();
-        prepend_env_path(&mut env, "DYLD_LIBRARY_PATH", &qt_dir_str);
-        prepend_env_path(&mut env, "DYLD_FRAMEWORK_PATH", &qt_dir_str);
+        prepend_unix_env_path(&mut env, "DYLD_LIBRARY_PATH", &qt_dir_str);
+        prepend_unix_env_path(&mut env, "DYLD_FRAMEWORK_PATH", &qt_dir_str);
     }
     if params.unsafe_pack_libs_fallback {
         let qt_deps_dir = params.pack.qt_deps_dir();
         if qt_deps_dir.is_dir() {
             let qt_deps_str = qt_deps_dir.display().to_string();
-            append_env_path(&mut env, "DYLD_LIBRARY_PATH", &qt_deps_str);
-            append_env_path(&mut env, "DYLD_FRAMEWORK_PATH", &qt_deps_str);
+            append_unix_env_path(&mut env, "DYLD_LIBRARY_PATH", &qt_deps_str);
+            append_unix_env_path(&mut env, "DYLD_FRAMEWORK_PATH", &qt_deps_str);
         }
     }
 
@@ -211,7 +214,7 @@ fn assemble_base_env(config_env: &BTreeMap<String, String>) -> BTreeMap<String, 
     for (k, v) in std::env::vars_os() {
         match (k.into_string(), v.into_string()) {
             (Ok(ks), Ok(vs)) => {
-                env.insert(ks, vs);
+                insert_env(&mut env, ks, vs);
             }
             // TODO: non-utf values must be tested
             (Ok(ks), Err(_)) => {
@@ -223,9 +226,34 @@ fn assemble_base_env(config_env: &BTreeMap<String, String>) -> BTreeMap<String, 
         }
     }
     for (k, v) in config_env {
-        env.insert(k.clone(), v.clone());
+        insert_env(&mut env, k.clone(), v.clone());
     }
     env
+}
+
+#[cfg(windows)]
+fn canonical_env_key(key: &str) -> String {
+    if key.eq_ignore_ascii_case("PATH") {
+        "PATH".into()
+    } else {
+        key.into()
+    }
+}
+
+#[cfg(not(windows))]
+fn canonical_env_key(key: &str) -> String {
+    key.into()
+}
+
+fn insert_env(env: &mut BTreeMap<String, String>, key: String, value: String) {
+    let key = canonical_env_key(&key);
+
+    #[cfg(windows)]
+    if let Some(existing_key) = env.keys().find(|k| k.eq_ignore_ascii_case(&key)).cloned() {
+        env.remove(&existing_key);
+    }
+
+    env.insert(key, value);
 }
 
 // Save original non-qtiva vars for backuping them by agent after injection
@@ -243,9 +271,8 @@ fn snapshot_loader_originals(
     }
 }
 
-/// Prepend a value to a PATH-like environment variable (colon-separated on Unix).
-fn prepend_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str) {
-    let separator = if cfg!(windows) { ";" } else { ":" };
+/// Prepend a value to a PATH-like environment variable using the given separator.
+fn prepend_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str, separator: &str) {
     match env.get(key) {
         Some(existing) if !existing.is_empty() => {
             env.insert(key.into(), format!("{value}{separator}{existing}"));
@@ -256,9 +283,8 @@ fn prepend_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str) 
     }
 }
 
-/// Append a value to a PATH-like environment variable (colon-separated on Unix).
-fn append_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str) {
-    let separator = if cfg!(windows) { ";" } else { ":" };
+/// Append a value to a PATH-like environment variable using the given separator.
+fn append_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str, separator: &str) {
     match env.get(key) {
         Some(existing) if !existing.is_empty() => {
             env.insert(key.into(), format!("{existing}{separator}{value}"));
@@ -269,15 +295,32 @@ fn append_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str) {
     }
 }
 
+fn prepend_unix_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str) {
+    prepend_env_path(env, key, value, UNIX_ENV_PATH_SEPARATOR);
+}
+
+fn append_unix_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str) {
+    append_env_path(env, key, value, UNIX_ENV_PATH_SEPARATOR);
+}
+
+#[allow(dead_code)]
+fn prepend_windows_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str) {
+    prepend_env_path(env, key, value, WINDOWS_ENV_PATH_SEPARATOR);
+}
+
+#[allow(dead_code)]
+fn append_windows_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str) {
+    append_env_path(env, key, value, WINDOWS_ENV_PATH_SEPARATOR);
+}
+
 /// Check if a library path looks like an ASan runtime library.
 fn is_asan_lib(path: &str) -> bool {
     let filename = path.rsplit('/').next().unwrap_or(path);
     filename.starts_with("libasan") || filename.starts_with("libclang_rt.asan")
 }
 
-/// Build the preload environment variable.
-fn build_preload_env(env: &mut BTreeMap<String, String>, key: &str, agent: &str) {
-    let separator = if cfg!(windows) { ";" } else { ":" };
+/// Build a preload-like environment variable using the given separator.
+fn build_preload_env(env: &mut BTreeMap<String, String>, key: &str, agent: &str, separator: &str) {
     let existing = env.get(key).cloned().unwrap_or_default();
 
     if existing.is_empty() {
@@ -303,6 +346,15 @@ fn build_preload_env(env: &mut BTreeMap<String, String>, key: &str, agent: &str)
         // Agent first, then the user's original value
         env.insert(key.into(), format!("{agent}{separator}{existing}"));
     }
+}
+
+fn build_unix_preload_env(env: &mut BTreeMap<String, String>, key: &str, agent: &str) {
+    build_preload_env(env, key, agent, UNIX_ENV_PATH_SEPARATOR);
+}
+
+#[allow(dead_code)]
+fn build_windows_preload_env(env: &mut BTreeMap<String, String>, key: &str, agent: &str) {
+    build_preload_env(env, key, agent, WINDOWS_ENV_PATH_SEPARATOR);
 }
 
 /// Validate that all Qt dependencies required by the agent are available
@@ -354,33 +406,63 @@ mod tests {
     use super::*;
 
     #[test]
-    fn prepend_to_empty() {
+    fn prepend_unix_to_empty() {
         let mut env = BTreeMap::new();
-        prepend_env_path(&mut env, "LD_PRELOAD", "/path/to/agent.so");
+        prepend_unix_env_path(&mut env, "LD_PRELOAD", "/path/to/agent.so");
         assert_eq!(env["LD_PRELOAD"], "/path/to/agent.so");
     }
 
     #[test]
-    fn prepend_to_existing() {
+    fn prepend_unix_to_existing() {
         let mut env = BTreeMap::new();
         env.insert("LD_LIBRARY_PATH".into(), "/usr/lib".into());
-        prepend_env_path(&mut env, "LD_LIBRARY_PATH", "/opt/qt/lib");
+        prepend_unix_env_path(&mut env, "LD_LIBRARY_PATH", "/opt/qt/lib");
         assert_eq!(env["LD_LIBRARY_PATH"], "/opt/qt/lib:/usr/lib");
     }
 
     #[test]
-    fn append_to_empty() {
+    fn append_unix_to_empty() {
         let mut env = BTreeMap::new();
-        append_env_path(&mut env, "LD_LIBRARY_PATH", "/fallback/lib");
+        append_unix_env_path(&mut env, "LD_LIBRARY_PATH", "/fallback/lib");
         assert_eq!(env["LD_LIBRARY_PATH"], "/fallback/lib");
     }
 
     #[test]
-    fn append_to_existing() {
+    fn append_unix_to_existing() {
         let mut env = BTreeMap::new();
         env.insert("LD_LIBRARY_PATH".into(), "/usr/lib".into());
-        append_env_path(&mut env, "LD_LIBRARY_PATH", "/fallback/lib");
+        append_unix_env_path(&mut env, "LD_LIBRARY_PATH", "/fallback/lib");
         assert_eq!(env["LD_LIBRARY_PATH"], "/usr/lib:/fallback/lib");
+    }
+
+    #[test]
+    fn prepend_windows_to_empty() {
+        let mut env = BTreeMap::new();
+        prepend_windows_env_path(&mut env, "PATH", r"D:\qtiva\bin");
+        assert_eq!(env["PATH"], r"D:\qtiva\bin");
+    }
+
+    #[test]
+    fn prepend_windows_to_existing() {
+        let mut env = BTreeMap::new();
+        env.insert("PATH".into(), r"C:\Windows\System32".into());
+        prepend_windows_env_path(&mut env, "PATH", r"D:\qtiva\bin");
+        assert_eq!(env["PATH"], r"D:\qtiva\bin;C:\Windows\System32");
+    }
+
+    #[test]
+    fn append_windows_to_empty() {
+        let mut env = BTreeMap::new();
+        append_windows_env_path(&mut env, "PATH", r"D:\fallback\bin");
+        assert_eq!(env["PATH"], r"D:\fallback\bin");
+    }
+
+    #[test]
+    fn append_windows_to_existing() {
+        let mut env = BTreeMap::new();
+        env.insert("PATH".into(), r"C:\Windows\System32".into());
+        append_windows_env_path(&mut env, "PATH", r"D:\fallback\bin");
+        assert_eq!(env["PATH"], r"C:\Windows\System32;D:\fallback\bin");
     }
 
     // === ASan detection ===
@@ -408,28 +490,28 @@ mod tests {
     // === build_preload_env ===
 
     #[test]
-    fn preload_empty() {
+    fn preload_unix_empty() {
         let mut env = BTreeMap::new();
-        build_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
+        build_unix_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
         assert_eq!(env["LD_PRELOAD"], "/agent.so");
     }
 
     #[test]
-    fn preload_no_asan() {
+    fn preload_unix_no_asan() {
         let mut env = BTreeMap::new();
         env.insert("LD_PRELOAD".into(), "/user/lib.so".into());
-        build_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
+        build_unix_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
         assert_eq!(env["LD_PRELOAD"], "/agent.so:/user/lib.so");
     }
 
     #[test]
-    fn preload_with_asan_first() {
+    fn preload_unix_with_asan_first() {
         let mut env = BTreeMap::new();
         env.insert(
             "LD_PRELOAD".into(),
             "/usr/lib/libasan.so.8:/user/lib.so".into(),
         );
-        build_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
+        build_unix_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
         assert_eq!(
             env["LD_PRELOAD"],
             "/usr/lib/libasan.so.8:/agent.so:/user/lib.so"
@@ -437,21 +519,21 @@ mod tests {
     }
 
     #[test]
-    fn preload_with_asan_only() {
+    fn preload_unix_with_asan_only() {
         let mut env = BTreeMap::new();
         env.insert("LD_PRELOAD".into(), "/usr/lib/libasan.so.8".into());
-        build_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
+        build_unix_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
         assert_eq!(env["LD_PRELOAD"], "/usr/lib/libasan.so.8:/agent.so");
     }
 
     #[test]
-    fn preload_with_clang_asan_first() {
+    fn preload_unix_with_clang_asan_first() {
         let mut env = BTreeMap::new();
         env.insert(
             "LD_PRELOAD".into(),
             "/usr/lib/clang/17/lib/linux/libclang_rt.asan-x86_64.so".into(),
         );
-        build_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
+        build_unix_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
         assert_eq!(
             env["LD_PRELOAD"],
             "/usr/lib/clang/17/lib/linux/libclang_rt.asan-x86_64.so:/agent.so"
@@ -459,17 +541,46 @@ mod tests {
     }
 
     #[test]
-    fn preload_asan_not_first() {
+    fn preload_unix_asan_not_first() {
         // ASan is present but NOT the first entry - agent goes first
         let mut env = BTreeMap::new();
         env.insert(
             "LD_PRELOAD".into(),
             "/user/lib.so:/usr/lib/libasan.so.8".into(),
         );
-        build_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
+        build_unix_preload_env(&mut env, "LD_PRELOAD", "/agent.so");
         assert_eq!(
             env["LD_PRELOAD"],
             "/agent.so:/user/lib.so:/usr/lib/libasan.so.8"
+        );
+    }
+
+    #[test]
+    fn preload_windows_empty() {
+        let mut env = BTreeMap::new();
+        build_windows_preload_env(&mut env, "QTIVA_PRELOAD", r"D:\agent.dll");
+        assert_eq!(env["QTIVA_PRELOAD"], r"D:\agent.dll");
+    }
+
+    #[test]
+    fn preload_windows_no_asan() {
+        let mut env = BTreeMap::new();
+        env.insert("QTIVA_PRELOAD".into(), r"C:\user\lib.dll".into());
+        build_windows_preload_env(&mut env, "QTIVA_PRELOAD", r"D:\agent.dll");
+        assert_eq!(env["QTIVA_PRELOAD"], r"D:\agent.dll;C:\user\lib.dll");
+    }
+
+    #[test]
+    fn preload_windows_with_asan_first() {
+        let mut env = BTreeMap::new();
+        env.insert(
+            "QTIVA_PRELOAD".into(),
+            r"/usr/lib/libasan.so.8;C:\user\lib.dll".into(),
+        );
+        build_windows_preload_env(&mut env, "QTIVA_PRELOAD", r"D:\agent.dll");
+        assert_eq!(
+            env["QTIVA_PRELOAD"],
+            r"/usr/lib/libasan.so.8;D:\agent.dll;C:\user\lib.dll"
         );
     }
 
@@ -493,6 +604,18 @@ mod tests {
         config.insert("HOME".into(), "/custom/home".into());
         let base = assemble_base_env(&config);
         assert_eq!(base["HOME"], "/custom/home");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn insert_env_canonicalizes_windows_path_key() {
+        let mut env = BTreeMap::new();
+        insert_env(&mut env, "Path".into(), r"C:\Windows\System32".into());
+        insert_env(&mut env, "PATH".into(), r"D:\qtiva\bin".into());
+
+        assert_eq!(env.len(), 1);
+        assert_eq!(env["PATH"], r"D:\qtiva\bin");
+        assert!(!env.contains_key("Path"));
     }
 
     #[test]
