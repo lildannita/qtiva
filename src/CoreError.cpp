@@ -274,7 +274,7 @@ QString CoreError::display() const noexcept
     case CoreErrorType::PlatformMissingAgentDeps:
         return QCoreApplication::translate(
                    "CoreError",
-                   "Missing Qt libraries required by the agent: {libs:?}. Ensure the AUT's Qt "
+                   "Missing Qt libraries required by the agent: %1. Ensure the AUT's Qt "
                    "installation is complete, or enable 'unsafe_pack_libs_fallback'.")
             .arg(joinParams(*this));
     case CoreErrorType::ApkEmptyPath:

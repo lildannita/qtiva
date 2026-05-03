@@ -232,7 +232,7 @@ def _collect_and_copy_qt_deps(
             die(f"No Qt dependencies found for agent (pack: {pack_name})")
         log(f"  {total} Qt dep(s) ({len(frameworks)} frameworks, {len(dylibs)} dylibs)")
         copy_macho_deps(frameworks, dylibs, qt_lib_dir, dest_lib_dir)
-        return [f"{f}.framework" for f in frameworks] + [Path(d).name for d in dylibs]
+        return list(frameworks) + [Path(d).name for d in dylibs]
 
     elif platform == "windows":
         # On Windows, Qt DLLs are in bin/, not lib/

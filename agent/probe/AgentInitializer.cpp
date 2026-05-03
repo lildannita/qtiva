@@ -42,9 +42,9 @@ void restorePreInjectionEnv() noexcept
     restoreLoaderVar("LD_PRELOAD", qtiva::ipc::env::kOrigLdPreload);
     restoreLoaderVar("LD_LIBRARY_PATH", qtiva::ipc::env::kOrigLdLibraryPath);
 #elif defined(Q_OS_MACOS)
-    restoreLoaderVar("DYLD_INSERT_LIBRARIES", env::kOrigDyldInsertLibs);
-    restoreLoaderVar("DYLD_LIBRARY_PATH", env::kOrigDyldLibraryPath);
-    restoreLoaderVar("DYLD_FRAMEWORK_PATH", env::kOrigDyldFrameworkPath);
+    restoreLoaderVar("DYLD_INSERT_LIBRARIES", qtiva::ipc::env::kOrigDyldInsertLibs);
+    restoreLoaderVar("DYLD_LIBRARY_PATH", qtiva::ipc::env::kOrigDyldLibraryPath);
+    restoreLoaderVar("DYLD_FRAMEWORK_PATH", qtiva::ipc::env::kOrigDyldFrameworkPath);
 #endif
     // TODO: expected, that for Android and Windows injection no env vars to restore
 }

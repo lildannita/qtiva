@@ -1,0 +1,37 @@
+From 7371513a3271ff9079f7e8748cb67ba3b212fd7d Mon Sep 17 00:00:00 2001
+From: Danil Goldyshev <goldyshev02@mail.ru>
+Date: Sun, 3 May 2026 21:56:11 +0300
+Subject: [PATCH] Fix qYieldCpu build with Apple Clang
+
+Change-Id: I7b966dd103005f4db4cb2cde4bcd11bbac487d3b
+---
+ src/corelib/thread/qyieldcpu.h | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/src/corelib/thread/qyieldcpu.h b/src/corelib/thread/qyieldcpu.h
+index c30374f005a..c1c85dea5c5 100644
+--- a/src/corelib/thread/qyieldcpu.h
++++ b/src/corelib/thread/qyieldcpu.h
+@@ -31,7 +31,9 @@ void qYieldCpu(void)
+     noexcept
+ #endif
+ {
+-#if __has_builtin(__yield)
++#if __has_builtin(__builtin_arm_yield)
++    __builtin_arm_yield();
++#elif __has_builtin(__yield)
+     __yield();              // Generic
+ #elif defined(_YIELD_PROCESSOR) && defined(Q_CC_MSVC)
+     _YIELD_PROCESSOR();     // Generic; MSVC's <atomic>
+@@ -46,8 +48,6 @@ void qYieldCpu(void)
+ #elif defined(Q_PROCESSOR_X86)
+     __asm__("pause");           // hopefully asm() works in this compiler
+ 
+-#elif __has_builtin(__builtin_arm_yield)
+-    __builtin_arm_yield();
+ #elif defined(Q_PROCESSOR_ARM) && Q_PROCESSOR_ARM >= 7 && defined(Q_CC_GNU)
+     __asm__("yield");           // this works everywhere
+ 
+-- 
+2.53.0
+
