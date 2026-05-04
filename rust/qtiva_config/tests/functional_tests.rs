@@ -1108,29 +1108,6 @@ apps:
 }
 
 #[test]
-fn desktop_with_qt_libs_returns_error() {
-    let yaml = r#"
-project: test
-apps:
-  app1:
-    mapping: ./test.yaml
-    profiles:
-      linux:
-        path: /usr/bin/app
-        qt_libs: /opt/qt/lib
-"#;
-    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
-    assert!(
-        matches!(
-            &err,
-            ConfigError::InvalidProfileFields { ref platform, ref fields, .. }
-            if platform == "desktop" && fields.contains("qt_libs")
-        ),
-        "got: {err:?}"
-    );
-}
-
-#[test]
 fn unsafe_pack_libs_fallback_default_false() {
     let yaml = r#"
 project: test

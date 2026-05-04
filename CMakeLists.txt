@@ -108,6 +108,14 @@ set(qtiva_RESOURCES
     resources/android.svg
     resources/warning.svg
 )
+if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+    list(APPEND qtiva_MOC_HEADERS
+        src/app/WindowsInjector.hpp
+    )
+    list(APPEND qtiva_SOURCES
+        src/app/WindowsInjector.cpp
+    )
+endif()
 
 qt6_wrap_cpp(qtiva_GENERATED ${qtiva_MOC_HEADERS})
 qt6_add_executable(qtiva
@@ -128,6 +136,9 @@ target_link_libraries(qtiva PRIVATE
     Qt6::Qml
     qtiva_rust
 )
+if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+    target_link_libraries(qtiva PRIVATE ntdll)
+endif()
 target_include_directories(qtiva PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )

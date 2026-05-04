@@ -28,6 +28,9 @@ pub enum PlatformError {
     #[error("Unknown Mach-O architecture: cputype={0}")]
     UnknownMachOArch(u32),
 
+    #[error("Unknown PE architecture: machine=0x{0:04x}")]
+    UnknownPeArch(u16),
+
     #[error("No Qt dependency found in '{0}'")]
     NoQtDependency(PathBuf),
 

@@ -167,14 +167,14 @@ impl Session {
             };
             let entries = if mapping_path.is_file() {
                 qtiva_mapping::parse_and_validate_mapping(mapping_path)?
-            // } else if is_playback {
-            //     return Err(SessionError::Mapping(MappingError::Io {
-            //         path: mapping_path.display().to_string(),
-            //         source: std::io::Error::new(
-            //             std::io::ErrorKind::NotFound,
-            //             format!("mapping file not found: {}", mapping_path.display()),
-            //         ),
-            //     }));
+            } else if is_playback {
+                return Err(SessionError::Mapping(MappingError::Io {
+                    path: mapping_path.display().to_string(),
+                    source: std::io::Error::new(
+                        std::io::ErrorKind::NotFound,
+                        format!("mapping file not found: {}", mapping_path.display()),
+                    ),
+                }));
             } else {
                 Vec::new()
             };
@@ -273,7 +273,7 @@ impl Session {
                 searched_dir: "(loaded packs)".into(),
             })?;
 
-        let qt_lib_dir = info.qt_lib_dir();
+        let qt_lib_dir = desktop.qt_libs.as_deref().or_else(|| info.qt_lib_dir());
 
         let params = LaunchParams {
             app: &desktop.path,
@@ -614,6 +614,7 @@ mod tests {
                 working_dir: None,
                 args: Vec::new(),
                 env: BTreeMap::new(),
+                qt_libs: None,
             }),
         }
     }

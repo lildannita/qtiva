@@ -239,11 +239,11 @@ def _collect_and_copy_qt_deps(
         qt_bin_dir = qt_install / "bin"
         if not qt_bin_dir.is_dir():
             die(f"Qt bin directory does not exist: {qt_bin_dir} (pack: {pack_name})")
-        if not dumpbin_cmd:
-            die(
-                f"dumpbin is required for Windows pack assembly but was not found "
-                f"(pack: {pack_name})"
-            )
+        # if not dumpbin_cmd:
+        #     die(
+        #         f"dumpbin is required for Windows pack assembly but was not found "
+        #         f"(pack: {pack_name})"
+        #     )
         deps = collect_qt_pe_deps(agent_path, qt_bin_dir, dumpbin_cmd)
         if not deps:
             die(f"No Qt dependencies found for agent (pack: {pack_name})")

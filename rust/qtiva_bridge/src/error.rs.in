@@ -53,6 +53,7 @@ foreign_enum!(
         PlatformUnsupportedFormat = CoreErrorType::PlatformUnsupportedFormat,
         PlatformUnknownElfArch = CoreErrorType::PlatformUnknownElfArch,
         PlatformUnknownMachOArch = CoreErrorType::PlatformUnknownMachOArch,
+        PlatformUnknownPeArch = CoreErrorType::PlatformUnknownPeArch,
         PlatformNoQtDependency = CoreErrorType::PlatformNoQtDependency,
         PlatformQtLibDirNotFound = CoreErrorType::PlatformQtLibDirNotFound,
         PlatformNoMatchingPack = CoreErrorType::PlatformNoMatchingPack,

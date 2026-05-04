@@ -15,6 +15,9 @@ class IpcConnector;
 } // namespace qtiva::ipc
 
 namespace qtiva::app {
+#ifdef _WIN32
+class WindowsInjector;
+#endif
 class AppInstance : public QObject {
     Q_OBJECT
 public:
@@ -130,6 +133,9 @@ private:
     bool paused_ = false;
 
     QProcess *process_ = nullptr;
+#ifdef _WIN32
+    WindowsInjector *winInjector_ = nullptr;
+#endif
     std::optional<core::LaunchCommand> desktopLaunchCommand_ = std::nullopt;
     std::optional<core::AndroidLaunch> androidLaunchInfo_ = std::nullopt;
 
@@ -139,5 +145,8 @@ private:
     void startIpcConnector() noexcept;
     void checkCloseComplete() noexcept;
     void cleanupAndroid() noexcept;
+
+    bool isProcessRunning() const noexcept;
+    void killProcess() noexcept;
 };
 } // namespace qtiva::app

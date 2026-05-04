@@ -85,6 +85,7 @@ foreign_class!(
         fn LaunchCommand::executable(&self) -> QFsPathRet;
         fn LaunchCommand::working_dir(&self) -> Option<QFsPathRet>;
         fn LaunchCommand::ipc_server_name(&self) -> QRustStrView;
+        fn LaunchCommand::agent_lib_path(&self) -> Option<QFsPathRet>;
         fn args_len(&self) -> usize {
             this.args().len()
         }

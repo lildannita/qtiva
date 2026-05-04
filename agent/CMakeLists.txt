@@ -16,9 +16,16 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
+# On Windows a SHARED library is a RUNTIME artifact (.dll) plus an
+# ARCHIVE artifact (.lib import library); without these the .dll lands
+# in the default location and the pack-assembly script can't find it.
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 foreach(CFG IN ITEMS DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
     string(TOUPPER ${CFG} CFG_UP)
     set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_${CFG_UP} "${CMAKE_BINARY_DIR}/lib")
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${CFG_UP} "${CMAKE_BINARY_DIR}/lib")
+    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_${CFG_UP} "${CMAKE_BINARY_DIR}/lib")
 endforeach()
 
 # Qt built from source - no MaintenanceTool available
@@ -248,6 +255,13 @@ set_target_properties(qtiva_agent PROPERTIES
 if(IS_ANDROID_QT5)
     # Qt5 Android appends _<ABI> to SUFFIX - override it
     set_target_properties(qtiva_agent PROPERTIES SUFFIX ".so")
+endif()
+if(WIN32)
+    # MSVC's default DLL name has no prefix (-> qtiva-agent.dll), MinGW
+    # produces libqtiva-agent.dll. The Rust pack code in qtiva_pack expects
+    # libqtiva-agent.dll on Windows for either toolchain, so force the
+    # "lib" prefix here.
+    set_target_properties(qtiva_agent PROPERTIES PREFIX "lib")
 endif()
 
 target_include_directories(qtiva_agent PRIVATE

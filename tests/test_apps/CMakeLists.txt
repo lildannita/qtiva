@@ -66,6 +66,78 @@ else()
     message(FATAL_ERROR "Qt not found")
 endif()
 
+# Windows desktop test applications must be deployed like normal Windows Qt apps.
+if(WIN32 AND NOT ANDROID)
+    if(QT_VERSION_MAJOR EQUAL 6)
+        set(_QTIVA_QT_CMAKE_DIR "${Qt6_DIR}")
+    else()
+        set(_QTIVA_QT_CMAKE_DIR "${Qt5_DIR}")
+    endif()
+    get_filename_component(_QTIVA_QT_PREFIX "${_QTIVA_QT_CMAKE_DIR}/../../.." ABSOLUTE)
+
+    find_program(QTIVA_WINDEPLOYQT_EXECUTABLE
+        NAMES windeployqt.exe windeployqt
+        HINTS "${_QTIVA_QT_PREFIX}/bin"
+        NO_DEFAULT_PATH
+    )
+    if(NOT QTIVA_WINDEPLOYQT_EXECUTABLE)
+        message(FATAL_ERROR "windeployqt not found in Qt installation: ${_QTIVA_QT_PREFIX}/bin")
+    endif()
+
+    if(QT_VERSION_MAJOR EQUAL 6)
+        find_program(QTIVA_QTPATHS_EXECUTABLE
+            NAMES qtpaths6.exe qtpaths.exe qtpaths6 qtpaths
+            HINTS "${_QTIVA_QT_PREFIX}/bin"
+            NO_DEFAULT_PATH
+        )
+        if(NOT QTIVA_QTPATHS_EXECUTABLE)
+            message(FATAL_ERROR "qtpaths not found in Qt installation: ${_QTIVA_QT_PREFIX}/bin")
+        endif()
+    endif()
+endif()
+
+function(qtiva_deploy_windows_test_app target)
+    if(NOT WIN32 OR ANDROID)
+        return()
+    endif()
+
+    set(oneValueArgs QML_DIR)
+    cmake_parse_arguments(QTIVA_DEPLOY "" "${oneValueArgs}" "" ${ARGN})
+
+    set(_QTIVA_WINDEPLOYQT_ARGS
+        --force
+        --compiler-runtime
+        # "$<IF:$<CONFIG:Debug>,--debug,--release>"
+    )
+
+    if(QT_VERSION_MAJOR EQUAL 6)
+        list(APPEND _QTIVA_WINDEPLOYQT_ARGS
+            --qtpaths "${QTIVA_QTPATHS_EXECUTABLE}"
+        )
+    endif()
+
+    if(QTIVA_DEPLOY_QML_DIR)
+        list(APPEND _QTIVA_WINDEPLOYQT_ARGS
+            --qmldir "${QTIVA_DEPLOY_QML_DIR}"
+        )
+    endif()
+
+    list(APPEND _QTIVA_WINDEPLOYQT_ARGS
+        "$<TARGET_FILE:${target}>"
+    )
+
+    add_custom_target(${target}_windows_deploy ALL
+        COMMAND "${CMAKE_COMMAND}" -E env
+            "QTDIR=${_QTIVA_QT_PREFIX}"
+            "PATH=${_QTIVA_QT_PREFIX}/bin;$ENV{PATH}"
+            "${QTIVA_WINDEPLOYQT_EXECUTABLE}" ${_QTIVA_WINDEPLOYQT_ARGS}
+        COMMAND "${CMAKE_COMMAND}" -E touch "$<TARGET_FILE_DIR:${target}>/.qtiva_windeployqt_${target}"
+        DEPENDS ${target}
+        COMMENT "Deploying Qt runtime for ${target} with windeployqt"
+        VERBATIM
+    )
+endfunction()
+
 add_subdirectory(qtwidgets_app)
 add_subdirectory(qtwidgets_full_app)
 add_subdirectory(qtquick_app)

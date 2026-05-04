@@ -148,9 +148,6 @@ fn resolve_profile(
             if !raw.intent_extras.is_empty() {
                 invalid_fields.push("intent_extras");
             }
-            if raw.qt_libs.is_some() {
-                invalid_fields.push("qt_libs");
-            }
         }
     }
 
@@ -235,6 +232,9 @@ fn resolve_profile(
             Some((app_id, name)),
         )?;
 
+        let qt_libs =
+            substitute_opt_path(raw.qt_libs.as_deref(), &profile_env, Some((app_id, name)))?;
+
         // Profile args override app args; if empty - inherit.
         let args_src: &[String] = if raw.args.is_empty() {
             app_args
@@ -251,6 +251,7 @@ fn resolve_profile(
             working_dir,
             args,
             env: profile_env,
+            qt_libs,
         })
     };
 

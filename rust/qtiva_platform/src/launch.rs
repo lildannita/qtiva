@@ -17,6 +17,11 @@ pub struct LaunchCommand {
     env: BTreeMap<String, String>,
     working_dir: Option<PathBuf>,
     ipc_server_name: String,
+    /// Path to the agent shared library, populated only on platforms where
+    /// the daemon must hand the path to a separate injector (Windows uses
+    /// `WriteProcessMemory` + `LoadLibraryW`). On Linux / macOS the agent
+    /// is injected via loader env vars in `env`, so this stays `None`.
+    agent_lib_path: Option<PathBuf>,
 }
 
 /// Parameters needed to build a launch command.
@@ -63,6 +68,10 @@ impl LaunchCommand {
     #[inline]
     pub fn ipc_server_name(&self) -> &str {
         &self.ipc_server_name
+    }
+    #[inline]
+    pub fn agent_lib_path(&self) -> Option<&Path> {
+        self.agent_lib_path.as_deref()
     }
 }
 
@@ -123,6 +132,7 @@ fn build_linux_launch(params: &LaunchParams) -> Result<LaunchCommand, PlatformEr
         env,
         working_dir: params.working_dir.map(Path::to_path_buf),
         ipc_server_name: params.ipc_server_name.to_string(),
+        agent_lib_path: None,
     })
 }
 
@@ -184,24 +194,63 @@ fn build_macos_launch(params: &LaunchParams) -> Result<LaunchCommand, PlatformEr
         env,
         working_dir: params.working_dir.map(Path::to_path_buf),
         ipc_server_name: params.ipc_server_name.to_string(),
+        agent_lib_path: None,
     })
 }
 
 // ==========================================================================
-// Windows - stub
+// Windows
 // ==========================================================================
 
-fn build_windows_launch(_params: &LaunchParams) -> Result<LaunchCommand, PlatformError> {
-    // TODO: return executable path + DLL path as arguments for the C++ injector.
-    //
-    // Windows injection uses CreateProcess(SUSPENDED) + CreateRemoteThread(LoadLibraryW),
-    // which is implemented in C++ (5-windows-injector.cpp).
-    // The Rust side needs to provide:
-    //   - Path to the target executable
-    //   - Path to the agent DLL
-    //   - Extra arguments
-    // The C++ injector handles the rest.
-    Err(PlatformError::LaunchNotSupported("windows".into()))
+fn build_windows_launch(params: &LaunchParams) -> Result<LaunchCommand, PlatformError> {
+    let agent_lib = params.pack.agent_lib_path();
+    if !agent_lib.exists() {
+        return Err(PlatformError::AgentNotFound(agent_lib));
+    }
+
+    // Base env: system + config (config overrides)
+    let mut env = assemble_base_env(params.env);
+
+    // PATH: AUT's Qt libs first, then user's, then pack fallback.
+    if let Some(qt_dir) = params.qt_lib_dir {
+        prepend_windows_env_path(&mut env, "PATH", &qt_dir.display().to_string());
+    }
+    if params.unsafe_pack_libs_fallback {
+        let qt_deps_dir = params.pack.qt_deps_dir();
+        if qt_deps_dir.is_dir() {
+            append_windows_env_path(&mut env, "PATH", &qt_deps_dir.display().to_string());
+        }
+    }
+
+    // qtiva-specific env vars for the agent
+    set_agent_env(&mut env, params);
+
+    // Force qDebug/qWarning/qInfo/qCritical to stderr instead of
+    // OutputDebugString. When the AUT's stderr is a pipe (which it is
+    // for us), Qt's default logger silently switches to the Win32
+    // debugger API, and our pipe never sees those lines. This env var
+    // (Qt 5.13+) overrides that decision. Skip if the user set it
+    // explicitly via config so they can still opt out.
+    env.entry("QT_FORCE_STDERR_LOGGING".into())
+        .or_insert_with(|| "1".into());
+
+    // Validate that all Qt dependencies required by the agent are resolvable
+    validate_agent_deps(params)?;
+
+    debug!(
+        "Windows launch: agent_lib={}, PATH={}",
+        agent_lib.display(),
+        env.get("PATH").unwrap_or(&String::new()),
+    );
+
+    Ok(LaunchCommand {
+        executable: params.app.to_path_buf(),
+        args: params.args.to_vec(),
+        env,
+        working_dir: params.working_dir.map(Path::to_path_buf),
+        ipc_server_name: params.ipc_server_name.to_string(),
+        agent_lib_path: Some(agent_lib),
+    })
 }
 
 // ==========================================================================
@@ -303,12 +352,10 @@ fn append_unix_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &s
     append_env_path(env, key, value, UNIX_ENV_PATH_SEPARATOR);
 }
 
-#[allow(dead_code)]
 fn prepend_windows_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str) {
     prepend_env_path(env, key, value, WINDOWS_ENV_PATH_SEPARATOR);
 }
 
-#[allow(dead_code)]
 fn append_windows_env_path(env: &mut BTreeMap<String, String>, key: &str, value: &str) {
     append_env_path(env, key, value, WINDOWS_ENV_PATH_SEPARATOR);
 }

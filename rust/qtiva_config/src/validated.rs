@@ -28,6 +28,7 @@ pub struct DesktopProfile {
     pub working_dir: Option<PathBuf>,
     pub args: Vec<String>,
     pub env: BTreeMap<String, String>,
+    pub qt_libs: Option<PathBuf>,
 }
 
 /// Android-specific profile data.

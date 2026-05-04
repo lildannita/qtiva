@@ -20,3 +20,5 @@ target_link_libraries(qtwidgets_app PRIVATE
     Qt${QT_VERSION_MAJOR}::Core
     Qt${QT_VERSION_MAJOR}::Widgets
 )
+
+qtiva_deploy_windows_test_app(qtwidgets_app)

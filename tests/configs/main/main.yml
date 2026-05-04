@@ -10,6 +10,10 @@ env:
   TEST_QT68_ANDROID: ${QTIVA_TEST_QT_DIR}/Qt-6.8.3-Android-x86_64/lib/
   TEST_QT65_EMULATOR_ANDROID: ${QTIVA_TEST_QT_DIR}/Qt-6.5.8-Android-arm64-v8a/lib/
   TEST_QT68_EMULATOR_ANDROID: ${QTIVA_TEST_QT_DIR}/Qt-6.8.3-Android-arm64-v8a/lib/
+
+  TEST_QT515_WINDOWS_MINGW: ${QTIVA_TEST_QT_DIR}/MinGW/Qt-5.15.18/bin
+  TEST_QT65_WINDOWS_MINGW: ${QTIVA_TEST_QT_DIR}/MinGW/Qt-6.5.8/bin
+  TEST_QT68_WINDOWS_MINGW: ${QTIVA_TEST_QT_DIR}/MinGW/Qt-6.8.3/bin
   
 apps:
   # ========== Qt 5.15 ==========
@@ -22,6 +26,8 @@ apps:
         path: ${TEST_QT515_DIR}/linux-x86_64/bin/no_qt_app
       macos:
         path: ${TEST_QT515_DIR}/macos-arm64/bin/no_qt_app
+      windows:
+        path: ${TEST_QT515_DIR}/windows-x86_64/bin/no_qt_app.exe
 
   # => simple
   qtquick_app_515:
@@ -31,6 +37,9 @@ apps:
         path: ${TEST_QT515_DIR}/linux-x86_64/bin/qtquick_app
       macos:
         path: ${TEST_QT515_DIR}/macos-arm64/bin/qtquick_app
+      windows-mingw:
+        path: ${TEST_QT515_DIR}/windows-x86_64/bin/qtquick_app.exe
+        qt_libs: ${TEST_QT515_WINDOWS_MINGW}
       android:
         apk: ${TEST_QT515_DIR}/android-arm64-v8a/apk/qtquick_app.apk
         qt_libs: ${TEST_QT515_ANDROID}
@@ -45,6 +54,9 @@ apps:
         path: ${TEST_QT515_DIR}/linux-x86_64/bin/qtwidgets_app
       macos:
         path: ${TEST_QT515_DIR}/macos-arm64/bin/qtwidgets_app
+      windows-mingw:
+        path: ${TEST_QT515_DIR}/windows-x86_64/bin/qtwidgets_app.exe
+        qt_libs: ${TEST_QT515_WINDOWS_MINGW}
       android:
         apk: ${TEST_QT515_DIR}/android-arm64-v8a/apk/qtwidgets_app.apk
         qt_libs: ${TEST_QT515_ANDROID}
@@ -60,6 +72,9 @@ apps:
         path: ${TEST_QT515_DIR}/linux-x86_64/bin/qtquick_full_app
       macos:
         path: ${TEST_QT515_DIR}/macos-arm64/bin/qtquick_full_app
+      windows-mingw:
+        path: ${TEST_QT515_DIR}/windows-x86_64/bin/qtquick_full_app.exe
+        qt_libs: ${TEST_QT515_WINDOWS_MINGW}
       android:
         apk: ${TEST_QT515_DIR}/android-arm64-v8a/apk/qtquick_full_app.apk
         qt_libs: ${TEST_QT515_ANDROID}
@@ -74,6 +89,9 @@ apps:
         path: ${TEST_QT515_DIR}/linux-x86_64/bin/qtwidgets_full_app
       macos:
         path: ${TEST_QT515_DIR}/macos-arm64/bin/qtwidgets_full_app
+      windows-mingw:
+        path: ${TEST_QT515_DIR}/windows-x86_64/bin/qtwidgets_full_app.exe
+        qt_libs: ${TEST_QT515_WINDOWS_MINGW}
       android:
         apk: ${TEST_QT515_DIR}/android-arm64-v8a/apk/qtwidgets_full_app.apk
         qt_libs: ${TEST_QT515_ANDROID}
@@ -92,6 +110,8 @@ apps:
         path: ${TEST_QT65_DIR}/linux-x86_64/bin/no_qt_app
       macos:
         path: ${TEST_QT65_DIR}/macos-arm64/bin/no_qt_app
+      windows:
+        path: ${TEST_QT65_DIR}/windows-x86_64/bin/no_qt_app.exe
 
   # => simple
   qtquick_app_65:
@@ -101,6 +121,9 @@ apps:
         path: ${TEST_QT65_DIR}/linux-x86_64/bin/qtquick_app
       macos:
         path: ${TEST_QT65_DIR}/macos-arm64/bin/qtquick_app
+      windows-mingw:
+        path: ${TEST_QT65_DIR}/windows-x86_64/bin/qtquick_app.exe
+        qt_libs: ${TEST_QT65_WINDOWS_MINGW}
       android:
         apk: ${TEST_QT65_DIR}/android-arm64-v8a/apk/qtquick_app.apk
         qt_libs: ${TEST_QT65_ANDROID}
@@ -115,6 +138,9 @@ apps:
         path: ${TEST_QT65_DIR}/linux-x86_64/bin/qtwidgets_app
       macos:
         path: ${TEST_QT65_DIR}/macos-arm64/bin/qtwidgets_app
+      windows-mingw:
+        path: ${TEST_QT65_DIR}/windows-x86_64/bin/qtwidgets_app.exe
+        qt_libs: ${TEST_QT65_WINDOWS_MINGW}
       android:
         apk: ${TEST_QT65_DIR}/android-arm64-v8a/apk/qtwidgets_app.apk
         qt_libs: ${TEST_QT65_ANDROID}
@@ -130,6 +156,9 @@ apps:
         path: ${TEST_QT65_DIR}/linux-x86_64/bin/qtquick_full_app
       macos:
         path: ${TEST_QT65_DIR}/macos-arm64/bin/qtquick_full_app
+      windows-mingw:
+        path: ${TEST_QT65_DIR}/windows-x86_64/bin/qtwidgets_app.exe
+        qt_libs: ${TEST_QT65_WINDOWS_MINGW}
       android:
         apk: ${TEST_QT65_DIR}/android-arm64-v8a/apk/qtquick_full_app.apk
         qt_libs: ${TEST_QT65_ANDROID}
@@ -144,6 +173,9 @@ apps:
         path: ${TEST_QT65_DIR}/linux-x86_64/bin/qtwidgets_full_app
       macos:
         path: ${TEST_QT65_DIR}/macos-arm64/bin/qtwidgets_full_app
+      windows-mingw:
+        path: ${TEST_QT65_DIR}/windows-x86_64/bin/qtwidgets_full_app.exe
+        qt_libs: ${TEST_QT65_WINDOWS_MINGW}
       android:
         apk: ${TEST_QT65_DIR}/android-arm64-v8a/apk/qtwidgets_full_app.apk
         qt_libs: ${TEST_QT65_ANDROID}
@@ -162,6 +194,8 @@ apps:
         path: ${TEST_QT68_DIR}/linux-x86_64/bin/no_qt_app
       macos:
         path: ${TEST_QT68_DIR}/macos-arm64/bin/no_qt_app
+      windows:
+        path: ${TEST_QT68_DIR}/windows-x86_64/bin/no_qt_app.exe
 
   # => simple
   qtquick_app_68:
@@ -171,6 +205,9 @@ apps:
         path: ${TEST_QT68_DIR}/linux-x86_64/bin/qtquick_app
       macos:
         path: ${TEST_QT68_DIR}/macos-arm64/bin/qtquick_app
+      windows-mingw:
+        path: ${TEST_QT68_DIR}/windows-x86_64/bin/qtquick_app.exe
+        qt_libs: ${TEST_QT68_WINDOWS_MINGW}
       android:
         apk: ${TEST_QT68_DIR}/android-arm64-v8a/apk/qtquick_app.apk
         qt_libs: ${TEST_QT68_ANDROID}
@@ -185,6 +222,9 @@ apps:
         path: ${TEST_QT68_DIR}/linux-x86_64/bin/qtwidgets_app
       macos:
         path: ${TEST_QT68_DIR}/macos-arm64/bin/qtwidgets_app
+      windows-mingw:
+        path: ${TEST_QT68_DIR}/windows-x86_64/bin/qtwidgets_app.exe
+        qt_libs: ${TEST_QT68_WINDOWS_MINGW}
       android:
         apk: ${TEST_QT68_DIR}/android-arm64-v8a/apk/qtwidgets_app.apk
         qt_libs: ${TEST_QT68_ANDROID}
@@ -200,6 +240,9 @@ apps:
         path: ${TEST_QT68_DIR}/linux-x86_64/bin/qtquick_full_app
       macos:
         path: ${TEST_QT68_DIR}/macos-arm64/bin/qtquick_full_app
+      windows-mingw:
+        path: ${TEST_QT68_DIR}/windows-x86_64/bin/qtquick_full_app.exe
+        qt_libs: ${TEST_QT68_WINDOWS_MINGW}
       android:
         apk: ${TEST_QT68_DIR}/android-arm64-v8a/apk/qtquick_full_app.apk
         qt_libs: ${TEST_QT68_ANDROID}
@@ -214,6 +257,9 @@ apps:
         path: ${TEST_QT68_DIR}/linux-x86_64/bin/qtwidgets_full_app
       macos:
         path: ${TEST_QT68_DIR}/macos-arm64/bin/qtwidgets_full_app
+      windows-mingw:
+        path: ${TEST_QT68_DIR}/windows-x86_64/bin/qtwidgets_full_app.exe
+        qt_libs: ${TEST_QT68_WINDOWS_MINGW}
       android:
         apk: ${TEST_QT68_DIR}/android-arm64-v8a/apk/qtwidgets_full_app.apk
         qt_libs: ${TEST_QT68_ANDROID}

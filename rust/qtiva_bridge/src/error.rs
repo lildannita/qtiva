@@ -54,6 +54,7 @@ pub enum CoreErrorType {
     PlatformUnsupportedFormat,
     PlatformUnknownElfArch,
     PlatformUnknownMachOArch,
+    PlatformUnknownPeArch,
     PlatformNoQtDependency,
     PlatformQtLibDirNotFound,
     PlatformNoMatchingPack,
@@ -500,6 +501,11 @@ impl From<qtiva_platform::PlatformError> for CoreError {
             PlatformError::UnknownMachOArch(cputype) => (
                 CoreErrorType::PlatformUnknownMachOArch,
                 "PLT_MACH_ARCH",
+                vec![cputype.to_string()],
+            ),
+            PlatformError::UnknownPeArch(cputype) => (
+                CoreErrorType::PlatformUnknownPeArch,
+                "PLT_PE_ARCH",
                 vec![cputype.to_string()],
             ),
             PlatformError::NoQtDependency(path) => (

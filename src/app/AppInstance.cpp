@@ -9,6 +9,10 @@
 #include "ipc/IpcConnector.hpp"
 #include "utils/result.hpp"
 
+#ifdef _WIN32
+#include "WindowsInjector.hpp"
+#endif
+
 Q_LOGGING_CATEGORY(lcAppInstance, "qtiva.app.instance")
 
 namespace qtiva::app {
@@ -63,9 +67,8 @@ AppInstance::~AppInstance() noexcept
         if (ipcConnector_) {
             ipcConnector_->forceStop();
         }
-        if (process_ && process_->state() != QProcess::NotRunning) {
-            process_->kill();
-            process_->waitForFinished(3000);
+        if (isProcessRunning()) {
+            killProcess();
         }
         cleanupAndroid();
     }
@@ -124,7 +127,63 @@ void AppInstance::run() noexcept
         return;
     }
     case core::Platform::Windows: {
-        Q_UNIMPLEMENTED();
+#ifdef _WIN32
+        assert(winInjector_ == nullptr);
+        assert(desktopLaunchCommand_.has_value());
+        winInjector_ = new WindowsInjector(this);
+
+        connect(winInjector_, &WindowsInjector::started, this, &AppInstance::onProcessStarted);
+        connect(winInjector_, &WindowsInjector::finished, this, &AppInstance::onProcessFinished);
+        connect(winInjector_, &WindowsInjector::errorOccurred, this, &AppInstance::onProcessError);
+        connect(winInjector_, &WindowsInjector::readyReadStandardOutput, this, [this] {
+            if (winInjector_) {
+                emit processOutput(QString::fromLocal8Bit(winInjector_->readAllStandardOutput()));
+            }
+        });
+        connect(winInjector_, &WindowsInjector::readyReadStandardError, this, [this] {
+            if (winInjector_) {
+                emit processOutput(QString::fromLocal8Bit(winInjector_->readAllStandardError()));
+            }
+        });
+
+        QProcessEnvironment env;
+        const auto envRaw = desktopLaunchCommand_->env();
+        const auto envLen = envRaw.size();
+        for (size_t i = 0; i < envLen; i++) {
+            const auto envPair = envRaw.data_at(i);
+            env.insert(envPair.first, envPair.second);
+        }
+
+        QString workingDir;
+        const auto rawWorkingDir = desktopLaunchCommand_->workingDir();
+        if (rawWorkingDir.has_value()) {
+            workingDir = *rawWorkingDir;
+        }
+
+        QStringList args;
+        const auto argsLen = desktopLaunchCommand_->argsLen();
+        for (size_t i = 0; i < argsLen; i++) {
+            args.push_back(desktopLaunchCommand_->argAt(i));
+        }
+
+        const auto executable = desktopLaunchCommand_->executable();
+        const auto agentLib = desktopLaunchCommand_->agentLibPath();
+        if (!agentLib.has_value()) {
+            qCCritical(lcAppInstance)
+                << "Windows launch missing agent_lib_path for" << instanceId_;
+            state_ = State::Failed;
+            launchTimer_.stop();
+            emit launchFailed(tr("Windows launch is missing the agent DLL path"));
+            return;
+        }
+
+        qCInfo(lcAppInstance) << "Starting" << executable << "with args" << args
+                              << "and agent" << *agentLib;
+        state_ = State::Starting;
+        winInjector_->launch(executable, args, env, workingDir, *agentLib);
+#else
+        Q_UNREACHABLE();
+#endif
         return;
     }
     case core::Platform::Android: {
@@ -160,7 +219,7 @@ void AppInstance::close() noexcept
         ipcClosed_ = true;
     }
 
-    if (!process_ || process_->state() == QProcess::NotRunning) {
+    if (!isProcessRunning()) {
         processClosed_ = true;
     }
     checkCloseComplete();
@@ -179,8 +238,8 @@ void AppInstance::forceClose() noexcept
     if (ipcConnector_) {
         ipcConnector_->forceStop();
     }
-    if (process_ && process_->state() != QProcess::NotRunning) {
-        process_->kill();
+    if (isProcessRunning()) {
+        killProcess();
     }
     cleanupAndroid();
 
@@ -253,8 +312,8 @@ void AppInstance::onAgentConnectionError(const QString &error) noexcept
         ipcConnector_->forceStop();
         ipcClosed_ = true;
 
-        if (process_ && process_->state() != QProcess::NotRunning) {
-            process_->kill();
+        if (isProcessRunning()) {
+            killProcess();
         }
         processClosed_ = true;
         cleanupAndroid();
@@ -297,7 +356,7 @@ void AppInstance::onAgentConnectionError(const QString &error) noexcept
             }
             // Desktop: wait for onProcessFinished (exit code will be ignored
             // because agentClosingReceived_ is the authoritative signal)
-            if (!process_ || process_->state() == QProcess::NotRunning) {
+            if (!isProcessRunning()) {
                 processClosed_ = true;
                 closeTimer_.stop();
                 cleanupAndroid();
@@ -318,7 +377,7 @@ void AppInstance::onAgentConnectionError(const QString &error) noexcept
             emit criticalError(error);
             return;
         }
-        if (!process_ || process_->state() == QProcess::NotRunning) {
+        if (!isProcessRunning()) {
             // Process already gone, no known exit code - conservatively critical
             processClosed_ = true;
             closeTimer_.stop();
@@ -362,8 +421,8 @@ void AppInstance::onAgentMessageReceived(const QJsonObject &message) noexcept
             ipcConnector_->forceStop();
             ipcClosed_ = true;
 
-            if (process_ && process_->state() != QProcess::NotRunning) {
-                process_->kill();
+            if (isProcessRunning()) {
+                killProcess();
             }
             processClosed_ = true;
             cleanupAndroid();
@@ -404,8 +463,36 @@ void AppInstance::onProcessStarted() noexcept
         return;
     }
 
+    qint64 pid = 0;
+    switch (platform_) {
+        switch (platform_) {
+        case core::Platform::Linux:
+        case core::Platform::MacOS: {
+#ifndef _WIN32
+            Q_ASSERT(process_ != nullptr);
+            pid = process_->processId();
+#else
+            Q_UNREACHABLE();
+#endif
+            break;
+        }
+        case core::Platform::Windows: {
+#ifdef _WIN32
+            Q_ASSERT(winInjector_ != nullptr);
+            pid = winInjector_->processId();
+#else
+            Q_UNREACHABLE();
+#endif
+            break;
+        }
+        case core::Platform::Android:
+        default:
+            Q_UNREACHABLE();
+        }
+    }
+
     qCInfo(lcAppInstance) << "Process started for" << instanceId_
-                          << "pid:" << process_->processId();
+                          << "pid:" << pid;
     state_ = State::WaitingForAgent;
     startIpcConnector();
 }
@@ -473,7 +560,38 @@ void AppInstance::onProcessError() noexcept
         return;
     }
 
-    const auto error = process_ ? process_->errorString() : tr("Unknown process error");
+    QString error;
+    switch (platform_) {
+        switch (platform_) {
+        case core::Platform::Linux:
+        case core::Platform::MacOS: {
+#ifndef _WIN32
+            if (process_) {
+                error = process_->errorString();
+            }
+#else
+            Q_UNREACHABLE();
+#endif
+            break;
+        }
+        case core::Platform::Windows: {
+#ifdef _WIN32
+            if (winInjector_) {
+                error = winInjector_->errorString();
+            }
+#else
+            Q_UNREACHABLE();
+#endif
+            break;
+        }
+        case core::Platform::Android:
+        default:
+            Q_UNREACHABLE();
+        }
+    }
+    if (error.isEmpty()) {
+        error = tr("Unknown process error");
+    }
     qCWarning(lcAppInstance) << "Process error for" << instanceId_ << ":" << error;
 
     if (state_ == State::Starting) {
@@ -500,8 +618,8 @@ void AppInstance::onLaunchTimeout() noexcept
     ipcConnector_->forceStop();
     ipcClosed_ = true;
 
-    if (process_ && process_->state() != QProcess::NotRunning) {
-        process_->kill();
+    if (isProcessRunning()) {
+        killProcess();
     }
     processClosed_ = true;
     cleanupAndroid();
@@ -520,8 +638,8 @@ void AppInstance::onCloseTimeout() noexcept
         if (ipcConnector_) {
             ipcConnector_->forceStop();
         }
-        if (process_ && process_->state() != QProcess::NotRunning) {
-            process_->kill();
+        if (isProcessRunning()) {
+            killProcess();
         }
         cleanupAndroid();
         ipcClosed_ = true;
@@ -541,8 +659,8 @@ void AppInstance::startIpcConnector() noexcept
         launchTimer_.stop();
         ipcClosed_ = true;
 
-        if (process_ && process_->state() != QProcess::NotRunning) {
-            process_->kill();
+        if (isProcessRunning()) {
+            killProcess();
         }
         processClosed_ = true;
         cleanupAndroid();
@@ -615,6 +733,72 @@ QString AppInstance::platformDisplayName() const noexcept
         return QStringLiteral("Android");
     }
     Q_UNREACHABLE();
+}
+
+bool AppInstance::isProcessRunning() const noexcept
+{
+    switch (platform_) {
+        switch (platform_) {
+        case core::Platform::Linux:
+        case core::Platform::MacOS: {
+#ifndef _WIN32
+            if (process_ && process_->state() != QProcess::NotRunning) {
+                return true;
+            }
+#else
+            Q_UNREACHABLE();
+#endif
+            break;
+        }
+        case core::Platform::Windows: {
+#ifdef _WIN32
+            if (winInjector_ && winInjector_->isRunning()) {
+                return true;
+            }
+#else
+            Q_UNREACHABLE();
+#endif
+            break;
+        }
+        case core::Platform::Android:
+        default:
+            Q_UNREACHABLE();
+        }
+    }
+    return false;
+}
+
+void AppInstance::killProcess() noexcept
+{
+    switch (platform_) {
+        switch (platform_) {
+        case core::Platform::Linux:
+        case core::Platform::MacOS: {
+#ifndef _WIN32
+            if (process_ && process_->state() != QProcess::NotRunning) {
+                process_->kill();
+                process_->waitForFinished(3000);
+            }
+#else
+            Q_UNREACHABLE();
+#endif
+            break;
+        }
+        case core::Platform::Windows: {
+#ifdef _WIN32
+            if (winInjector_ && winInjector_->isRunning()) {
+                winInjector_->stop();
+            }
+#else
+            Q_UNREACHABLE();
+#endif
+            break;
+        }
+        case core::Platform::Android:
+        default:
+            Q_UNREACHABLE();
+        }
+    }
 }
 
 } // namespace qtiva::app

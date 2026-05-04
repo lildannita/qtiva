@@ -20,3 +20,7 @@ target_link_libraries(qtquick_app PRIVATE
     Qt${QT_VERSION_MAJOR}::Core
     Qt${QT_VERSION_MAJOR}::Quick
 )
+
+qtiva_deploy_windows_test_app(qtquick_app
+    QML_DIR "${CMAKE_CURRENT_SOURCE_DIR}"
+)
