@@ -73,8 +73,8 @@ RunningAppRow::RunningAppRow(const QString &instanceId, const QString &appId,
     row->setContentsMargins(compact, compact * 2, compact, compact * 2);
     row->setSpacing(compact);
 
-    // --- Active indicator (checkmark / empty space) ---
-    activeIconPixmap_ = QIcon(QStringLiteral(":/icons/checkmark.svg")).pixmap(tinyIcon, tinyIcon);
+    // --- Active indicator (arrow / empty space) ---
+    activeIconPixmap_ = QIcon(QStringLiteral(":/icons/arrow.svg")).pixmap(tinyIcon, tinyIcon);
     activeIcon_ = new QLabel(this);
     activeIcon_->setFixedSize(tinyIcon, tinyIcon);
     activeIcon_->setAlignment(Qt::AlignCenter);
@@ -142,7 +142,7 @@ RunningAppRow::RunningAppRow(const QString &instanceId, const QString &appId,
 
     // Page 1: Close button
     closeButton_
-        = createIconButton(QStringLiteral(":/icons/cancel.svg"), tr("Close application"), this);
+        = createIconButton(QStringLiteral(":/icons/close.svg"), tr("Close application"), this);
     closeStack_->addWidget(closeButton_);
     connect(closeButton_, &QToolButton::clicked, this, [this] { emit closeClicked(instanceId_); });
 

@@ -91,22 +91,25 @@ set(qtiva_SOURCES
     src/main.cpp
 )
 set(qtiva_RESOURCES
+    resources/android.svg
     resources/apps.svg
+    resources/arrow.svg
     resources/cancel.svg
-    resources/checkmark.svg
+    resources/close.svg
+    resources/close_all.svg
     resources/comment.svg
     resources/complete.svg
-    resources/log.svg
+    resources/linux.svg
     resources/logo.svg
+    resources/macos.svg
     resources/pause.svg
+    resources/pause_all.svg
     resources/play.svg
+    resources/play_all.svg
     resources/spinner.svg
     resources/verification.svg
-    resources/linux.svg
-    resources/macos.svg
-    resources/windows.svg
-    resources/android.svg
     resources/warning.svg
+    resources/windows.svg
 )
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     list(APPEND qtiva_MOC_HEADERS

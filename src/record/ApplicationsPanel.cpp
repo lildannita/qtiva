@@ -31,9 +31,15 @@ QToolButton *initSmallButton(const QString &iconPath, const QString &tooltip,
                              QWidget *parent) noexcept
 {
     auto *btn = new QToolButton(parent);
-    const auto iconSize = qtiva::record::style::tinyIconSize();
+    const auto iconSize = qtiva::record::style::smallIconSize();
     btn->setIcon(QIcon(iconPath));
     btn->setIconSize(QSize(iconSize, iconSize));
+    btn->setProperty("variant", "appsManageBtn");
+    btn->setStyleSheet(QStringLiteral(R"(
+        QToolButton[variant="appsManageBtn"] {
+            padding: 0px;
+        }
+    )"));
     btn->setAutoRaise(true);
     btn->setToolTip(tooltip);
     btn->setFocusPolicy(Qt::NoFocus);
@@ -282,12 +288,12 @@ ApplicationsPanel::ApplicationsPanel(app::AppManager &appManager, core::RecordDa
     runningSectionLayout->addWidget(runningScrollArea_);
 
     // Bottom buttons row
-    pauseAllButton_ = initSmallButton(QStringLiteral(":/icons/pause.svg"),
+    pauseAllButton_ = initSmallButton(QStringLiteral(":/icons/pause_all.svg"),
                                       tr("Pause recording for all applications"), runningSection_);
     resumeAllButton_
-        = initSmallButton(QStringLiteral(":/icons/play.svg"),
+        = initSmallButton(QStringLiteral(":/icons/play_all.svg"),
                           tr("Resume recording for all applications"), runningSection_);
-    closeAllButton_ = initSmallButton(QStringLiteral(":/icons/cancel.svg"),
+    closeAllButton_ = initSmallButton(QStringLiteral(":/icons/close_all.svg"),
                                       tr("Close all running applications"), runningSection_);
     auto *bottomRow = new QHBoxLayout();
     bottomRow->setSpacing(spacing);
