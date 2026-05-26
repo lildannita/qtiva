@@ -198,6 +198,10 @@ bool IpcClient::sendAgentClosing() noexcept
 
 bool IpcClient::sendPlaybackResult(const QJsonObject &payload) noexcept
 {
-    return sendTyped(playback::msg::kPlaybackResult, payload);
+    const bool ok = sendTyped(playback::msg::kPlaybackResult, payload);
+    if (ok) {
+        flushOutgoing();
+    }
+    return ok;
 }
 } // namespace qtiva::agent::ipc

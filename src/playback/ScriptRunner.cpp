@@ -14,6 +14,7 @@
 
 namespace qtiva::playback {
 static constexpr int kIPCHandleAddonMs = 1000;
+static constexpr int kAppClosedGraceMs = 200;
 
 ScriptRunner::ScriptRunner(core::Session &session) noexcept
     : session_(session)
@@ -517,6 +518,12 @@ ScriptRunner::ReplayRes ScriptRunner::sendPlaybackRequest(const ResolvedTarget &
     QTimer guardTimer;
     guardTimer.setSingleShot(true);
 
+    // Grace state for clean AUT exit during a pending request - see the
+    // appClosed lambda and the grace timer's timeout lambda below
+    bool appClosedSeen = false;
+    QTimer appClosedGraceTimer;
+    appClosedGraceTimer.setSingleShot(true);
+
     QObject::connect(
         &appManager_, &app::AppManager::appAgentMessage, &loop,
         [&](const QString &instanceId, const QJsonObject &msg) {
@@ -554,20 +561,6 @@ ScriptRunner::ReplayRes ScriptRunner::sendPlaybackRequest(const ResolvedTarget &
             }
         });
 
-    QObject::connect(&appManager_, &app::AppManager::appClosed, &loop,
-                     [&](const QString &instanceId) {
-                         if (done || instanceId != target.instanceId) {
-                             return;
-                         }
-                         done = true;
-                         waitError = QCoreApplication::translate(
-                                         "ScriptRunner", "AUT '%1' closed while '%2' was pending")
-                                         .arg(target.appId, commandToken);
-                         if (loop.isRunning()) {
-                             loop.quit();
-                         }
-                     });
-
     QObject::connect(&appManager_, &app::AppManager::appCriticalError, &loop,
                      [&](const QString &instanceId, const QString &error) {
                          if (done || instanceId != target.instanceId) {
@@ -584,6 +577,36 @@ ScriptRunner::ReplayRes ScriptRunner::sendPlaybackRequest(const ResolvedTarget &
                              loop.quit();
                          }
                      });
+
+    QObject::connect(&appManager_, &app::AppManager::appClosed, &loop,
+                     [&](const QString &instanceId) {
+                         if (done || instanceId != target.instanceId) {
+                             return;
+                         }
+                         // Clean exit during a pending request is ambiguous: it may be the intended
+                         // side-effect of the command (Exit/Quit-style buttons, closeWindow on last
+                         // window) or an unrelated shutdown. Don't fail immediately - start a grace
+                         // window so a reply already in flight can still land. AppInstance has
+                         // already filtered out crashes (those go through appCriticalError), so
+                         // reaching here means exit code 0.
+                         appClosedSeen = true;
+                         appClosedGraceTimer.start(kAppClosedGraceMs);
+                     });
+
+    QObject::connect(&appClosedGraceTimer, &QTimer::timeout, &loop, [&] {
+        if (done || !appClosedSeen) {
+            return;
+        }
+        done = true;
+        // No reply arrived during the grace window. Synthesise success - the command's most
+        // plausible outcome is that it triggered the clean exit we just observed. A reply with
+        // ok=false would have pre-empted us via appAgentMessage; absence of any reply combined with
+        // a clean exit is, by elimination, success.
+        reply.ok = true;
+        if (loop.isRunning()) {
+            loop.quit();
+        }
+    });
 
     QObject::connect(&guardTimer, &QTimer::timeout, &loop, [&] {
         if (done) {

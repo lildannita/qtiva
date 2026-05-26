@@ -169,16 +169,15 @@ void AppInstance::run() noexcept
         const auto executable = desktopLaunchCommand_->executable();
         const auto agentLib = desktopLaunchCommand_->agentLibPath();
         if (!agentLib.has_value()) {
-            qCCritical(lcAppInstance)
-                << "Windows launch missing agent_lib_path for" << instanceId_;
+            qCCritical(lcAppInstance) << "Windows launch missing agent_lib_path for" << instanceId_;
             state_ = State::Failed;
             launchTimer_.stop();
             emit launchFailed(tr("Windows launch is missing the agent DLL path"));
             return;
         }
 
-        qCInfo(lcAppInstance) << "Starting" << executable << "with args" << args
-                              << "and agent" << *agentLib;
+        qCInfo(lcAppInstance) << "Starting" << executable << "with args" << args << "and agent"
+                              << *agentLib;
         state_ = State::Starting;
         winInjector_->launch(executable, args, env, workingDir, *agentLib);
 #else
@@ -465,34 +464,31 @@ void AppInstance::onProcessStarted() noexcept
 
     qint64 pid = 0;
     switch (platform_) {
-        switch (platform_) {
-        case core::Platform::Linux:
-        case core::Platform::MacOS: {
+    case core::Platform::Linux:
+    case core::Platform::MacOS: {
 #ifndef _WIN32
-            Q_ASSERT(process_ != nullptr);
-            pid = process_->processId();
+        Q_ASSERT(process_ != nullptr);
+        pid = process_->processId();
 #else
-            Q_UNREACHABLE();
+        Q_UNREACHABLE();
 #endif
-            break;
-        }
-        case core::Platform::Windows: {
+        break;
+    }
+    case core::Platform::Windows: {
 #ifdef _WIN32
-            Q_ASSERT(winInjector_ != nullptr);
-            pid = winInjector_->processId();
+        Q_ASSERT(winInjector_ != nullptr);
+        pid = winInjector_->processId();
 #else
-            Q_UNREACHABLE();
+        Q_UNREACHABLE();
 #endif
-            break;
-        }
-        case core::Platform::Android:
-        default:
-            Q_UNREACHABLE();
-        }
+        break;
+    }
+    case core::Platform::Android:
+    default:
+        Q_UNREACHABLE();
     }
 
-    qCInfo(lcAppInstance) << "Process started for" << instanceId_
-                          << "pid:" << pid;
+    qCInfo(lcAppInstance) << "Process started for" << instanceId_ << "pid:" << pid;
     state_ = State::WaitingForAgent;
     startIpcConnector();
 }
@@ -562,32 +558,30 @@ void AppInstance::onProcessError() noexcept
 
     QString error;
     switch (platform_) {
-        switch (platform_) {
-        case core::Platform::Linux:
-        case core::Platform::MacOS: {
+    case core::Platform::Linux:
+    case core::Platform::MacOS: {
 #ifndef _WIN32
-            if (process_) {
-                error = process_->errorString();
-            }
-#else
-            Q_UNREACHABLE();
-#endif
-            break;
+        if (process_) {
+            error = process_->errorString();
         }
-        case core::Platform::Windows: {
+#else
+        Q_UNREACHABLE();
+#endif
+        break;
+    }
+    case core::Platform::Windows: {
 #ifdef _WIN32
-            if (winInjector_) {
-                error = winInjector_->errorString();
-            }
+        if (winInjector_) {
+            error = winInjector_->errorString();
+        }
 #else
-            Q_UNREACHABLE();
+        Q_UNREACHABLE();
 #endif
-            break;
-        }
-        case core::Platform::Android:
-        default:
-            Q_UNREACHABLE();
-        }
+        break;
+    }
+    case core::Platform::Android:
+    default:
+        Q_UNREACHABLE();
     }
     if (error.isEmpty()) {
         error = tr("Unknown process error");
@@ -738,32 +732,30 @@ QString AppInstance::platformDisplayName() const noexcept
 bool AppInstance::isProcessRunning() const noexcept
 {
     switch (platform_) {
-        switch (platform_) {
-        case core::Platform::Linux:
-        case core::Platform::MacOS: {
+    case core::Platform::Linux:
+    case core::Platform::MacOS: {
 #ifndef _WIN32
-            if (process_ && process_->state() != QProcess::NotRunning) {
-                return true;
-            }
-#else
-            Q_UNREACHABLE();
-#endif
-            break;
+        if (process_ && process_->state() != QProcess::NotRunning) {
+            return true;
         }
-        case core::Platform::Windows: {
+#else
+        Q_UNREACHABLE();
+#endif
+        break;
+    }
+    case core::Platform::Windows: {
 #ifdef _WIN32
-            if (winInjector_ && winInjector_->isRunning()) {
-                return true;
-            }
+        if (winInjector_ && winInjector_->isRunning()) {
+            return true;
+        }
 #else
-            Q_UNREACHABLE();
+        Q_UNREACHABLE();
 #endif
-            break;
-        }
-        case core::Platform::Android:
-        default:
-            Q_UNREACHABLE();
-        }
+        break;
+    }
+    case core::Platform::Android:
+    default:
+        Q_UNREACHABLE();
     }
     return false;
 }
@@ -771,33 +763,31 @@ bool AppInstance::isProcessRunning() const noexcept
 void AppInstance::killProcess() noexcept
 {
     switch (platform_) {
-        switch (platform_) {
-        case core::Platform::Linux:
-        case core::Platform::MacOS: {
+    case core::Platform::Linux:
+    case core::Platform::MacOS: {
 #ifndef _WIN32
-            if (process_ && process_->state() != QProcess::NotRunning) {
-                process_->kill();
-                process_->waitForFinished(3000);
-            }
-#else
-            Q_UNREACHABLE();
-#endif
-            break;
+        if (process_ && process_->state() != QProcess::NotRunning) {
+            process_->kill();
+            process_->waitForFinished(3000);
         }
-        case core::Platform::Windows: {
+#else
+        Q_UNREACHABLE();
+#endif
+        break;
+    }
+    case core::Platform::Windows: {
 #ifdef _WIN32
-            if (winInjector_ && winInjector_->isRunning()) {
-                winInjector_->stop();
-            }
+        if (winInjector_ && winInjector_->isRunning()) {
+            winInjector_->stop();
+        }
 #else
-            Q_UNREACHABLE();
+        Q_UNREACHABLE();
 #endif
-            break;
-        }
-        case core::Platform::Android:
-        default:
-            Q_UNREACHABLE();
-        }
+        break;
+    }
+    case core::Platform::Android:
+    default:
+        Q_UNREACHABLE();
     }
 }
 
