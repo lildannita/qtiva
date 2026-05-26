@@ -123,6 +123,9 @@ void ScriptRunner::registerApi() noexcept
         var closeWindow = function(){ return __qtiva.closeWindow.apply(__qtiva, arguments); };
         var setDelayProgress = function(){ return __qtiva.setDelayProgress.apply(__qtiva, arguments); };
         var wheelEvent = function(){ return __qtiva.wheelEvent.apply(__qtiva, arguments); };
+        var selectItem = function(){ return __qtiva.selectItem.apply(__qtiva, arguments); };
+        var selectTabItem = function(){ return __qtiva.selectTabItem.apply(__qtiva, arguments); };
+        var selectViewItem = function(){ return __qtiva.selectViewItem.apply(__qtiva, arguments); };
 
         var sleep = function(){ return __qtiva.sleep.apply(__qtiva, arguments); };
         var setDefaultTimeout = function(){ return __qtiva.setDefaultTimeout.apply(__qtiva, arguments); };

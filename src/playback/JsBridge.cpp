@@ -57,6 +57,38 @@ namespace {
         out.insert(QLatin1String(ipc::playback::key::kY), y.toInt());
         return std::nullopt;
     }
+
+    JsOptError buildSelectByIndexOrText(const QJSValueList &args, QJsonObject &out) noexcept
+    {
+        // Shared params builder for selectItem / selectTabItem. Accepts:
+        //   (target, number)            -> kIndex
+        //   (target, string)            -> kTextMatch
+        //   (target, string, number)    -> kTextMatch + kIndex (double-check pair)
+        Q_ASSERT(args.size() == 2);
+        const auto &arg1 = args.at(0);
+        const auto &arg2 = args.at(1);
+        if (!argPassed(arg1)) {
+            return getApiUsageError();
+        }
+        if (arg1.isNumber()) {
+            if (argPassed(arg2)) {
+                return getApiUsageError();
+            }
+            out.insert(QLatin1String(ipc::playback::key::kIndex), arg1.toInt());
+            return std::nullopt;
+        }
+        if (arg1.isString()) {
+            out.insert(QLatin1String(ipc::playback::key::kTextMatch), arg1.toString());
+            if (argPassed(arg2)) {
+                if (!arg2.isNumber()) {
+                    return getApiUsageError();
+                }
+                out.insert(QLatin1String(ipc::playback::key::kIndex), arg2.toInt());
+            }
+            return std::nullopt;
+        }
+        return getApiUsageError();
+    }
 } // namespace
 
 // ============================================================================
@@ -639,6 +671,53 @@ void JsBridge::wheelEvent(const QJSValue &target, const QJSValue &deltaX, const 
     };
     ActionRunner::run(runner_, spec, target, { deltaX, deltaY, angleDeltaX, angleDeltaY },
                       QJSValue(), buildParams, {});
+}
+
+void JsBridge::selectItem(const QJSValue &target, const QJSValue &arg1,
+                          const QJSValue &arg2) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::SelectItem,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams = &buildSelectByIndexOrText;
+    ActionRunner::run(runner_, spec, target, { arg1, arg2 }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::selectTabItem(const QJSValue &target, const QJSValue &arg1,
+                             const QJSValue &arg2) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::SelectTabItem,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams = &buildSelectByIndexOrText;
+    ActionRunner::run(runner_, spec, target, { arg1, arg2 }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::selectViewItem(const QJSValue &target, const QJSValue &index) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::SelectViewItem,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams
+        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
+        Q_ASSERT(args.size() == 1);
+        const auto &idx = args.at(0);
+        if (!argPassed(idx) || !idx.isNumber()) {
+            return getApiUsageError();
+        }
+        out.insert(QLatin1String(ipc::playback::key::kIndex), idx.toInt());
+        return std::nullopt;
+    };
+    ActionRunner::run(runner_, spec, target, { index }, QJSValue(), buildParams, {});
 }
 
 // ============================================================================

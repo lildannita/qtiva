@@ -12,6 +12,7 @@
 #include "common/ipc_protocol.hpp"
 #include "common/ipc_playback_protocol.hpp"
 #include "handlers/ButtonHandlers.hpp"
+#include "handlers/ItemSelectorHandlers.hpp"
 #include "handlers/MouseAreaHandlers.hpp"
 #include "handlers/MouseHandlers.hpp"
 #include "handlers/TouchHandlers.hpp"
@@ -86,6 +87,9 @@ PlaybackDispatcher::PlaybackDispatcher(GuiBridge *guiBridge, QObject *parent) no
     handlers_.insert(Command::CloseWindow, new handlers::CloseWindowHandler);
     handlers_.insert(Command::SetDelayProgress, new handlers::SetDelayProgressHandler);
     handlers_.insert(Command::WheelEvent, new handlers::WheelEventHandler);
+    handlers_.insert(Command::SelectItem, new handlers::SelectItemHandler);
+    handlers_.insert(Command::SelectTabItem, new handlers::SelectTabItemHandler);
+    handlers_.insert(Command::SelectViewItem, new handlers::SelectViewItemHandler);
 }
 
 PlaybackDispatcher::~PlaybackDispatcher() noexcept

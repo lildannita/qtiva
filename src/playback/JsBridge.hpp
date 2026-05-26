@@ -63,6 +63,11 @@ public:
     Q_INVOKABLE void wheelEvent(const QJSValue &target, const QJSValue &deltaX,
                                 const QJSValue &deltaY, const QJSValue &angleDeltaX,
                                 const QJSValue &angleDeltaY) noexcept;
+    Q_INVOKABLE void selectItem(const QJSValue &target, const QJSValue &arg1,
+                                const QJSValue &arg2 = QJSValue()) noexcept;
+    Q_INVOKABLE void selectTabItem(const QJSValue &target, const QJSValue &arg1,
+                                   const QJSValue &arg2 = QJSValue()) noexcept;
+    Q_INVOKABLE void selectViewItem(const QJSValue &target, const QJSValue &index) noexcept;
 
     // ============================================================================
     // Tools API
