@@ -4,8 +4,12 @@
 #include <QPointF>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QCheckBox>
+#include <QRadioButton>
 #include <QRectF>
 #include <QStringLiteral>
+#include <QStyle>
+#include <QStyleOption>
 #include <QWidget>
 #include <QWindow>
 
@@ -41,6 +45,34 @@ void classifyTarget(QObject *object,
 
     resolution.errorCode = qtiva::ipc::playback::Error::UnsupportedObject;
     resolution.objectClass = QString::fromUtf8(object->metaObject()->className());
+}
+
+std::optional<QPoint> hitSafeWidgetCentre(QWidget *widget) noexcept
+{
+    if (auto *radio = qobject_cast<QRadioButton *>(widget)) {
+        QStyleOptionButton opt;
+        opt.initFrom(radio);
+        opt.text = radio->text();
+        opt.icon = radio->icon();
+        opt.iconSize = radio->iconSize();
+        const auto rect
+            = radio->style()->subElementRect(QStyle::SE_RadioButtonClickRect, &opt, radio);
+        if (!rect.isEmpty()) {
+            return rect.center();
+        }
+    }
+    else if (auto *check = qobject_cast<QCheckBox *>(widget)) {
+        QStyleOptionButton opt;
+        opt.initFrom(check);
+        opt.text = check->text();
+        opt.icon = check->icon();
+        opt.iconSize = check->iconSize();
+        const auto rect = check->style()->subElementRect(QStyle::SE_CheckBoxClickRect, &opt, check);
+        if (!rect.isEmpty()) {
+            return rect.center();
+        }
+    }
+    return std::nullopt;
 }
 } // namespace
 
@@ -83,7 +115,15 @@ TargetResolution resolveGestureTarget(QObject *object, std::optional<QPoint> exp
             return out;
         }
         out.target.size = QSize(width, height);
-        out.target.localPos = explicitLocal.value_or(QPoint(width / 2, height / 2));
+        if (explicitLocal.has_value()) {
+            out.target.localPos = *explicitLocal;
+        }
+        else if (auto hitSafe = hitSafeWidgetCentre(widget); hitSafe.has_value()) {
+            out.target.localPos = *hitSafe;
+        }
+        else {
+            out.target.localPos = QPoint(width / 2, height / 2);
+        }
     }
     // Target is item
     else {
