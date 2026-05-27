@@ -6,6 +6,7 @@
 #include "common/ipc_protocol.hpp"
 #include "AppInstance.hpp"
 #include "utils/result.hpp"
+#include "utils/user_log.hpp"
 
 Q_LOGGING_CATEGORY(lcAppMgr, "qtiva.app.manager")
 
@@ -139,8 +140,7 @@ void AppManager::wireInstance(const QString &instanceId, AppInstance *instance) 
                     const auto &appId = instance ? instance->appId() : instanceId;
                     const auto lines = output.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
                     for (const auto &line : lines) {
-                        qCInfo(lcAppMgr, "[%s | %s] %s", qUtf8Printable(instanceId),
-                               qUtf8Printable(appId), qUtf8Printable(line));
+                        utils::log::appLine(appId, line);
                     }
                 });
     }

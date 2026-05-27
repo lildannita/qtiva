@@ -67,6 +67,11 @@ static void installHooks()
     if (hooksInstalled()) {
         return;
     }
+
+    const bool qtivaDebug = qEnvironmentVariableIntValue("QTIVA_DEBUG") == 1;
+    QLoggingCategory::setFilterRules(qtivaDebug ? QStringLiteral("qtiva.*=true")
+                                                : QStringLiteral("qtiva.*=false"));
+
     qtivaInternalHooksInstall();
     qtiva::agent::Watchdog::start();
 }

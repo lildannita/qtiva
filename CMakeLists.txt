@@ -66,6 +66,7 @@ set(qtiva_HEADERS
     src/common/ipc_playback_protocol.hpp
     src/common/change_type.hpp
     src/utils/result.hpp
+    src/utils/user_log.hpp
     src/record/Style.hpp
     src/playback/ActionRunner.hpp
     src/playback/PlaybackController.hpp
@@ -73,6 +74,7 @@ set(qtiva_HEADERS
     src/playback/ScriptRunner.hpp
 )
 set(qtiva_SOURCES
+    src/utils/user_log.cpp
     src/app/AppManager.cpp
     src/app/AppInstance.cpp
     src/ipc/IpcConnection.cpp

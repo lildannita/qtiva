@@ -5,14 +5,30 @@
 #include "record/RecordController.hpp"
 #include "playback/PlaybackController.hpp"
 #include "utils/result.hpp"
+#include "utils/user_log.hpp"
 #include "cpp/Session.hpp"
 #include "cpp/CoreError.hpp"
 #include "cpp/RustLogger.hpp"
 
-Q_LOGGING_CATEGORY(lcMain, "qtiva.main")
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 int main(int argc, char *argv[])
 {
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);
+#endif
+
+    // Recipes:
+    //   QTIVA_DEBUG=1                              -> enable everything
+    //   QT_LOGGING_RULES="qtiva.app.*=true"        -> selective on
+    //   QTIVA_DEBUG=1 QT_LOGGING_RULES="qtiva.app.ipc.*=false"
+    //                                              -> all on, then refine
+    const bool qtivaDebug = qEnvironmentVariableIntValue("QTIVA_DEBUG") == 1;
+    QLoggingCategory::setFilterRules(qtivaDebug ? QStringLiteral("qtiva.*=true")
+                                                : QStringLiteral("qtiva.*=false"));
+
     // Initialize Rust logging (debug-only, controlled by RUST_LOG env)
     qtiva::core::RustLogger::init();
 
@@ -30,8 +46,8 @@ int main(int argc, char *argv[])
     auto sessionRaw = qtiva::core::Session::init(std::move(args));
     if (qtiva::core::hasError(sessionRaw)) {
         auto err = qtiva::core::takeError(std::move(sessionRaw));
-        // TODO: сделать красивый вывод
-        qCCritical(lcMain) << "Session error:" << err.display();
+        qtiva::utils::log::criticalBox(
+            QCoreApplication::translate("main", "Failed to start the session"), err.display());
         return 1;
     }
 

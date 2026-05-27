@@ -33,7 +33,9 @@ public:
         bool success = false;
         qint64 elapsedMs = 0;
         quint64 passedSteps = 0;
+        quint64 totalSteps = 0;
         JsOptError error;
+        std::optional<StepReport> failedStep;
     };
 
     ScriptRunner(core::Session &session) noexcept;

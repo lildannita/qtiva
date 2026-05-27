@@ -11,6 +11,7 @@
 #include "common/change_type.hpp"
 #include "common/ipc_protocol.hpp"
 #include "common/ipc_playback_protocol.hpp"
+#include "utils/user_log.hpp"
 
 namespace qtiva::playback {
 static constexpr int kIPCHandleAddonMs = 1000;
@@ -135,8 +136,10 @@ void ScriptRunner::registerApi() noexcept
 
 void ScriptRunner::handleStep(const StepReport &step) noexcept
 {
+    report_.totalSteps++;
     if (!step.success) {
         Q_ASSERT(step.error.has_value());
+        report_.failedStep = step;
         handleError(step.error.has_value()
                         ? *(step.error)
                         : QCoreApplication::translate("ScriptRunner", "Unknown error"));
@@ -144,9 +147,8 @@ void ScriptRunner::handleStep(const StepReport &step) noexcept
     else {
         report_.passedSteps++;
         if (showElapsed_) {
-            // !! TODO: beautify output
-            qInfo() << "elapsed:" << step.apiName << "app" << step.appId << "mapping"
-                    << step.mappingId << step.elapsedMs << "ms";
+            utils::log::stepElapsed(true, step.apiName, step.mappingId.value_or(QString()),
+                                    step.appId.value_or(QString()), step.elapsedMs);
         }
     }
 }
