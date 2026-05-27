@@ -220,11 +220,13 @@ void RunningAppRow::onSpinnerTick() noexcept
     spinnerAngle_ = (spinnerAngle_ + 30) % 360;
 
     QPixmap rotated(spinnerBasePixmap_.size());
+    rotated.setDevicePixelRatio(spinnerBasePixmap_.devicePixelRatio());
     rotated.fill(Qt::transparent);
     QPainter p(&rotated);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
-    const auto cx = spinnerBasePixmap_.width() / 2.0;
-    const auto cy = spinnerBasePixmap_.height() / 2.0;
+    const auto dpr = spinnerBasePixmap_.devicePixelRatio();
+    const auto cx = spinnerBasePixmap_.width() / (2.0 * dpr);
+    const auto cy = spinnerBasePixmap_.height() / (2.0 * dpr);
     p.translate(cx, cy);
     p.rotate(spinnerAngle_);
     p.translate(-cx, -cy);
