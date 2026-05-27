@@ -754,6 +754,7 @@ bool AppInstance::isProcessRunning() const noexcept
         break;
     }
     case core::Platform::Android:
+        break;
     default:
         Q_UNREACHABLE();
     }
@@ -786,6 +787,7 @@ void AppInstance::killProcess() noexcept
         break;
     }
     case core::Platform::Android:
+        break;
     default:
         Q_UNREACHABLE();
     }
