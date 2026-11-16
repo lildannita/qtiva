@@ -12,11 +12,23 @@ from buildlib.log import log, die
 
 
 _quiet: bool = False
+_dry_run: bool = False
 
 
 def set_quiet(quiet: bool) -> None:
     global _quiet
     _quiet = quiet
+
+
+def set_dry_run(dry_run: bool) -> None:
+    """In dry-run mode `run()` only logs commands; `capture()` still executes
+    (it is used for read-only queries such as `git rev-parse`)."""
+    global _dry_run
+    _dry_run = dry_run
+
+
+def is_dry_run() -> bool:
+    return _dry_run
 
 
 def run(
@@ -27,6 +39,8 @@ def run(
 ) -> subprocess.CompletedProcess:
     cmd_str = shlex.join(cmd)
     log(f"$ {cmd_str}")
+    if _dry_run:
+        return subprocess.CompletedProcess(cmd, 0)
     try:
         if _quiet:
             proc = subprocess.run(

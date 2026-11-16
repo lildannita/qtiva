@@ -3,7 +3,7 @@
 """
 Build test applications for all available Qt versions, platforms, and architectures.
 
-Discovers Qt installations in a given directory (naming convention from build-qt-unix.py).
+Discovers Qt installations in a given directory (naming convention from build-qt.py).
 
 For each Qt version found, builds:
     - Desktop (native host platform)

@@ -8,7 +8,7 @@ use qtiva_session::{LaunchInfo, LaunchKind, Session, SessionError};
 // Constants: all Qt versions and app names that must be present
 // ==========================================================================
 
-const QT_VERSIONS: &[&str] = &["5.15.18", "6.5.8", "6.8.3"];
+const QT_VERSIONS: &[&str] = &["5.15.19", "6.5.10", "6.8.5"];
 const APP_NAMES: &[&str] = &["qtwidgets_app", "qtquick_app"];
 const ANDROID_ABIS: &[&str] = &["arm64-v8a", "x86_64"];
 

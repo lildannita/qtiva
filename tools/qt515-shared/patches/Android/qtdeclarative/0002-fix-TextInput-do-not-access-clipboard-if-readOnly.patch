@@ -1,0 +1,43 @@
+From 5fc621a281e1759002e3e6a58287517be340f5ed Mon Sep 17 00:00:00 2001
+From: "Evgeniy A. Dushistov" <dushistov@mail.ru>
+Date: Wed, 26 Nov 2025 14:12:57 +0300
+Subject: [PATCH] fix(TextInput): do not access clipboard if readOnly=true
+
+Change-Id: I96d164eedb680cc11dd9e5d9e155825c5ee6c951
+---
+ src/quick/items/qquicktextinput.cpp | 12 ++++++++----
+ 1 file changed, 8 insertions(+), 4 deletions(-)
+
+diff --git a/src/quick/items/qquicktextinput.cpp b/src/quick/items/qquicktextinput.cpp
+index 9db18d1683..f1fbdfe525 100644
+--- a/src/quick/items/qquicktextinput.cpp
++++ b/src/quick/items/qquicktextinput.cpp
+@@ -2495,8 +2495,10 @@ bool QQuickTextInput::canPaste() const
+ #if QT_CONFIG(clipboard)
+     Q_D(const QQuickTextInput);
+     if (!d->canPasteValid) {
+-        if (const QMimeData *mimeData = QGuiApplication::clipboard()->mimeData())
+-            const_cast<QQuickTextInputPrivate *>(d)->canPaste = !d->m_readOnly && mimeData->hasText();
++        if (d->m_readOnly)
++            const_cast<QQuickTextInputPrivate *>(d)->canPaste = false;
++        else if (const QMimeData *mimeData = QGuiApplication::clipboard()->mimeData())
++            const_cast<QQuickTextInputPrivate *>(d)->canPaste = mimeData->hasText();
+         const_cast<QQuickTextInputPrivate *>(d)->canPasteValid = true;
+     }
+     return d->canPaste;
+@@ -2868,8 +2870,10 @@ void QQuickTextInput::q_canPasteChanged()
+     Q_D(QQuickTextInput);
+     bool old = d->canPaste;
+ #if QT_CONFIG(clipboard)
+-    if (const QMimeData *mimeData = QGuiApplication::clipboard()->mimeData())
+-        d->canPaste = !d->m_readOnly && mimeData->hasText();
++    if (d->m_readOnly)
++        d->canPaste = false;
++    else if (const QMimeData *mimeData = QGuiApplication::clipboard()->mimeData())
++        d->canPaste = mimeData->hasText();
+     else
+         d->canPaste = false;
+ #endif
+-- 
+2.52.0
+

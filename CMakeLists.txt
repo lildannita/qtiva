@@ -23,7 +23,7 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 
 # --- Qt ---
-set(QT_MIN_VERSION 6.8.3)
+set(QT_MIN_VERSION 6.8.5)
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Widgets Network Qml)
 
 # --- Rust ---

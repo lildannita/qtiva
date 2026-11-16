@@ -37,7 +37,7 @@ def find_qt_installations(
             continue
         version = m.group(1)
         is_android = m.group(2) is not None
-        abi = m.group(3)  # None for Qt5-style "Qt-5.15.18-Android", str for Qt6
+        abi = m.group(3)  # None for Qt5-style "Qt-5.15.19-Android", str for Qt6
 
         if version not in result:
             result[version] = {}

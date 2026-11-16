@@ -63,7 +63,7 @@ def add_common_args(parser: argparse.ArgumentParser) -> None:
         "--qt-installs-dir",
         type=Path,
         required=True,
-        help="Root directory containing Qt installations (Qt-5.15.18, Qt-6.8.3, etc.).",
+        help="Root directory containing Qt installations (Qt-5.15.19, Qt-6.8.5, etc.).",
     )
     parser.add_argument(
         "--output-dir",

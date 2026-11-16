@@ -1,0 +1,29 @@
+From 9621eb284f167cf2ce88207c26608862d063ada0 Mon Sep 17 00:00:00 2001
+From: Danil Goldyshev <goldyshev02@mail.ru>
+Date: Tue, 17 Nov 2026 16:58:18 +0300
+Subject: [PATCH] Add operator[] to QTaggedIterator for newer libc++
+
+libc++ from Xcode 26 uses it[n] in std::sort (__sift_down), so
+QtQml's sortSequence() failed to compile with
+QSequentialIterable::RandomAccessIterator/BidirectionalIterator.
+
+Change-Id: Iade2a7b5b8ecb5e5e59b9a0268440df923ea01f9
+---
+ src/corelib/kernel/qiterable.h | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/corelib/kernel/qiterable.h b/src/corelib/kernel/qiterable.h
+index 11bf82dc043..68cefe9bc09 100644
+--- a/src/corelib/kernel/qiterable.h
++++ b/src/corelib/kernel/qiterable.h
+@@ -107,6 +107,7 @@ public:
+     QTaggedIterator operator+(qsizetype j) const { return QTaggedIterator(Iterator::operator+(j)); }
+     QTaggedIterator operator-(qsizetype j) const { return QTaggedIterator(Iterator::operator-(j)); }
+     qsizetype operator-(const QTaggedIterator &j) const { return Iterator::operator-(j); }
++    decltype(auto) operator[](qsizetype j) const { return *(*this + j); }
+ 
+     bool operator<(const QTaggedIterator &j) { return operator-(j) < 0; }
+     bool operator>=(const QTaggedIterator &j) { return !operator<(j); }
+-- 
+2.56.1
+
