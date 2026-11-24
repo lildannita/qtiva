@@ -1,5 +1,6 @@
 # Build directories
-build*/
+/build/
+/builds/
 target/
 
 tmp/
@@ -19,6 +20,3 @@ Thumbs.db
 
 # Python
 __pycache__
-
-# Explicitly saving
-!tools/buildlib
