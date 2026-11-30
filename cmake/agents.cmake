@@ -58,7 +58,7 @@ add_custom_command(
         --core-version "${QTIVA_CORE_VERSION}"
         ${QTIVA_MULTIBUILD_ARGS}
     COMMAND ${CMAKE_COMMAND} -E touch "${_AGENTS_STAMP}"
-    DEPENDS ${_AGENT_SOURCES} ${_BUILD_SCRIPTS}
+    DEPENDS ${_AGENT_SOURCES} ${_BUILD_SCRIPTS} "${QTIVA_QT_INSTALLS_FILE}"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     COMMENT "Building agent libraries and assembling packs..."
     USES_TERMINAL

@@ -1,10 +1,3 @@
-option(QTIVA_BUILD_ANDROID "Build Android agents/test apps in multi-Qt helper targets" OFF)
-
-set(QTIVA_QT_INSTALLS_DIR "" CACHE PATH "Root directory containing Qt installations")
-if(NOT QTIVA_QT_INSTALLS_DIR)
-    message(FATAL_ERROR "QTIVA_QT_INSTALLS_DIR must be set.")
-endif()
-
 # Android SDK / NDK / Java are intentionally resolved only when Android builds
 # are explicitly enabled. This keeps desktop-only Windows/Linux/macOS builds
 # independent from any Android environment variables present on the machine.
@@ -54,9 +47,14 @@ unset(_DEFAULT_ANDROID_NDK)
 unset(_DEFAULT_JAVA_HOME)
 
 set(QTIVA_MULTIBUILD_ARGS "")
-list(APPEND QTIVA_MULTIBUILD_ARGS "--qt-installs-dir" "${QTIVA_QT_INSTALLS_DIR}")
+list(APPEND QTIVA_MULTIBUILD_ARGS "--qt-installs-file" "${QTIVA_QT_INSTALLS_FILE}")
+list(APPEND QTIVA_MULTIBUILD_ARGS "--android-api-level" "${QTIVA_ANDROID_API_LEVEL}")
 list(APPEND QTIVA_MULTIBUILD_ARGS "--force")
 list(APPEND QTIVA_MULTIBUILD_ARGS "--quiet")
+
+if(NOT QTIVA_BUILD_DESKTOP)
+    list(APPEND QTIVA_MULTIBUILD_ARGS "--skip-desktop")
+endif()
 
 if(QTIVA_BUILD_ANDROID)
     if(QTIVA_ANDROID_SDK)
@@ -71,5 +69,3 @@ if(QTIVA_BUILD_ANDROID)
 else()
     list(APPEND QTIVA_MULTIBUILD_ARGS "--skip-android")
 endif()
-
-set(QTIVA_TOOLS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tools")

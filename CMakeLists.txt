@@ -24,7 +24,9 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 
 # --- Qt ---
 set(QT_MIN_VERSION 6.8.5)
+include(qt_installs)
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Widgets Network Qml)
+qtiva_check_host_qt("${Qt6_DIR}" "${Qt6_VERSION}")
 
 # --- Rust ---
 include(rust_cargo)

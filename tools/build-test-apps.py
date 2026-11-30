@@ -3,12 +3,12 @@
 """
 Build test applications for all available Qt versions, platforms, and architectures.
 
-Discovers Qt installations in a given directory (naming convention from build-qt.py).
+Takes the Qt build targets from find-qt.py (--qt-installs-file) or finds Qt
+installations itself (--qt-search-dir / --qt-dir, rules in buildlib/qt.py).
 
-For each Qt version found, builds:
+For each Qt installation found, builds:
     - Desktop (native host platform)
-    - Android arm64-v8a
-    - Android x86_64
+    - Android, one build per selected ABI
 
 Output layout:
     <o>/qt-{version}/{platform}-{arch}/bin/{app}         - desktop executables
@@ -29,8 +29,13 @@ from buildlib.constants import REQUIRED_TOOLS
 from buildlib.log import set_tag, log, die
 from buildlib.platform import detect_host, check_required_tools, find_generator
 from buildlib.process import set_quiet
-from buildlib.qt import find_qt_installations
-from buildlib.multibuild import add_common_args, resolve_android_env, run_build_loop
+from buildlib.qt import QtTarget
+from buildlib.multibuild import (
+    add_common_args,
+    qt_targets_from_args,
+    resolve_android_env,
+    run_build_loop,
+)
 
 set_tag("test_apps")
 
@@ -114,29 +119,24 @@ def main() -> None:
     generator = find_generator()
     log(f"CMake generator: {generator or '(default)'}")
 
-    qt_installs = find_qt_installations(args.qt_installs_dir.resolve())
-    if not qt_installs:
-        die(f"No Qt installations found in: {args.qt_installs_dir}")
+    qt_targets = qt_targets_from_args(args, host_platform, host_arch)
 
-    skip_android, android_env = resolve_android_env(
-        args.skip_android, qt_installs, args.android_sdk, args.android_ndk, args.java_home,
+    android_env = resolve_android_env(
+        qt_targets, args.android_sdk, args.android_ndk, args.java_home,
     )
 
-    def on_android_built(build_dir: Path, qt_version: str, platform: str, arch: str) -> None:
-        collect_apks(build_dir, output_dir, qt_version, arch)
+    def on_android_built(build_dir: Path, target: QtTarget) -> None:
+        collect_apks(build_dir, output_dir, target.version, target.arch)
 
     run_build_loop(
         source_dir=source_dir,
         output_dir=output_dir,
-        qt_installs=qt_installs,
+        qt_targets=qt_targets,
         android_env=android_env,
-        host_platform=host_platform,
-        host_arch=host_arch,
         generator=generator,
         cmake_build_type="RelWithDebInfo",
+        android_api_level=args.android_api_level,
         force=args.force,
-        skip_desktop=args.skip_desktop,
-        skip_android=skip_android,
         is_built_fn=is_built,
         android_extra_cmake_args=["-DAPK_BUILD_TYPE=debug"],
         on_android_built=on_android_built,

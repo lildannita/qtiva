@@ -4,12 +4,12 @@
 Build agent shared libraries and assemble packs for all available Qt versions,
 platforms, and architectures.
 
-Discovers Qt installations in a given directory (naming convention from build-qt.py).
+Takes the Qt build targets from find-qt.py (--qt-installs-file) or finds Qt
+installations itself (--qt-search-dir / --qt-dir, rules in buildlib/qt.py).
 
-For each Qt version found, builds:
+For each Qt installation found, builds:
     - Desktop (native host platform)
-    - Android arm64-v8a
-    - Android x86_64
+    - Android, one build per selected ABI
 
 After building, assembles packs - self-contained directories with the agent library,
 Qt runtime dependencies, and a manifest.
@@ -32,7 +32,7 @@ import argparse
 import shutil
 import sys
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Optional
 
 # Make `buildlib` importable.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -41,8 +41,13 @@ from buildlib.constants import REQUIRED_TOOLS
 from buildlib.log import set_tag, log, die
 from buildlib.process import set_quiet
 from buildlib.platform import detect_host, check_required_tools, find_generator
-from buildlib.qt import find_qt_installations
-from buildlib.multibuild import add_common_args, resolve_android_env, run_build_loop
+from buildlib.qt import QtTarget
+from buildlib.multibuild import (
+    add_common_args,
+    qt_targets_from_args,
+    resolve_android_env,
+    run_build_loop,
+)
 from buildlib.qtdeps import (
     find_readelf,
     find_dumpbin,
@@ -64,31 +69,6 @@ def _qt_tag_from_version(qt_version: str) -> tuple[int, int, str]:
     parts = qt_version.split(".")
     major, minor = int(parts[0]), int(parts[1])
     return major, minor, f"qt{major}{minor}"
-
-
-def _find_qt_install(
-    qt_installs: Dict[str, Dict[str, Path]],
-    qt_version: str,
-    platform: str,
-    arch: str,
-    qt_major: int,
-) -> Optional[Path]:
-    installs = qt_installs.get(qt_version)
-    if not installs:
-        die(f"Qt {qt_version} not found in installations")
-        return Path()  # unreachable
-
-    if platform == "android":
-        key = f"android-{arch}" if qt_major >= 6 else "android"
-    else:
-        key = "desktop"
-
-    path = installs.get(key)
-    if not path:
-        die(f"Qt {qt_version} installation for '{key}' not found")
-        return Path()  # unreachable
-
-    return path
 
 
 def _find_agent_in_build(build_dir: Path, pack_name: str) -> Optional[Path]:
@@ -142,7 +122,7 @@ def _write_manifest(
 def assemble_pack(
     build_dir: Path,
     packs_dir: Path,
-    qt_installs: Dict[str, Dict[str, Path]],
+    qt_install: Path,
     qt_version: str,
     platform: str,
     arch: str,
@@ -156,7 +136,6 @@ def assemble_pack(
     pack_dir = packs_dir / pack_name
 
     agent_path = _find_agent_in_build(build_dir, pack_name)
-    qt_install = _find_qt_install(qt_installs, qt_version, platform, arch, qt_major)
 
     log(f"Assembling pack: {pack_name}")
 
@@ -306,12 +285,10 @@ def main() -> None:
     generator = find_generator()
     log(f"CMake generator: {generator or '(default)'}")
 
-    qt_installs = find_qt_installations(args.qt_installs_dir.resolve())
-    if not qt_installs:
-        die(f"No Qt installations found in: {args.qt_installs_dir}")
+    qt_targets = qt_targets_from_args(args, host_platform, host_arch)
 
-    skip_android, android_env = resolve_android_env(
-        args.skip_android, qt_installs, args.android_sdk, args.android_ndk, args.java_home,
+    android_env = resolve_android_env(
+        qt_targets, args.android_sdk, args.android_ndk, args.java_home,
     )
 
     # Discover dependency analysis tools
@@ -330,14 +307,14 @@ def main() -> None:
                 return True
         return False
 
-    def on_built(build_dir: Path, qt_version: str, platform: str, arch: str) -> None:
+    def on_built(build_dir: Path, target: QtTarget) -> None:
         assemble_pack(
             build_dir=build_dir,
             packs_dir=packs_dir,
-            qt_installs=qt_installs,
-            qt_version=qt_version,
-            platform=platform,
-            arch=arch,
+            qt_install=target.path,
+            qt_version=target.version,
+            platform=target.platform,
+            arch=target.arch,
             core_version=core_version,
             readelf_cmd=readelf_cmd,
             dumpbin_cmd=dumpbin_cmd,
@@ -346,15 +323,12 @@ def main() -> None:
     run_build_loop(
         source_dir=source_dir,
         output_dir=output_dir,
-        qt_installs=qt_installs,
+        qt_targets=qt_targets,
         android_env=android_env,
-        host_platform=host_platform,
-        host_arch=host_arch,
         generator=generator,
         cmake_build_type=args.build_type,
+        android_api_level=args.android_api_level,
         force=args.force,
-        skip_desktop=args.skip_desktop,
-        skip_android=skip_android,
         is_built_fn=is_built,
         on_desktop_built=on_built,
         on_android_built=on_built,

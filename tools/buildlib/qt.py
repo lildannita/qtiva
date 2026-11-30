@@ -1,61 +1,427 @@
-"""Qt installation discovery."""
+"""Qt installation discovery.
+
+Installations are recognised by their contents, never by directory names:
+  - marker: lib/cmake/Qt{5,6}/Qt{5,6}Config.cmake;
+  - version: PACKAGE_VERSION in Qt{5,6}ConfigVersion[Impl].cmake;
+  - target platform: the target mkspec, QT_QMAKE_TARGET_MKSPEC in
+    lib/cmake/Qt6/qt.toolchain.cmake (Qt 6) or the mkspecs dir in
+    lib/cmake/Qt5Core/Qt5CoreConfigExtrasMkspecDir.cmake (Qt 5);
+  - Android ABIs: DEFAULT_ANDROID_ABIS in mkspecs/qdevice.pri
+    (one ABI per Qt 6 installation, possibly several per Qt 5 installation);
+  - desktop target architectures: QT_ARCHS / QT_ARCH in mkspecs/qconfig.pri.
+
+Every installation yields one build target per architecture or ABI. A target has
+a kind: "desktop" (the host platform) or "android"; installations for any other
+platform are listed but not built. Targets that produce the same pack compete:
+explicitly listed installations win over searched ones, then the highest patch
+version wins.
+"""
 
 from __future__ import annotations
 
+import argparse
+import json
+import os
 import re
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Final, Optional
+from typing import Collection, Dict, Final, List, Optional, Sequence, Set, Tuple
 
-from buildlib.log import log, die
+from buildlib.constants import ANDROID_ABIS, QT5_VERSION_MAJOR, QT6_VERSION_MAJOR
+from buildlib.log import info, log, warn, die
 
 
-QT_INSTALL_RE: Final = re.compile(
-    r"^Qt-(\d+\.\d+\.\d+)(-Android(?:-([a-zA-Z0-9_-]+))?)?$"
+KIND_DESKTOP: Final[str] = "desktop"
+KIND_ANDROID: Final[str] = "android"
+KINDS: Final[Tuple[str, ...]] = (KIND_DESKTOP, KIND_ANDROID)
+
+PLATFORM_ANDROID: Final[str] = "android"
+
+# Target mkspec prefix -> platform. "macx-ios" must come before "macx-".
+_MKSPEC_PLATFORMS: Final[Tuple[Tuple[str, str], ...]] = (
+    ("android-", PLATFORM_ANDROID),
+    ("macx-ios", "ios"),
+    ("macx-", "macos"),
+    ("linux-", "linux"),
+    ("win32-", "windows"),
 )
 
+QT_SEARCH_MAX_DEPTH: Final[int] = 3
 
-def find_qt_installations(
-    qt_installs_dir: Path,
-) -> Dict[str, Dict[str, Path]]:
-    """Discover Qt installations.
+# Qt build trees contain CMake configs too, so they must not be taken for installations.
+BUILD_TREE_MARKERS: Final[Tuple[str, ...]] = ("CMakeCache.txt", ".qmake.stash", ".qmake.super")
 
-    Returns dict: {version: {"desktop": Path, "android": Path, "android-arm64-v8a": Path, ...}}
+# Python's platform.machine() and Qt's QT_ARCH spell some architectures differently.
+_ARCH_ALIASES: Final[Dict[str, str]] = {"aarch64": "arm64", "amd64": "x86_64"}
 
-    For Qt5:  "android" key - single install for all ABIs
-    For Qt6:  "android-{abi}" keys - one install per ABI
-    """
-    result: Dict[str, Dict[str, Path]] = {}
+_VERSION_RE: Final = re.compile(r'set\(PACKAGE_VERSION\s+"?(\d+\.\d+\.\d+)"?\s*\)')
+_QT6_MKSPEC_RE: Final = re.compile(r"set\(QT_QMAKE_TARGET_MKSPEC\s+([^\s)]+)")
+_QT5_MKSPEC_RE: Final = re.compile(r'/mkspecs/([^"\s)]+)')
+_PRI_ASSIGN_RE: Final = re.compile(r"^\s*([A-Za-z_]+)\s*=\s*(.*?)\s*$")
 
-    if not qt_installs_dir.is_dir():
-        die(f"Qt installations directory does not exist: {qt_installs_dir}")
 
-    for entry in sorted(qt_installs_dir.iterdir()):
-        if not entry.is_dir():
-            continue
-        m = QT_INSTALL_RE.match(entry.name)
-        if not m:
-            continue
-        version = m.group(1)
-        is_android = m.group(2) is not None
-        abi = m.group(3)  # None for Qt5-style "Qt-5.15.19-Android", str for Qt6
+@dataclass(frozen=True)
+class QtInstall:
+    path: Path
+    version: str
+    mkspec: str
+    platform: str  # empty if the mkspec maps to no known platform
+    archs: Tuple[str, ...]  # desktop: target architectures, Android: ABIs
 
-        if version not in result:
-            result[version] = {}
 
-        if not is_android:
-            key = "desktop"
-        elif abi:
-            # Qt6: "android-arm64-v8a" / "android-x86_64"
-            key = f"android-{abi}"
-        else:
-            # Qt5: "android" (all ABIs in one)
-            key = "android"
+@dataclass
+class QtTarget:
+    """One agent / test app build: a Qt installation and one architecture or ABI."""
 
-        result[version][key] = entry
-        log(f"Found Qt {version} ({key}): {entry}")
+    path: Path
+    version: str
+    platform: str
+    kind: str  # one of KINDS, empty for a platform qtiva does not build for
+    arch: str
+    explicit: bool
+    skip: str = ""  # reason why the target is not built, empty if it is built
 
+    @property
+    def version_key(self) -> Tuple[int, ...]:
+        return _version_key(self.version)
+
+    @property
+    def major(self) -> int:
+        return self.version_key[0]
+
+    @property
+    def minor(self) -> int:
+        return self.version_key[1]
+
+    @property
+    def pack_name(self) -> str:
+        if not self.kind:
+            return "-"
+        return f"qtiva-pack-{self.platform}-{self.arch}-qt{self.major}{self.minor}"
+
+
+def _version_key(version: str) -> Tuple[int, ...]:
+    return tuple(int(p) for p in version.split("."))
+
+
+def _same_arch(a: str, b: str) -> bool:
+    return _ARCH_ALIASES.get(a, a) == _ARCH_ALIASES.get(b, b)
+
+
+def _disabled_reason(kind: str) -> str:
+    return f"{kind} disabled"
+
+
+def _read_text(path: Path) -> str:
+    return path.read_text(errors="replace") if path.is_file() else ""
+
+
+def _read_pri(path: Path) -> List[Tuple[str, str]]:
+    result: List[Tuple[str, str]] = []
+    for line in _read_text(path).splitlines():
+        m = _PRI_ASSIGN_RE.match(line)
+        if m:
+            result.append((m.group(1), m.group(2)))
     return result
 
 
-def qt_major_from_version(version: str) -> int:
-    return int(version.split(".")[0])
+def _last_value(assignments: List[Tuple[str, str]], name: str) -> Optional[str]:
+    # qconfig.pri assigns QT_ARCH in a host_build branch first and for the target last.
+    value: Optional[str] = None
+    for key, v in assignments:
+        if key == name:
+            value = v
+    return value
+
+
+def _platform_from_mkspec(mkspec: str) -> str:
+    # Qt 5 device mkspecs live in a subdirectory, e.g. devices/linux-rasp-pi4-v3d-g++.
+    name = mkspec.rsplit("/", 1)[-1]
+    for prefix, platform in _MKSPEC_PLATFORMS:
+        if name.startswith(prefix):
+            return platform
+    return ""
+
+
+# =============================================================================
+# Discovery
+# =============================================================================
+
+def probe_qt_install(path: Path) -> Optional[QtInstall]:
+    """Return the installation at `path`, or None if `path` is not a Qt installation."""
+    for major in (QT6_VERSION_MAJOR, QT5_VERSION_MAJOR):
+        cmake_dir = path / "lib" / "cmake" / f"Qt{major}"
+        if (cmake_dir / f"Qt{major}Config.cmake").is_file() or \
+                (cmake_dir / f"qt{major}-config.cmake").is_file():
+            break
+    else:
+        return None
+
+    version: Optional[str] = None
+    for name in (f"Qt{major}ConfigVersionImpl.cmake", f"Qt{major}ConfigVersion.cmake"):
+        m = _VERSION_RE.search(_read_text(cmake_dir / name))
+        if m:
+            version = m.group(1)
+            break
+    if version is None:
+        warn(f"Qt version not found in {cmake_dir} - skipping {path}")
+        return None
+
+    if major == QT6_VERSION_MAJOR:
+        m = _QT6_MKSPEC_RE.search(_read_text(cmake_dir / "qt.toolchain.cmake"))
+    else:
+        mkspec_file = path / "lib" / "cmake" / "Qt5Core" / "Qt5CoreConfigExtrasMkspecDir.cmake"
+        m = _QT5_MKSPEC_RE.search(_read_text(mkspec_file))
+    mkspec = m.group(1) if m else ""
+    platform = _platform_from_mkspec(mkspec)
+
+    if platform == PLATFORM_ANDROID:
+        abis = _last_value(_read_pri(path / "mkspecs" / "qdevice.pri"), "DEFAULT_ANDROID_ABIS")
+        return QtInstall(path, version, mkspec, platform, tuple(abis.split()) if abis else ())
+
+    qconfig = _read_pri(path / "mkspecs" / "qconfig.pri")
+    archs = _last_value(qconfig, "QT_ARCHS")
+    if not archs or archs.startswith("$$"):
+        archs = _last_value(qconfig, "QT_ARCH")
+    return QtInstall(path, version, mkspec, platform, tuple(archs.split()) if archs else ())
+
+
+def _is_build_tree(path: Path) -> bool:
+    return any((path / marker).exists() for marker in BUILD_TREE_MARKERS)
+
+
+def search_qt_installs(root: Path, max_depth: int = QT_SEARCH_MAX_DEPTH) -> List[QtInstall]:
+    """Find Qt installations under `root` (inclusive), at most `max_depth` levels deep.
+
+    Does not descend into found installations, build trees, hidden directories
+    or symbolic links.
+    """
+    found: List[QtInstall] = []
+
+    def visit(path: Path, depth: int) -> None:
+        if _is_build_tree(path):
+            return
+        install = probe_qt_install(path)
+        if install is not None:
+            found.append(install)
+            return
+        if depth >= max_depth:
+            return
+        try:
+            entries = sorted(path.iterdir())
+        except OSError:
+            return
+        for entry in entries:
+            if entry.name.startswith(".") or entry.is_symlink() or not entry.is_dir():
+                continue
+            visit(entry, depth + 1)
+
+    visit(root, 0)
+    return found
+
+
+def _abs(path: Path) -> Path:
+    return Path(os.path.abspath(path.expanduser()))
+
+
+def _install_targets(
+    install: QtInstall,
+    explicit: bool,
+    host_platform: str,
+    host_arch: str,
+    android_abis: Sequence[str],
+) -> List[QtTarget]:
+    def target(kind: str, arch: str, skip: str = "") -> QtTarget:
+        return QtTarget(install.path, install.version, install.platform or "unknown",
+                        kind, arch, explicit, skip)
+
+    if install.platform == PLATFORM_ANDROID:
+        if not install.archs:
+            return [target(KIND_ANDROID, "-", "no Android ABIs in mkspecs/qdevice.pri")]
+        return [
+            target(KIND_ANDROID, abi, "" if abi in android_abis else "ABI not selected")
+            for abi in install.archs
+        ]
+
+    if install.platform == host_platform:
+        # An installation without architecture info is assumed to match the host.
+        if not install.archs or any(_same_arch(a, host_arch) for a in install.archs):
+            return [target(KIND_DESKTOP, host_arch)]
+        return [target(KIND_DESKTOP, install.archs[0],
+                       f"not the host architecture ({host_arch})")]
+
+    arch = install.archs[0] if install.archs else "-"
+    return [target("", arch, f"unsupported platform ({install.mkspec or 'mkspec not found'})")]
+
+
+def apply_disabled_kinds(targets: Sequence[QtTarget], disabled_kinds: Collection[str]) -> None:
+    for target in targets:
+        if not target.skip and target.kind in disabled_kinds:
+            target.skip = _disabled_reason(target.kind)
+
+
+def resolve_qt_targets(
+    search_dirs: Sequence[Path],
+    qt_dirs: Sequence[Path],
+    host_platform: str,
+    host_arch: str,
+    android_abis: Sequence[str],
+    disabled_kinds: Collection[str],
+) -> List[QtTarget]:
+    """Collect build targets from explicit installations and search roots.
+
+    Every target is returned; the ones that are not built carry a `skip` reason.
+    """
+    if not search_dirs and not qt_dirs:
+        die("No Qt search directories or Qt installations given.")
+
+    # Keyed by the resolved path so that one installation reached twice counts once.
+    installs: Dict[Path, Tuple[QtInstall, bool]] = {}
+    for qt_dir in qt_dirs:
+        path = _abs(qt_dir)
+        install = probe_qt_install(path)
+        if install is None:
+            die(f"Not a Qt installation: {path}")
+            return []  # unreachable
+        installs.setdefault(path.resolve(), (install, True))
+    for search_dir in search_dirs:
+        root = _abs(search_dir)
+        if not root.is_dir():
+            die(f"Qt search directory does not exist: {root}")
+        for install in search_qt_installs(root):
+            installs.setdefault(install.path.resolve(), (install, False))
+
+    if not installs:
+        die("No Qt installations found in: " + ", ".join(str(_abs(d)) for d in search_dirs))
+
+    targets: List[QtTarget] = []
+    for install, explicit in installs.values():
+        install_targets = _install_targets(install, explicit, host_platform, host_arch, android_abis)
+        if explicit and not any(t.kind for t in install_targets):
+            die(f"Qt installation for an unsupported platform: {install.path} "
+                f"({install.mkspec or 'mkspec not found'})")
+        targets += install_targets
+
+    # Disabled kinds are applied after this, so a disabled desktop Qt can still be
+    # the default daemon Qt.
+    by_pack: Dict[str, List[QtTarget]] = {}
+    for target in targets:
+        if not target.skip:
+            by_pack.setdefault(target.pack_name, []).append(target)
+    for pack_name, group in by_pack.items():
+        group.sort(key=lambda t: (not t.explicit, tuple(-v for v in t.version_key), str(t.path)))
+        winner = group[0]
+        for other in group[1:]:
+            other.skip = f"duplicate of {winner.path}"
+            if other.explicit == winner.explicit:
+                warn(f"{pack_name}: using {winner.path} ({winner.version}), "
+                     f"ignoring {other.path} ({other.version})")
+    apply_disabled_kinds(targets, disabled_kinds)
+
+    targets.sort(key=lambda t: (t.version_key, KINDS.index(t.kind) if t.kind else len(KINDS),
+                                t.arch, str(t.path)))
+    return targets
+
+
+def default_host_qt(targets: Sequence[QtTarget], min_version: str) -> Optional[QtTarget]:
+    """The highest desktop Qt not older than `min_version`.
+
+    Desktop targets disabled for the agents still count: the daemon needs a host Qt anyway.
+    """
+    min_key = _version_key(min_version)
+    candidates = [
+        t for t in targets
+        if t.kind == KIND_DESKTOP
+        and t.skip in ("", _disabled_reason(KIND_DESKTOP))
+        and t.version_key >= min_key
+    ]
+    return max(candidates, key=lambda t: t.version_key) if candidates else None
+
+
+# =============================================================================
+# Arguments, table, targets file
+# =============================================================================
+
+def add_qt_search_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--qt-search-dir",
+        type=Path,
+        action="append",
+        default=[],
+        help="Directory searched recursively for Qt installations (repeatable).",
+    )
+    parser.add_argument(
+        "--qt-dir",
+        type=Path,
+        action="append",
+        default=[],
+        help="Qt installation to use; wins over search results (repeatable).",
+    )
+    parser.add_argument(
+        "--android-abis",
+        default=",".join(ANDROID_ABIS),
+        help=f"Comma-separated Android ABIs to build (default: {','.join(ANDROID_ABIS)}).",
+    )
+    for kind in KINDS:
+        parser.add_argument(f"--skip-{kind}", action="store_true", help=f"Skip {kind} builds")
+
+
+def disabled_kinds(args: argparse.Namespace) -> Set[str]:
+    return {kind for kind in KINDS if getattr(args, f"skip_{kind}")}
+
+
+def parse_android_abis(value: str) -> List[str]:
+    return [abi for abi in (part.strip() for part in value.split(",")) if abi]
+
+
+def log_qt_targets(targets: Sequence[QtTarget]) -> None:
+    log("Qt installations:")
+    rows = [("Qt", "platform", "arch", "pack", "path")]
+    for t in targets:
+        path = str(t.path) + (f"  [skipped: {t.skip}]" if t.skip else "")
+        rows.append((t.version, t.platform, t.arch, t.pack_name, path))
+    widths = [max(len(row[i]) for row in rows) for i in range(4)]
+    for row in rows:
+        info("    " + "  ".join(cell.ljust(width) for cell, width in zip(row, widths)) + "  " + row[4])
+
+
+def save_qt_targets(path: Path, targets: Sequence[QtTarget], host_default: Optional[Path]) -> None:
+    data = {
+        "host_default": str(host_default) if host_default else "",
+        "targets": [
+            {
+                "path": str(t.path),
+                "version": t.version,
+                "platform": t.platform,
+                "kind": t.kind,
+                "arch": t.arch,
+                "explicit": t.explicit,
+                "skip": t.skip,
+            }
+            for t in targets
+        ],
+    }
+    text = json.dumps(data, indent=2) + "\n"
+    # Keep the file untouched when nothing changed: build targets depend on it.
+    if path.is_file() and path.read_text() == text:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+def load_qt_targets(path: Path) -> List[QtTarget]:
+    if not path.is_file():
+        die(f"Qt installations file does not exist: {path}")
+    data = json.loads(path.read_text())
+    return [
+        QtTarget(
+            path=Path(t["path"]),
+            version=t["version"],
+            platform=t["platform"],
+            kind=t["kind"],
+            arch=t["arch"],
+            explicit=t["explicit"],
+            skip=t["skip"],
+        )
+        for t in data["targets"]
+    ]

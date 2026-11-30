@@ -11,11 +11,10 @@ import argparse
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Callable, List, Optional
 
 from buildlib.constants import (
     REQUIRED_TOOLS,
-    ANDROID_ABIS,
     ANDROID_NATIVE_API_LEVEL,
     ANDROID_NDK_VERSION,
     QT6_VERSION_MAJOR,
@@ -32,15 +31,26 @@ from buildlib.android import (
     log_android_env,
 )
 from buildlib.java import JAVA_VERSION_FOR_APPS, find_java_home
-from buildlib.qt import find_qt_installations, qt_major_from_version
+from buildlib.qt import (
+    KIND_ANDROID,
+    KIND_DESKTOP,
+    QtTarget,
+    add_qt_search_args,
+    apply_disabled_kinds,
+    disabled_kinds,
+    load_qt_targets,
+    log_qt_targets,
+    parse_android_abis,
+    resolve_qt_targets,
+)
 
 
 # =============================================================================
 # Types
 # =============================================================================
 
-# Callback: (build_dir, qt_version, platform, arch) -> None
-PostBuildFn = Callable[[Path, str, str, str], None]
+# Callback: (build_dir, target) -> None
+PostBuildFn = Callable[[Path, QtTarget], None]
 
 # Callback: (build_dir) -> bool
 IsBuiltFn = Callable[[Path], bool]
@@ -60,11 +70,12 @@ class AndroidEnv:
 
 def add_common_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
-        "--qt-installs-dir",
+        "--qt-installs-file",
         type=Path,
-        required=True,
-        help="Root directory containing Qt installations (Qt-5.15.19, Qt-6.8.5, etc.).",
+        default=None,
+        help="Qt build targets written by find-qt.py (instead of --qt-search-dir / --qt-dir).",
     )
+    add_qt_search_args(parser)
     parser.add_argument(
         "--output-dir",
         type=Path,
@@ -95,8 +106,11 @@ def add_common_args(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="JAVA_HOME for OpenJDK 17",
     )
-    parser.add_argument("--skip-desktop", action="store_true", help="Skip desktop builds")
-    parser.add_argument("--skip-android", action="store_true", help="Skip Android builds")
+    parser.add_argument(
+        "--android-api-level",
+        default=ANDROID_NATIVE_API_LEVEL,
+        help=f"Android native API level (default: {ANDROID_NATIVE_API_LEVEL}).",
+    )
     parser.add_argument("--force", action="store_true", help="Rebuild even if already built")
     parser.add_argument(
         "--quiet",
@@ -106,53 +120,63 @@ def add_common_args(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def qt_targets_from_args(
+    args: argparse.Namespace,
+    host_platform: str,
+    host_arch: str,
+) -> List[QtTarget]:
+    if args.qt_installs_file:
+        targets = load_qt_targets(args.qt_installs_file.resolve())
+    else:
+        targets = resolve_qt_targets(
+            search_dirs=args.qt_search_dir,
+            qt_dirs=args.qt_dir,
+            host_platform=host_platform,
+            host_arch=host_arch,
+            android_abis=parse_android_abis(args.android_abis),
+            disabled_kinds=disabled_kinds(args),
+        )
+    # A targets file may come from a run with other skip flags.
+    apply_disabled_kinds(targets, disabled_kinds(args))
+    log_qt_targets(targets)
+    return targets
+
+
 # =============================================================================
 # Android environment resolution
 # =============================================================================
 
 def resolve_android_env(
-    skip_android: bool,
-    qt_installs: Dict[str, Dict[str, Path]],
+    qt_targets: List[QtTarget],
     cli_sdk: Optional[Path],
     cli_ndk: Optional[Path],
     cli_java: Optional[Path],
-) -> tuple[bool, Optional[AndroidEnv]]: # (skip_android, android_env)
-    if skip_android:
-        return True, None
+) -> Optional[AndroidEnv]:
+    """Android environment for the Android targets; None if no Android target is built.
 
-    has_android_qt = any("android" in installs for installs in qt_installs.values())
-    if not has_android_qt:
-        log("No Qt Android installations found - skipping Android builds")
-        return True, None
-
-    android_sdk: Optional[Path] = None
-    android_ndk: Optional[Path] = None
-    java_home: Optional[Path] = None
+    Dies when Android targets are to be built but the environment is incomplete:
+    the table of targets promises them, so silently skipping would hide it.
+    """
+    if not any(t.kind == KIND_ANDROID and not t.skip for t in qt_targets):
+        return None
 
     try:
         android_sdk = resolve_android_sdk(cli_sdk)
-    except SystemExit:
-        warn("Android SDK not found - skipping Android builds")
-        return True, None
-
-    try:
         android_ndk = resolve_android_ndk(cli_ndk)
-    except SystemExit:
-        warn("Android NDK not found - skipping Android builds")
-        return True, None
-
-    ndk_version = detect_ndk_version(android_ndk)
-    log(f"Android SDK: {android_sdk}")
-    log(f"Android NDK: {android_ndk} (version {ndk_version})")
-
-    try:
+        ndk_version = detect_ndk_version(android_ndk)
+        log(f"Android SDK: {android_sdk}")
+        log(f"Android NDK: {android_ndk} (version {ndk_version})")
         java_home = find_java_home(JAVA_VERSION_FOR_APPS, cli_java)
         log(f"Java home: {java_home}")
     except SystemExit:
-        warn("Java 17 not found - skipping Android builds")
-        return True, None
+        die(
+            "Android targets are enabled but the Android environment is incomplete. "
+            "Set the Android SDK / NDK / Java 17 or disable Android builds "
+            "(--skip-android, QTIVA_BUILD_ANDROID=OFF in CMake)."
+        )
+        return None  # unreachable
 
-    return False, AndroidEnv(
+    return AndroidEnv(
         sdk=android_sdk,
         ndk=android_ndk,
         java_home=java_home,
@@ -208,6 +232,7 @@ def build_android(
     qt_version: str,
     qt_major: int,
     android_abi: str,
+    android_api_level: str,
     android_env: AndroidEnv,
     generator: Optional[str],
     cmake_build_type: str,
@@ -229,7 +254,7 @@ def build_android(
 
     args = [
         f"-DANDROID_ABI={android_abi}",
-        f"-DANDROID_NATIVE_API_LEVEL={ANDROID_NATIVE_API_LEVEL}",
+        f"-DANDROID_NATIVE_API_LEVEL={android_api_level}",
         "-DANDROID_STL=c++_shared",
         f"-DCMAKE_BUILD_TYPE={cmake_build_type}",
         qt_cmake_arg(qt_install, qt_major),
@@ -267,83 +292,74 @@ def build_android(
 def run_build_loop(
     source_dir: Path,
     output_dir: Path,
-    qt_installs: Dict[str, Dict[str, Path]],
+    qt_targets: List[QtTarget],
     android_env: Optional[AndroidEnv],
-    host_platform: str,
-    host_arch: str,
     generator: Optional[str],
     cmake_build_type: str,
+    android_api_level: str,
     force: bool,
-    skip_desktop: bool,
-    skip_android: bool,
     is_built_fn: IsBuiltFn,
     android_extra_cmake_args: Optional[List[str]] = None,
     on_desktop_built: Optional[PostBuildFn] = None,
     on_android_built: Optional[PostBuildFn] = None,
 ) -> None:
-    """Iterate over all Qt installations and run desktop/android builds."""
+    """Run desktop/android builds for all Qt targets that are not skipped.
+
+    A failed build does not stop the others, but the loop dies at the end
+    if any build failed.
+    """
     extra_android = android_extra_cmake_args or []
+    failed: List[str] = []
 
-    for qt_version, installs in sorted(qt_installs.items()):
-        qt_major = qt_major_from_version(qt_version)
+    for target in qt_targets:
+        if target.skip:
+            continue
 
-        # Desktop build
-        if not skip_desktop:
-            desktop_install = installs.get("desktop")
-            if not desktop_install:
-                warn(f"No desktop install for Qt {qt_version} - skipping")
+        on_built: Optional[PostBuildFn] = None
+        try:
+            if target.kind == KIND_DESKTOP:
+                bd = build_desktop(
+                    source_dir=source_dir,
+                    output_dir=output_dir,
+                    qt_install=target.path,
+                    qt_version=target.version,
+                    qt_major=target.major,
+                    host_platform=target.platform,
+                    host_arch=target.arch,
+                    generator=generator,
+                    cmake_build_type=cmake_build_type,
+                    is_built_fn=is_built_fn,
+                    force=force,
+                )
+                on_built = on_desktop_built
+            elif target.kind == KIND_ANDROID:
+                assert android_env is not None  # resolve_android_env() returns it for Android targets
+                bd = build_android(
+                    source_dir=source_dir,
+                    output_dir=output_dir,
+                    qt_install=target.path,
+                    qt_version=target.version,
+                    qt_major=target.major,
+                    android_abi=target.arch,
+                    android_api_level=android_api_level,
+                    android_env=android_env,
+                    generator=generator,
+                    cmake_build_type=cmake_build_type,
+                    extra_cmake_args=extra_android,
+                    is_built_fn=is_built_fn,
+                    force=force,
+                )
+                on_built = on_android_built
             else:
-                try:
-                    bd = build_desktop(
-                        source_dir=source_dir,
-                        output_dir=output_dir,
-                        qt_install=desktop_install,
-                        qt_version=qt_version,
-                        qt_major=qt_major,
-                        host_platform=host_platform,
-                        host_arch=host_arch,
-                        generator=generator,
-                        cmake_build_type=cmake_build_type,
-                        is_built_fn=is_built_fn,
-                        force=force,
-                    )
-                    if bd and on_desktop_built:
-                        on_desktop_built(bd, qt_version, host_platform, host_arch)
-                except subprocess.CalledProcessError as e:
-                    warn(f"Desktop build failed for Qt {qt_version}: {e}")
+                die(f"No build for '{target.kind}' targets: {target.path}")
+                return  # unreachable
+            if bd and on_built:
+                on_built(bd, target)
+        except subprocess.CalledProcessError as e:
+            name = f"Qt {target.version} / {target.platform}-{target.arch}"
+            warn(f"Build failed for {name}: {e}")
+            failed.append(name)
 
-        # Android builds
-        if not skip_android and android_env:
-            for abi in ANDROID_ABIS:
-                if qt_major == QT6_VERSION_MAJOR:
-                    android_install = installs.get(f"android-{abi}")
-                elif qt_major == QT5_VERSION_MAJOR:
-                    android_install = installs.get("android")
-                else:
-                    die(f"Unknown Qt major version: {qt_major}")
-
-                if not android_install:
-                    warn(f"No Android install for Qt {qt_version} / {abi} - skipping")
-                    continue
-
-                try:
-                    bd = build_android(
-                        source_dir=source_dir,
-                        output_dir=output_dir,
-                        qt_install=android_install,
-                        qt_version=qt_version,
-                        qt_major=qt_major,
-                        android_abi=abi,
-                        android_env=android_env,
-                        generator=generator,
-                        cmake_build_type=cmake_build_type,
-                        extra_cmake_args=extra_android,
-                        is_built_fn=is_built_fn,
-                        force=force,
-                    )
-                    if bd and on_android_built:
-                        on_android_built(bd, qt_version, "android", abi)
-                except subprocess.CalledProcessError as e:
-                    warn(f"Android build failed for Qt {qt_version} / {abi}: {e}")
-
+    if failed:
+        die(f"{len(failed)} build(s) failed: " + ", ".join(failed))
     log("Done.")
