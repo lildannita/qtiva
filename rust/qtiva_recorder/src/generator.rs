@@ -526,16 +526,11 @@ fn render_action(
             false
         }
         "keyEvent" => {
-            if let Some(text) = get_optional_string(params, &action.action, "text")? {
-                args.push(JsArg::String(text));
-            } else if let Some(key) = get_optional_string(params, &action.action, "key")? {
-                args.push(JsArg::String(key));
-            } else {
-                return Err(RecordError::MissingParam {
-                    action: action.action.clone(),
-                    param: "text",
-                });
-            }
+            args.push(JsArg::String(get_required_string(
+                params,
+                &action.action,
+                "key",
+            )?));
             false
         }
         "triggerAction" => {

@@ -221,9 +221,41 @@ std::optional<Qt::MouseButton> mouseButtonFromString(const QString &s) noexcept;
 QString changeTypeToString(common::ChangeType) noexcept;
 std::optional<common::ChangeType> changeTypeFromString(const QString &s) noexcept;
 
-inline QString keyToString(int key) noexcept
+/// Portable key sequence ("Return", "Ctrl+S", "Shift+A") for a key press.
+/// Empty for presses that carry no key of their own (bare modifiers and
+/// lock keys, unknown keys) and for keys Qt has no name for - those are
+/// not recorded.
+inline QString keyToString(int key, Qt::KeyboardModifiers modifiers) noexcept
 {
-    return QKeySequence(static_cast<Qt::Key>(key)).toString();
+    switch (key) {
+    case 0:
+    case Qt::Key_unknown:
+    case Qt::Key_Shift:
+    case Qt::Key_Control:
+    case Qt::Key_Meta:
+    case Qt::Key_Alt:
+    case Qt::Key_AltGr:
+    case Qt::Key_CapsLock:
+    case Qt::Key_NumLock:
+    case Qt::Key_ScrollLock:
+        return {};
+    default:
+        break;
+    }
+    const Qt::KeyboardModifiers recorded
+        = Qt::ShiftModifier | Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier;
+    const auto sequence = QKeySequence(key | static_cast<int>(modifiers & recorded))
+                              .toString(QKeySequence::PortableText);
+    // Qt names only some non-character keys. For the rest (dead keys, Super,
+    // Compose, input method keys) toString() falls back to the key code cut
+    // to 16 bits: a random character that would play back as another key.
+    if (key >= Qt::Key_Escape) {
+        const auto parsed = QKeySequence::fromString(sequence, QKeySequence::PortableText);
+        if (parsed.isEmpty() || (static_cast<int>(parsed[0]) & ~Qt::KeyboardModifierMask) != key) {
+            return {};
+        }
+    }
+    return sequence;
 }
 
 // ============================================================================

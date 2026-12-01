@@ -66,7 +66,7 @@ QJsonObject setDelayProgress(const QObject *target, double progress) noexcept;
 // ---------------------------------------------------------------------------
 QJsonObject setText(const QObject *target, const QString &text,
                     const QString &indexPath = QString()) noexcept;
-QJsonObject keyEvent(const QObject *target, int key, const QString &text) noexcept;
+QJsonObject keyEvent(const QObject *target, const QString &keySequence) noexcept;
 
 // ---------------------------------------------------------------------------
 // Menus / actions

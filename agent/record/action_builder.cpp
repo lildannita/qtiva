@@ -303,15 +303,10 @@ QJsonObject setText(const QObject *target, const QString &text, const QString &i
     return action;
 }
 
-QJsonObject keyEvent(const QObject *target, int key, const QString &text) noexcept
+QJsonObject keyEvent(const QObject *target, const QString &keySequence) noexcept
 {
     auto action = makeShell(QStringLiteral("keyEvent"), target);
-    if (!text.isEmpty()) {
-        setParam(action, QLatin1String("text"), text);
-    }
-    else {
-        setParam(action, QLatin1String("key"), utils::keyToString(key));
-    }
+    setParam(action, QLatin1String("key"), keySequence);
     return action;
 }
 

@@ -643,7 +643,11 @@ void QuickAnalyzer::handleKeyEvent(QObject *obj, const QEvent *event) noexcept
     if (keyEvent == nullptr) {
         return;
     }
-    emit keyResultReady(FilterResult(builder::keyEvent(item, keyEvent->key(), keyEvent->text())));
+    const auto keySequence = utils::keyToString(keyEvent->key(), keyEvent->modifiers());
+    if (keySequence.isEmpty()) {
+        return;
+    }
+    emit keyResultReady(FilterResult(builder::keyEvent(item, keySequence)));
 }
 
 void QuickAnalyzer::flushPendingText() noexcept

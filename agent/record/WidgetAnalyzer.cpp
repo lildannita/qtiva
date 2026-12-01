@@ -937,7 +937,11 @@ void WidgetAnalyzer::handleKeyEvent(QObject *obj, const QEvent *event) noexcept
     if (keyEvent == nullptr) {
         return;
     }
-    emit keyResultReady(FilterResult(builder::keyEvent(widget, keyEvent->key(), keyEvent->text())));
+    const auto keySequence = utils::keyToString(keyEvent->key(), keyEvent->modifiers());
+    if (keySequence.isEmpty()) {
+        return;
+    }
+    emit keyResultReady(FilterResult(builder::keyEvent(widget, keySequence)));
 }
 
 void WidgetAnalyzer::flushPendingText() noexcept
