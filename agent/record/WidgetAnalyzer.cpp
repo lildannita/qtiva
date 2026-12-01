@@ -696,7 +696,7 @@ FilterResult buildArmedEditorSetText(const KeyWatchDog *keyWatchDog) noexcept
             textTarget = view;
         }
     }
-    return FilterResult(builder::setText(textTarget, utils::escapeText(text), indexPath));
+    return FilterResult(builder::setText(textTarget, text, indexPath));
 }
 } // anonymous namespace
 

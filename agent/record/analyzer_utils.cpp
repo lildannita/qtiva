@@ -34,18 +34,6 @@ static const std::pair<qtiva::common::ChangeType, QLatin1String> kChangeTypes[] 
 } // namespace
 
 namespace qtiva::agent::record::utils {
-QString escapeText(const QString &text) noexcept
-{
-    QString out = text;
-    out.replace(QLatin1Char('\\'), QLatin1String("\\\\"));
-    out.replace(QLatin1Char('\n'), QLatin1String("\\n"));
-    out.replace(QLatin1Char('\r'), QLatin1String("\\r"));
-    out.replace(QLatin1Char('\t'), QLatin1String("\\t"));
-    out.replace(QLatin1Char('\v'), QLatin1String("\\v"));
-    out.replace(QLatin1Char('\''), QLatin1String("\\'"));
-    return out;
-}
-
 QString mouseButtonToString(Qt::MouseButton button) noexcept
 {
     for (const auto &p : kMouseButtons) {

@@ -381,7 +381,7 @@ FilterResult buildArmedEditorSetText(const QQuickItem *editor, QuickClass cls) n
         = (comboSearch.first != nullptr || spinSearch.first != nullptr)
           && (comboSearch.second == comboExt.second || spinSearch.second == spinExt.second);
     const auto *target = useParent ? editor->parent() : qobject_cast<const QObject *>(editor);
-    return FilterResult(builder::setText(target, utils::escapeText(text)));
+    return FilterResult(builder::setText(target, text));
 }
 } // anonymous namespace
 

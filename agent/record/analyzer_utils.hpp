@@ -215,8 +215,6 @@ template <typename T> T fromVariant(const QVariant &v) noexcept
 // Text helpers
 // ============================================================================
 
-QString escapeText(const QString &text) noexcept;
-
 QString mouseButtonToString(Qt::MouseButton button) noexcept;
 std::optional<Qt::MouseButton> mouseButtonFromString(const QString &s) noexcept;
 
