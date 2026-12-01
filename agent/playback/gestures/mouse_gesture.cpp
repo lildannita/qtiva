@@ -61,7 +61,7 @@ void runMouseOperation(const MouseOperation op, QObject *object, Qt::MouseButton
         }
         else if (target.isWindowValid()) {
             QTest::mousePress(target.window.data(), button, Qt::NoModifier, target.localPos, -1);
-            QTest::mouseMove(target.widget.data(), outsidePos, -1);
+            QTest::mouseMove(target.window.data(), outsidePos, -1);
             QTest::mouseRelease(target.window.data(), button, Qt::NoModifier, outsidePos, -1);
             return;
         }
