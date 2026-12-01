@@ -29,14 +29,61 @@ void ensureFocus(const qtiva::agent::playback::gestures::ResolvedKbdTarget &t) n
     }
 }
 
+// Text a keyboard delivers together with `key`. QTest::keyClick(Qt::Key)
+// takes it from QTest::keyToAscii, which knows Latin-1 keys only and
+// asserts (aborting the AUT) on any other key code, so the text is built
+// here and passed through the QString overload of sendKeyEvent instead.
+QString textForKey(int key, Qt::KeyboardModifiers mods) noexcept
+{
+    if (mods & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) {
+        return {};
+    }
+    switch (key) {
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+        return QStringLiteral("\r");
+    case Qt::Key_Tab:
+        return QStringLiteral("\t");
+    case Qt::Key_Backspace:
+        return QStringLiteral("\b");
+    case Qt::Key_Escape:
+        return QStringLiteral("\x1b");
+    case Qt::Key_Space:
+        return QStringLiteral(" ");
+    default:
+        break;
+    }
+    // A character key shares its code with the upper-case character it
+    // produces, which may lie outside the BMP; codes from 0x01000000 up
+    // belong to non-character keys.
+    if (key <= 0x20 || key > 0x10ffff) {
+        return {};
+    }
+    const auto code = static_cast<uint>(key);
+    if (!QChar::isPrint(code)) {
+        return {};
+    }
+    const auto ucs4 = static_cast<uint>((mods & Qt::ShiftModifier) ? QChar::toUpper(code)
+                                                                   : QChar::toLower(code));
+    if (!QChar::requiresSurrogates(ucs4)) {
+        return QString(QChar(static_cast<ushort>(ucs4)));
+    }
+    const QChar pair[] = { QChar(static_cast<ushort>(QChar::highSurrogate(ucs4))),
+                           QChar(static_cast<ushort>(QChar::lowSurrogate(ucs4))) };
+    return QString(pair, 2);
+}
+
 void deliverKeyClick(const qtiva::agent::playback::gestures::ResolvedKbdTarget &t, int key,
                      Qt::KeyboardModifiers mods) noexcept
 {
+    const auto text = textForKey(key, mods);
     if (t.isWidgetValid()) {
-        QTest::keyClick(t.widget.data(), static_cast<Qt::Key>(key), mods, -1);
+        QTest::sendKeyEvent(QTest::Click, t.widget.data(), static_cast<Qt::Key>(key), text, mods,
+                            -1);
     }
     else if (t.isWindowValid()) {
-        QTest::keyClick(t.window.data(), static_cast<Qt::Key>(key), mods, -1);
+        QTest::sendKeyEvent(QTest::Click, t.window.data(), static_cast<Qt::Key>(key), text, mods,
+                            -1);
     }
 }
 
