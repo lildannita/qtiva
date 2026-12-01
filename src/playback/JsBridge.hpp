@@ -61,8 +61,8 @@ public:
     Q_INVOKABLE void closeWindow(const QJSValue &target) noexcept;
     Q_INVOKABLE void setDelayProgress(const QJSValue &target, const QJSValue &progress) noexcept;
     Q_INVOKABLE void wheelEvent(const QJSValue &target, const QJSValue &deltaX,
-                                const QJSValue &deltaY, const QJSValue &angleDeltaX,
-                                const QJSValue &angleDeltaY) noexcept;
+                                const QJSValue &deltaY, const QJSValue &angleDeltaX = QJSValue(),
+                                const QJSValue &angleDeltaY = QJSValue()) noexcept;
     Q_INVOKABLE void selectItem(const QJSValue &target, const QJSValue &arg1,
                                 const QJSValue &arg2 = QJSValue()) noexcept;
     Q_INVOKABLE void selectTabItem(const QJSValue &target, const QJSValue &arg1,

@@ -655,18 +655,27 @@ void JsBridge::wheelEvent(const QJSValue &target, const QJSValue &deltaX, const 
     static const ParamsBuilder buildParams
         = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
         Q_ASSERT(args.size() == 4);
-        // All four deltas are required integers. Passing 0 is fine, that's
+        const auto &deltaX = args.at(0);
+        const auto &deltaY = args.at(1);
+        const auto &angleDeltaX = args.at(2);
+        const auto &angleDeltaY = args.at(3);
+        // Pixel deltas are required integers. Passing 0 is fine, that's
         // how a script targets a single axis. NaN / strings / undefined
         // are not - this catches typos and missing args.
-        for (const auto &a : args) {
-            if (!argPassed(a) || !a.isNumber()) {
-                return getApiUsageError();
-            }
+        if (!argPassed(deltaX) || !deltaX.isNumber() || !argPassed(deltaY) || !deltaY.isNumber()) {
+            return getApiUsageError();
         }
-        out.insert(QLatin1String(ipc::playback::key::kDeltaX), args.at(0).toInt());
-        out.insert(QLatin1String(ipc::playback::key::kDeltaY), args.at(1).toInt());
-        out.insert(QLatin1String(ipc::playback::key::kAngleDeltaX), args.at(2).toInt());
-        out.insert(QLatin1String(ipc::playback::key::kAngleDeltaY), args.at(3).toInt());
+        // Angle deltas are optional, but only as a pair; omitted means 0.
+        const auto anglePassed = argPassed(angleDeltaX) || argPassed(angleDeltaY);
+        if (anglePassed && (!angleDeltaX.isNumber() || !angleDeltaY.isNumber())) {
+            return getApiUsageError();
+        }
+        out.insert(QLatin1String(ipc::playback::key::kDeltaX), deltaX.toInt());
+        out.insert(QLatin1String(ipc::playback::key::kDeltaY), deltaY.toInt());
+        out.insert(QLatin1String(ipc::playback::key::kAngleDeltaX),
+                   anglePassed ? angleDeltaX.toInt() : 0);
+        out.insert(QLatin1String(ipc::playback::key::kAngleDeltaY),
+                   anglePassed ? angleDeltaY.toInt() : 0);
         return std::nullopt;
     };
     ActionRunner::run(runner_, spec, target, { deltaX, deltaY, angleDeltaX, angleDeltaY },
