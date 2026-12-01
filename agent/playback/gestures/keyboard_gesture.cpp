@@ -100,7 +100,24 @@ void deliverKeyClick(const qtiva::agent::playback::gestures::ResolvedKbdTarget &
 void deliverKeyClicks(const qtiva::agent::playback::gestures::ResolvedKbdTarget &t,
                       const QString &text) noexcept
 {
-    for (const QChar ch : text) {
+    for (int i = 0; i < text.size(); ++i) {
+        const QChar ch = text.at(i);
+        // A line break or a tab in the text is a key a person presses (Enter,
+        // Tab). Sent as a bare character, a line break is dropped by Qt's
+        // text controls: they insert printable characters only.
+        if (ch == QLatin1Char('\r') || ch == QLatin1Char('\n')) {
+            // "\r\n" is a single line break
+            if (ch == QLatin1Char('\r') && i + 1 < text.size()
+                && text.at(i + 1) == QLatin1Char('\n')) {
+                ++i;
+            }
+            deliverKeyClick(t, Qt::Key_Return, Qt::NoModifier);
+            continue;
+        }
+        if (ch == QLatin1Char('\t')) {
+            deliverKeyClick(t, Qt::Key_Tab, Qt::NoModifier);
+            continue;
+        }
         const auto unicode = ch.unicode();
         const auto isAsciiPrintable = unicode >= 0x20 && unicode < 0x7F;
         const auto key
