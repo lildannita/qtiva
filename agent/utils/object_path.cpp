@@ -12,7 +12,7 @@
 #include "qt_compat.hpp"
 
 namespace {
-std::pair<const QObject *, const QObjectList> parentInfoFor(const QObject *obj) noexcept
+std::pair<const QObject *, QObjectList> parentInfoFor(const QObject *obj) noexcept
 {
     auto classicParent = obj->parent();
     if (classicParent != nullptr) {
@@ -35,7 +35,8 @@ std::pair<const QObject *, const QObjectList> parentInfoFor(const QObject *obj) 
     return { nullptr, QObjectList() };
 }
 
-QString buildSegment(const QObject *obj, const QObject *parent, const QObjectList children) noexcept
+QString buildSegment(const QObject *obj, const QObject *parent,
+                     const QObjectList &children) noexcept
 {
     const auto objectName = obj->objectName();
     const auto className = qtiva::agent::utils::correctedClassName(obj);
@@ -162,8 +163,8 @@ QString objectPath(const QObject *obj) noexcept
     QStringList segments;
     const QObject *current = obj;
     while (current != nullptr) {
-        auto [parent, children] = parentInfoFor(current);
-        segments.prepend(buildSegment(current, parent, std::move(children)));
+        const auto [parent, children] = parentInfoFor(current);
+        segments.prepend(buildSegment(current, parent, children));
         current = parent;
     }
     Q_ASSERT(!segments.isEmpty());
