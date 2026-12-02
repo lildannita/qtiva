@@ -27,13 +27,10 @@
 #include "utils/object_path.hpp"
 
 namespace {
-// Poll cadence for outstanding pending requests. The AUT also pushes
-// registerObject notifications synchronously via DirectConnection, so
-// most wait_for/wait_for_creation requests finish on the next event
-// loop iteration rather than on a polling tick. The timer is the
-// fallback for the case where the condition changes because of a
-// property mutation (visible/enabled), which doesn't emit any signal
-// we observe.
+// Poll cadence for outstanding pending requests. Nothing else wakes a
+// waiting request: registerObject only records the object, and a change
+// of visible/enabled emits no signal we observe, so every pending request
+// is retried on this timer until it finishes or times out.
 constexpr int kPollIntervalMs = 25;
 
 // Budget for a single GUI round-trip during perform(). The remaining
