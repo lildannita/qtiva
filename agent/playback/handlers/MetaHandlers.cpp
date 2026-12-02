@@ -63,10 +63,15 @@ ActionOutcome GetPropertyHandler::perform(const ActionContext &ctx) noexcept
         outcome.diagnostic = QStringLiteral("property name is empty");
         return outcome;
     }
-    auto *target = ctx.target;
+    const auto liveTarget = *ctx.target;
 
     ActionOutcome outcome;
-    ctx.guiBridge->runInGuiThreadSync([target, &propertyName, &outcome]() {
+    ctx.guiBridge->runInGuiThreadSync([liveTarget, &propertyName, &outcome]() {
+        auto *const target = liveTarget.get();
+        if (target == nullptr) {
+            outcome.setTargetGone();
+            return;
+        }
         const auto *metaObject = target->metaObject();
         const auto idx = metaObject->indexOfProperty(propertyName.toUtf8().constData());
         if (idx < 0) {
@@ -118,7 +123,10 @@ ActionOutcome GetEnvHandler::perform(const ActionContext &ctx) noexcept
 
 bool VerifyHandler::isReady(const ActionContext &ctx, ActionOutcome *outcome) const noexcept
 {
-    auto *target = ctx.target;
+    // The dispatcher calls isReady() right after it set the target, on the
+    // same GUI step, so a missing object here is a bug, not a destroyed one
+    auto *target = ctx.target.has_value() ? ctx.target->get() : nullptr;
+    Q_ASSERT_X(target != nullptr, "VerifyHandler::isReady", "called without a live target");
     if (target == nullptr) {
         if (outcome != nullptr) {
             outcome->errorCode = qtiva::ipc::playback::Error::InternalError;

@@ -2,13 +2,13 @@
 
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QObject>
 #include <QString>
 
-#include "playback/ActionOutcome.hpp"
+#include <optional>
 
-QT_BEGIN_NAMESPACE
-class QObject;
-QT_END_NAMESPACE
+#include "playback/ActionOutcome.hpp"
+#include "playback/LiveTarget.hpp"
 
 namespace qtiva::agent::playback {
 class GuiBridge;
@@ -32,8 +32,13 @@ enum class ConditionKind {
 
 /// Everything a handler needs at the point of executing its action.
 struct ActionContext {
-    /// Target object, already resolved by the dispatcher.
-    QObject *target = nullptr;
+    /// Target object, already resolved by the dispatcher. Empty only for
+    /// handlers whose conditionKind() is None; for the others the dispatcher
+    /// sets it before isReady() and perform(). The AUT is free to destroy
+    /// the object between the dispatcher's readiness check and the moment
+    /// perform() gets to it: call get() on the GUI thread only, and only
+    /// after checking it is still there.
+    std::optional<LiveTarget> target;
     /// Full original request payload - handlers read action-specific
     /// params (e.g. "text", "button", "x", "y") from here.
     QJsonObject params;
@@ -70,13 +75,16 @@ public:
     /// but for a specific condition to be met, which may require parameters (e.g. verify).
     virtual bool isReady(const ActionContext &ctx, ActionOutcome *outcome) const noexcept
     {
-        return isReady(ctx.target, outcome);
+        // Called on the dispatcher's GUI step right after it set the target,
+        // so the object is still alive here
+        return isReady(ctx.target.has_value() ? ctx.target->get() : nullptr, outcome);
     }
 
     /// Executes the action. Called on the playback thread AFTER the
     /// dispatcher has observed the required ConditionKind and isReady()
     /// returned true. Handlers that need GUI work use ctx.guiBridge -
-    /// never call GUI-affine code directly here.
+    /// never call GUI-affine code directly here. By the time that GUI
+    /// work runs the target may be gone (see ActionContext::target).
     virtual ActionOutcome perform(const ActionContext &ctx) noexcept = 0;
 };
 } // namespace qtiva::agent::playback::handlers

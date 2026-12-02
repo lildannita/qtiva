@@ -20,8 +20,10 @@ void classifyTarget(QObject *object,
                     qtiva::agent::playback::gestures::ResolvedTargetBase &target)
 {
     if (object == nullptr) {
-        resolution.errorCode = qtiva::ipc::playback::Error::InternalError;
-        resolution.diagnostic = QStringLiteral("null object passed to gesture target resolver");
+        // Gestures get their target as a LiveTarget, which never starts out
+        // null, so null here means the object did not live to see the gesture
+        resolution.errorCode = qtiva::ipc::playback::Error::ObjectNotFound;
+        resolution.diagnostic = QStringLiteral("target was destroyed before the action could run");
         return;
     }
     target.object = object;

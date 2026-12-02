@@ -25,7 +25,7 @@ bool ButtonClickHandler::isReady(QObject *target, ActionOutcome *outcome) const 
 }
 ActionOutcome ButtonClickHandler::perform(const ActionContext &ctx) noexcept
 {
-    return gestures::mouseClick(ctx.guiBridge, ctx.target, Qt::LeftButton, std::nullopt,
+    return gestures::mouseClick(ctx.guiBridge, *ctx.target, Qt::LeftButton, std::nullopt,
                                 ctx.guiTimeoutMs);
 }
 
@@ -38,7 +38,7 @@ bool ButtonDblClickHandler::isReady(QObject *target, ActionOutcome *outcome) con
 }
 ActionOutcome ButtonDblClickHandler::perform(const ActionContext &ctx) noexcept
 {
-    return gestures::mouseDblClick(ctx.guiBridge, ctx.target, Qt::LeftButton, std::nullopt,
+    return gestures::mouseDblClick(ctx.guiBridge, *ctx.target, Qt::LeftButton, std::nullopt,
                                    ctx.guiTimeoutMs);
 }
 
@@ -52,7 +52,7 @@ bool ButtonPressHandler::isReady(QObject *target, ActionOutcome *outcome) const 
 ActionOutcome ButtonPressHandler::perform(const ActionContext &ctx) noexcept
 {
     // press-on-target + release-outside
-    return gestures::mousePressReleaseOutside(ctx.guiBridge, ctx.target, Qt::LeftButton,
+    return gestures::mousePressReleaseOutside(ctx.guiBridge, *ctx.target, Qt::LeftButton,
                                               std::nullopt, ctx.guiTimeoutMs);
 }
 
@@ -79,25 +79,29 @@ bool CheckButtonHandler::isReady(QObject *target, ActionOutcome *outcome) const 
 
 ActionOutcome CheckButtonHandler::perform(const ActionContext &ctx) noexcept
 {
-    auto *target = ctx.target;
+    const auto liveTarget = *ctx.target;
     const auto desired
         = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kChecked)).toBool();
 
     bool currentlyChecked = false;
-    bool readOk = false;
-    ctx.guiBridge->runInGuiThreadSync([target, &currentlyChecked, &readOk]() {
-        const auto v = target->property("checked");
-        if (v.isValid()) {
-            currentlyChecked = v.toBool();
-            readOk = true;
+    ActionOutcome readOutcome;
+    ctx.guiBridge->runInGuiThreadSync([liveTarget, &currentlyChecked, &readOutcome]() {
+        auto *const target = liveTarget.get();
+        if (target == nullptr) {
+            readOutcome.setTargetGone();
+            return;
         }
+        const auto v = target->property("checked");
+        if (!v.isValid()) {
+            readOutcome.errorCode = qtiva::ipc::playback::Error::InternalError;
+            readOutcome.diagnostic = QStringLiteral("could not read 'checked' property");
+            return;
+        }
+        currentlyChecked = v.toBool();
     });
 
-    if (!readOk) {
-        ActionOutcome outcome;
-        outcome.errorCode = qtiva::ipc::playback::Error::InternalError;
-        outcome.diagnostic = QStringLiteral("could not read 'checked' property");
-        return outcome;
+    if (!readOutcome.ok()) {
+        return readOutcome;
     }
 
     if (currentlyChecked == desired) {
@@ -105,7 +109,7 @@ ActionOutcome CheckButtonHandler::perform(const ActionContext &ctx) noexcept
         return {};
     }
 
-    return gestures::mouseClick(ctx.guiBridge, ctx.target, Qt::LeftButton, std::nullopt,
+    return gestures::mouseClick(ctx.guiBridge, *ctx.target, Qt::LeftButton, std::nullopt,
                                 ctx.guiTimeoutMs);
 }
 
@@ -129,9 +133,14 @@ ActionOutcome SetDelayProgressHandler::perform(const ActionContext &ctx) noexcep
         return outcome;
     }
 
-    auto *target = ctx.target;
+    const auto liveTarget = *ctx.target;
     return ActionOutcome::dispatch(ctx.guiBridge, ctx.guiTimeoutMs,
-                                   [target, progress](ActionOutcome &inner) {
+                                   [liveTarget, progress](ActionOutcome &inner) {
+                                       auto *const target = liveTarget.get();
+                                       if (target == nullptr) {
+                                           inner.setTargetGone();
+                                           return;
+                                       }
                                        // TODO: needs long tap, not property setting
                                        writeQuickProperty(target, "progress", progress, inner);
                                    });

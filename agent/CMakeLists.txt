@@ -148,6 +148,7 @@ set(agent_HEADERS
     verification/selection.hpp
     playback/accessibility.hpp
     playback/ActionOutcome.hpp
+    playback/LiveTarget.hpp
     playback/handlers/class_check.hpp
     playback/handlers/property_writer.hpp
     playback/handlers/ActionHandler.hpp

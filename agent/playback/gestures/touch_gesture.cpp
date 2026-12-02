@@ -62,19 +62,19 @@ void runSingleTapOperation(QObject *object, std::optional<QPoint> localPos,
 } // namespace
 
 namespace qtiva::agent::playback::gestures {
-ActionOutcome touchClick(GuiBridge *bridge, QObject *object, std::optional<QPoint> localPos,
-                         int timeoutMs) noexcept
+ActionOutcome touchClick(GuiBridge *bridge, const LiveTarget &object,
+                         std::optional<QPoint> localPos, int timeoutMs) noexcept
 {
     return ActionOutcome::dispatch(bridge, timeoutMs, [object, localPos](ActionOutcome &inner) {
-        runSingleTapOperation(object, localPos, inner);
+        runSingleTapOperation(object.get(), localPos, inner);
     });
 }
 
-ActionOutcome touchDblClick(GuiBridge *bridge, QObject *object, std::optional<QPoint> localPos,
-                            int timeoutMs) noexcept
+ActionOutcome touchDblClick(GuiBridge *bridge, const LiveTarget &object,
+                            std::optional<QPoint> localPos, int timeoutMs) noexcept
 {
     return ActionOutcome::dispatch(bridge, timeoutMs, [object, localPos](ActionOutcome &inner) {
-        runSingleTapOperation(object, localPos, inner);
+        runSingleTapOperation(object.get(), localPos, inner);
         if (!inner.ok()) {
             return;
         }
@@ -86,7 +86,7 @@ ActionOutcome touchDblClick(GuiBridge *bridge, QObject *object, std::optional<QP
         // playback thread is already committed to this call, so pausing
         // the GUI briefly is acceptable. But this logic requires recheck.
         QThread::msleep(static_cast<unsigned long>(doubleTapGapMs()));
-        runSingleTapOperation(object, localPos, inner);
+        runSingleTapOperation(object.get(), localPos, inner);
     });
 }
 } // namespace qtiva::agent::playback::gestures

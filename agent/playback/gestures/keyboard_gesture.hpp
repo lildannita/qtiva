@@ -1,11 +1,9 @@
 #pragma once
 
+#include <QObject>
 #include <QString>
 #include "playback/ActionOutcome.hpp"
-
-QT_BEGIN_NAMESPACE
-class QObject;
-QT_END_NAMESPACE
+#include "playback/LiveTarget.hpp"
 
 namespace qtiva::agent::playback {
 class GuiBridge;
@@ -18,13 +16,16 @@ namespace qtiva::agent::playback::gestures {
 // Higher-level handlers (setText, typeText, keyEvent) compose these to
 // build full user-like sequences (e.g. setText = SelectAll-shortcut +
 // Delete + typeText).
+//
+// `object` is a LiveTarget because the gesture itself runs later, on the GUI
+// thread: a target destroyed in between is reported as ObjectNotFound.
 
 /// Single key press+release on the target with the given modifiers.
-ActionOutcome keyClick(GuiBridge *bridge, QObject *object, int key, Qt::KeyboardModifiers modifiers,
-                       int timeoutMs) noexcept;
+ActionOutcome keyClick(GuiBridge *bridge, const LiveTarget &object, int key,
+                       Qt::KeyboardModifiers modifiers, int timeoutMs) noexcept;
 
 /// Types each character of `text` into the target as if from the keyboard.
 /// Empty text is a successful no-op.
-ActionOutcome typeText(GuiBridge *bridge, QObject *object, const QString &text,
+ActionOutcome typeText(GuiBridge *bridge, const LiveTarget &object, const QString &text,
                        int timeoutMs) noexcept;
 } // namespace qtiva::agent::playback::gestures

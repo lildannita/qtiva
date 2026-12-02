@@ -37,6 +37,14 @@ struct ActionOutcome {
         return errorCode == qtiva::ipc::playback::Error::None;
     }
 
+    /// The target passed the dispatcher's readiness check and was destroyed
+    /// before the action got to it.
+    void setTargetGone() noexcept
+    {
+        errorCode = qtiva::ipc::playback::Error::ObjectNotFound;
+        diagnostic = QStringLiteral("target was destroyed before the action could run");
+    }
+
     /// Runs `work` inside the GUI thread via GuiBridge. `work` writes its own
     /// errors (if any) into the shared Inner. Returns a GestureResult based on
     /// both the GuiBridge outcome and Inner's recorded error.

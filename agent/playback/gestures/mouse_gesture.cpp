@@ -76,41 +76,43 @@ void runMouseOperation(const MouseOperation op, QObject *object, Qt::MouseButton
 } // namespace
 
 namespace qtiva::agent::playback::gestures {
-ActionOutcome mouseClick(GuiBridge *bridge, QObject *object, Qt::MouseButton button,
+ActionOutcome mouseClick(GuiBridge *bridge, const LiveTarget &object, Qt::MouseButton button,
                          std::optional<QPoint> localPos, int timeoutMs) noexcept
 {
     return ActionOutcome::dispatch(
         bridge, timeoutMs, [object, button, localPos](ActionOutcome &inner) {
-            runMouseOperation(MouseOperation::Click, object, button, localPos, inner);
+            runMouseOperation(MouseOperation::Click, object.get(), button, localPos, inner);
         });
 }
 
-ActionOutcome mouseDblClick(GuiBridge *bridge, QObject *object, Qt::MouseButton button,
+ActionOutcome mouseDblClick(GuiBridge *bridge, const LiveTarget &object, Qt::MouseButton button,
                             std::optional<QPoint> localPos, int timeoutMs) noexcept
 {
     return ActionOutcome::dispatch(
         bridge, timeoutMs, [object, button, localPos](ActionOutcome &inner) {
-            runMouseOperation(MouseOperation::DblClick, object, button, localPos, inner);
+            runMouseOperation(MouseOperation::DblClick, object.get(), button, localPos, inner);
         });
 }
 
-ActionOutcome mousePressReleaseOutside(GuiBridge *bridge, QObject *object, Qt::MouseButton button,
-                                       std::optional<QPoint> localPos, int timeoutMs) noexcept
+ActionOutcome mousePressReleaseOutside(GuiBridge *bridge, const LiveTarget &object,
+                                       Qt::MouseButton button, std::optional<QPoint> localPos,
+                                       int timeoutMs) noexcept
 {
-    return ActionOutcome::dispatch(
-        bridge, timeoutMs, [object, button, localPos](ActionOutcome &inner) {
-            runMouseOperation(MouseOperation::CancelledClick, object, button, localPos, inner);
-        });
+    return ActionOutcome::dispatch(bridge, timeoutMs,
+                                   [object, button, localPos](ActionOutcome &inner) {
+                                       runMouseOperation(MouseOperation::CancelledClick,
+                                                         object.get(), button, localPos, inner);
+                                   });
 }
 
-ActionOutcome wheelEvent(GuiBridge *bridge, QObject *object, QPoint pixelDelta, QPoint angleDelta,
-                         std::optional<QPoint> localPos, int timeoutMs) noexcept
+ActionOutcome wheelEvent(GuiBridge *bridge, const LiveTarget &object, QPoint pixelDelta,
+                         QPoint angleDelta, std::optional<QPoint> localPos, int timeoutMs) noexcept
 {
     return ActionOutcome::dispatch(
         bridge, timeoutMs, [object, pixelDelta, angleDelta, localPos](ActionOutcome &inner) {
             // QtTest has no wheel helper. We post a QWheelEvent directly to
             // the receiving QWidget / QWindow.
-            auto resolution = resolveGestureTarget(object, localPos);
+            auto resolution = resolveGestureTarget(object.get(), localPos);
             if (!resolution.ok()) {
                 inner.errorCode = resolution.errorCode;
                 inner.objectClass = resolution.objectClass;

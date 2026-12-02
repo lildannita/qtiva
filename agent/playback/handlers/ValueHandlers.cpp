@@ -358,14 +358,14 @@ ActionOutcome SetValueHandler::perform(const ActionContext &ctx) noexcept
         = ctx.params.contains(QLatin1String(qtiva::ipc::playback::key::kSecondValue));
     const auto secondField
         = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kSecondValue));
-    auto *target = ctx.target;
+    const auto liveTarget = *ctx.target;
 
     return ActionOutcome::dispatch(
         ctx.guiBridge, ctx.guiTimeoutMs,
-        [target, valueField, hasSecond, secondField](ActionOutcome &inner) {
+        [liveTarget, valueField, hasSecond, secondField](ActionOutcome &inner) {
+            auto *const target = liveTarget.get();
             if (target == nullptr) {
-                inner.errorCode = qtiva::ipc::playback::Error::InternalError;
-                inner.diagnostic = QStringLiteral("null target in SetValueHandler");
+                inner.setTargetGone();
                 return;
             }
 
@@ -411,30 +411,30 @@ ActionOutcome ChangeValueHandler::perform(const ActionContext &ctx) noexcept
     }
 
     const auto ct = static_cast<qtiva::common::ChangeType>(ctRaw);
-    auto *target = ctx.target;
+    const auto liveTarget = *ctx.target;
 
-    return ActionOutcome::dispatch(
-        ctx.guiBridge, ctx.guiTimeoutMs, [target, ct](ActionOutcome &inner) {
-            if (target == nullptr) {
-                inner.errorCode = qtiva::ipc::playback::Error::InternalError;
-                inner.diagnostic = QStringLiteral("null target in ChangeValueHandler");
-                return;
-            }
+    return ActionOutcome::dispatch(ctx.guiBridge, ctx.guiTimeoutMs,
+                                   [liveTarget, ct](ActionOutcome &inner) {
+                                       auto *const target = liveTarget.get();
+                                       if (target == nullptr) {
+                                           inner.setTargetGone();
+                                           return;
+                                       }
 
-            if (target->inherits("QAbstractSlider")) {
-                changeSliderValue(target, ct, inner);
-                return;
-            }
-            if (isWidgetSpinBox(target)) {
-                changeSpinBoxValue(target, ct, /*isQuick=*/false, inner);
-                return;
-            }
-            if (target->inherits("QQuickSpinBox")) {
-                changeSpinBoxValue(target, ct, /*isQuick=*/true, inner);
-                return;
-            }
+                                       if (target->inherits("QAbstractSlider")) {
+                                           changeSliderValue(target, ct, inner);
+                                           return;
+                                       }
+                                       if (isWidgetSpinBox(target)) {
+                                           changeSpinBoxValue(target, ct, /*isQuick=*/false, inner);
+                                           return;
+                                       }
+                                       if (target->inherits("QQuickSpinBox")) {
+                                           changeSpinBoxValue(target, ct, /*isQuick=*/true, inner);
+                                           return;
+                                       }
 
-            recordUnsupportedClass(target, inner);
-        });
+                                       recordUnsupportedClass(target, inner);
+                                   });
 }
 } // namespace qtiva::agent::playback::handlers

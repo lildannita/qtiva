@@ -144,10 +144,15 @@ ActionOutcome performIndexedSelection(const handlers::ActionContext &ctx, bool a
               ? ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kTextMatch)).toString()
               : QString();
 
-    auto *target = ctx.target;
+    const auto liveTarget = *ctx.target;
     return ActionOutcome::dispatch(
         ctx.guiBridge, ctx.guiTimeoutMs,
-        [target, hasIndex, hasText, requestedIdx, requestedText](ActionOutcome &inner) {
+        [liveTarget, hasIndex, hasText, requestedIdx, requestedText](ActionOutcome &inner) {
+            auto *const target = liveTarget.get();
+            if (target == nullptr) {
+                inner.setTargetGone();
+                return;
+            }
             int count = 0;
             if (!readCount(target, count, inner)) {
                 return;

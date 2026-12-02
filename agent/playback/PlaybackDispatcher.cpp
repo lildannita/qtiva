@@ -269,10 +269,9 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(PendingRequest &r
                                                                QJsonObject *result) noexcept
 {
     // Targetless command: no target lookup, no readiness checks - hand
-    // the request straight to perform() with a null target.
+    // the request straight to perform() with no target.
     if (request.handler->conditionKind() == handlers::ConditionKind::None) {
         handlers::ActionContext ctx;
-        ctx.target = nullptr;
         ctx.params = request.params;
         ctx.guiBridge = guiBridge_;
         ctx.guiTimeoutMs = kGuiRoundTripMs;
@@ -327,7 +326,7 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(PendingRequest &r
                 // No such object (yet): stays NotReady
                 return;
             }
-            attempt->ctx.target = obj;
+            attempt->ctx.target = LiveTarget(obj);
 
             // (1) Handler-specific check (class etc., may consult ctx.params).
             auto &hardOutcome = attempt->hardOutcome;
@@ -377,6 +376,16 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(PendingRequest &r
         }
         return AttemptKind::KeepWaiting;
     case Readiness::Ready: {
+        // The GUI step sets the target before it can report Ready
+        Q_ASSERT_X(ctx.target.has_value(), "PlaybackDispatcher::tryProcess",
+                   "ready without a target");
+        if (!ctx.target.has_value()) {
+            ActionOutcome missing;
+            missing.errorCode = qtiva::ipc::playback::Error::InternalError;
+            missing.diagnostic = QStringLiteral("ready without a target");
+            *result = buildResult(request, missing);
+            return AttemptKind::Finalized;
+        }
         const auto outcome = request.handler->perform(ctx);
         *result = buildResult(request, outcome);
         return AttemptKind::Finalized;

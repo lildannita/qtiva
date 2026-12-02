@@ -54,19 +54,19 @@ ActionOutcome SetTextHandler::perform(const ActionContext &ctx) noexcept
     const auto text = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kText)).toString();
     const auto selectAll = platformSelectAllChord();
 
-    auto gr = gestures::keyClick(ctx.guiBridge, ctx.target, selectAll.key, selectAll.modifiers,
+    auto gr = gestures::keyClick(ctx.guiBridge, *ctx.target, selectAll.key, selectAll.modifiers,
                                  ctx.guiTimeoutMs);
     if (!gr.ok()) {
         return gr;
     }
-    gr = gestures::keyClick(ctx.guiBridge, ctx.target, Qt::Key_Delete, Qt::NoModifier,
+    gr = gestures::keyClick(ctx.guiBridge, *ctx.target, Qt::Key_Delete, Qt::NoModifier,
                             ctx.guiTimeoutMs);
     if (!gr.ok()) {
         return gr;
     }
     // Empty text skips the type step inside the gesture, so an empty
     // setText() call is a valid "clear the field" operation
-    return gestures::typeText(ctx.guiBridge, ctx.target, text, ctx.guiTimeoutMs);
+    return gestures::typeText(ctx.guiBridge, *ctx.target, text, ctx.guiTimeoutMs);
 }
 
 // ---------------------------------------------------------------------------
@@ -81,6 +81,6 @@ bool TypeTextHandler::isReady(QObject *target, ActionOutcome *outcome) const noe
 ActionOutcome TypeTextHandler::perform(const ActionContext &ctx) noexcept
 {
     const auto text = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kText)).toString();
-    return gestures::typeText(ctx.guiBridge, ctx.target, text, ctx.guiTimeoutMs);
+    return gestures::typeText(ctx.guiBridge, *ctx.target, text, ctx.guiTimeoutMs);
 }
 } // namespace qtiva::agent::playback::handlers

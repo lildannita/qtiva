@@ -1,14 +1,12 @@
 #pragma once
 
+#include <QObject>
 #include <QPoint>
 #include <QString>
 #include <optional>
 
 #include "playback/ActionOutcome.hpp"
-
-QT_BEGIN_NAMESPACE
-class QObject;
-QT_END_NAMESPACE
+#include "playback/LiveTarget.hpp"
 
 namespace qtiva::agent::playback {
 class GuiBridge;
@@ -27,16 +25,20 @@ namespace qtiva::agent::playback::gestures {
 // These primitives are the shared low-level layer. Higher-level handlers
 // (buttonClick, buttonDblClick, mouseAreaClick, ...) are thin wrappers
 // that add class checks then delegate here.
+//
+// `object` is a LiveTarget because the gesture itself runs later, on the GUI
+// thread: a target destroyed in between is reported as ObjectNotFound.
 
-ActionOutcome mouseClick(GuiBridge *bridge, QObject *object, Qt::MouseButton button,
+ActionOutcome mouseClick(GuiBridge *bridge, const LiveTarget &object, Qt::MouseButton button,
                          std::optional<QPoint> localPos, int timeoutMs) noexcept;
-ActionOutcome mouseDblClick(GuiBridge *bridge, QObject *object, Qt::MouseButton button,
+ActionOutcome mouseDblClick(GuiBridge *bridge, const LiveTarget &object, Qt::MouseButton button,
                             std::optional<QPoint> localPos, int timeoutMs) noexcept;
 // Press on target, release outside it (used by buttonPress/mouseAreaPress - Qt cancels the click if
 // release lands outside the pressed widget's hit-area).
-ActionOutcome mousePressReleaseOutside(GuiBridge *bridge, QObject *object, Qt::MouseButton button,
-                                       std::optional<QPoint> localPos, int timeoutMs) noexcept;
+ActionOutcome mousePressReleaseOutside(GuiBridge *bridge, const LiveTarget &object,
+                                       Qt::MouseButton button, std::optional<QPoint> localPos,
+                                       int timeoutMs) noexcept;
 
-ActionOutcome wheelEvent(GuiBridge *bridge, QObject *object, QPoint pixelDelta, QPoint angleDelta,
-                         std::optional<QPoint> localPos, int timeoutMs) noexcept;
+ActionOutcome wheelEvent(GuiBridge *bridge, const LiveTarget &object, QPoint pixelDelta,
+                         QPoint angleDelta, std::optional<QPoint> localPos, int timeoutMs) noexcept;
 } // namespace qtiva::agent::playback::gestures

@@ -135,12 +135,12 @@ void deliverKeyClicks(const qtiva::agent::playback::gestures::ResolvedKbdTarget 
 } // namespace
 
 namespace qtiva::agent::playback::gestures {
-ActionOutcome keyClick(GuiBridge *bridge, QObject *object, int key, Qt::KeyboardModifiers modifiers,
-                       int timeoutMs) noexcept
+ActionOutcome keyClick(GuiBridge *bridge, const LiveTarget &object, int key,
+                       Qt::KeyboardModifiers modifiers, int timeoutMs) noexcept
 {
     return ActionOutcome::dispatch(bridge, timeoutMs,
                                    [object, key, modifiers](ActionOutcome &inner) {
-                                       auto resolution = resolveKbdTarget(object);
+                                       auto resolution = resolveKbdTarget(object.get());
                                        if (!resolution.ok()) {
                                            inner.fromResolution(std::move(resolution));
                                            return;
@@ -150,11 +150,11 @@ ActionOutcome keyClick(GuiBridge *bridge, QObject *object, int key, Qt::Keyboard
                                    });
 }
 
-ActionOutcome typeText(GuiBridge *bridge, QObject *object, const QString &text,
+ActionOutcome typeText(GuiBridge *bridge, const LiveTarget &object, const QString &text,
                        int timeoutMs) noexcept
 {
     return ActionOutcome::dispatch(bridge, timeoutMs, [object, text](ActionOutcome &inner) {
-        auto resolution = resolveKbdTarget(object);
+        auto resolution = resolveKbdTarget(object.get());
         if (!resolution.ok()) {
             inner.fromResolution(std::move(resolution));
             return;

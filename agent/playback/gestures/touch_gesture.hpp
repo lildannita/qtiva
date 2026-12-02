@@ -1,14 +1,12 @@
 #pragma once
 
+#include <QObject>
 #include <QPoint>
 #include <QString>
 #include <optional>
 
 #include "playback/ActionOutcome.hpp"
-
-QT_BEGIN_NAMESPACE
-class QObject;
-QT_END_NAMESPACE
+#include "playback/LiveTarget.hpp"
 
 namespace qtiva::agent::playback {
 class GuiBridge;
@@ -28,9 +26,12 @@ namespace qtiva::agent::playback::gestures {
 //   -> nullopt - use centre of the target.
 //
 // These primitives are the shared low-level layer.
+//
+// `object` is a LiveTarget because the gesture itself runs later, on the GUI
+// thread: a target destroyed in between is reported as ObjectNotFound.
 
-ActionOutcome touchClick(GuiBridge *bridge, QObject *object, std::optional<QPoint> localPos,
-                         int timeoutMs) noexcept;
-ActionOutcome touchDblClick(GuiBridge *bridge, QObject *object, std::optional<QPoint> localPos,
-                            int timeoutMs) noexcept;
+ActionOutcome touchClick(GuiBridge *bridge, const LiveTarget &object,
+                         std::optional<QPoint> localPos, int timeoutMs) noexcept;
+ActionOutcome touchDblClick(GuiBridge *bridge, const LiveTarget &object,
+                            std::optional<QPoint> localPos, int timeoutMs) noexcept;
 } // namespace qtiva::agent::playback::gestures

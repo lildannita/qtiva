@@ -27,7 +27,7 @@ bool hasInvokableClose(const QObject *target) noexcept
 using namespace qtiva::agent::playback;
 ActionOutcome invokeCloseOnGui(const handlers::ActionContext &ctx) noexcept
 {
-    auto *target = ctx.target;
+    const auto liveTarget = *ctx.target;
     ActionOutcome outcome;
 
     // ctx.guiBridge->runInGuiThreadSync([target, &outcome]() {
@@ -42,7 +42,12 @@ ActionOutcome invokeCloseOnGui(const handlers::ActionContext &ctx) noexcept
     // Use `QueuedConnection + delay` so the reply IPC has a chance to leave the
     // socket buffer BEFORE close() takes the AUT (and the socket) down.
     // Direct call would race the AUT exit against our reply.
-    ctx.guiBridge->runInGuiThreadSync([target]() {
+    ctx.guiBridge->runInGuiThreadSync([liveTarget, &outcome]() {
+        auto *const target = liveTarget.get();
+        if (target == nullptr) {
+            outcome.setTargetGone();
+            return;
+        }
         // QTimer::singleShot(100, target, [target] {
         //     QMetaObject::invokeMethod(target, "close", Qt::QueuedConnection);
         // });
@@ -61,7 +66,10 @@ namespace qtiva::agent::playback::handlers {
 
 bool CloseDialogHandler::isReady(const ActionContext &ctx, ActionOutcome *outcome) const noexcept
 {
-    auto *target = ctx.target;
+    // The dispatcher calls isReady() right after it set the target, on the
+    // same GUI step, so a missing object here is a bug, not a destroyed one
+    auto *target = ctx.target.has_value() ? ctx.target->get() : nullptr;
+    Q_ASSERT_X(target != nullptr, "CloseDialogHandler::isReady", "called without a live target");
     if (target == nullptr) {
         if (outcome != nullptr) {
             outcome->errorCode = qtiva::ipc::playback::Error::InternalError;
@@ -90,7 +98,10 @@ ActionOutcome CloseDialogHandler::perform(const ActionContext &ctx) noexcept
 
 bool CloseWindowHandler::isReady(const ActionContext &ctx, ActionOutcome *outcome) const noexcept
 {
-    auto *target = ctx.target;
+    // The dispatcher calls isReady() right after it set the target, on the
+    // same GUI step, so a missing object here is a bug, not a destroyed one
+    auto *target = ctx.target.has_value() ? ctx.target->get() : nullptr;
+    Q_ASSERT_X(target != nullptr, "CloseWindowHandler::isReady", "called without a live target");
     if (target == nullptr) {
         if (outcome != nullptr) {
             outcome->errorCode = qtiva::ipc::playback::Error::InternalError;
