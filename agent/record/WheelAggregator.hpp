@@ -31,6 +31,7 @@ private:
     int pixelDy_ = 0;
     int angleDx_ = 0;
     int angleDy_ = 0;
+    Qt::KeyboardModifiers modifiers_ = Qt::NoModifier;
 
     void reset() noexcept
     {
@@ -39,6 +40,7 @@ private:
         pixelDy_ = 0;
         angleDx_ = 0;
         angleDy_ = 0;
+        modifiers_ = Qt::NoModifier;
     }
 };
 } // namespace qtiva::agent::record

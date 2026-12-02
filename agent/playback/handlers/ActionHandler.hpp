@@ -9,6 +9,7 @@
 #include <limits>
 #include <optional>
 
+#include "common/ipc_playback_protocol.hpp"
 #include "playback/ActionOutcome.hpp"
 #include "playback/LiveTarget.hpp"
 
@@ -53,6 +54,14 @@ struct ActionContext {
     /// timeout once more, apart from the time spent waiting for readiness,
     /// so a slot that works for a while does not fail a delivered gesture.
     QDeadlineTimer actionDeadline;
+
+    /// Modifiers held during a mouse action, none when the request has none.
+    Qt::KeyboardModifiers modifiers() const noexcept
+    {
+        const auto value
+            = params.value(QLatin1String(qtiva::ipc::playback::key::kModifiers)).toInt(0);
+        return static_cast<Qt::KeyboardModifiers>(value & Qt::KeyboardModifierMask);
+    }
 
     /// Time left for the next GUI step of the action, 0 once spent.
     int remainingMs() const noexcept

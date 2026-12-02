@@ -37,6 +37,8 @@ std::pair<int, JsOptError> unwrapTimeout(double timeout) noexcept;
 std::pair<int, JsOptError> unwrapJsTimeout(const QJSValue &raw) noexcept;
 std::pair<QString, JsOptError> unwrapMappingId(const QJSValue &target) noexcept;
 std::pair<int, JsOptError> unwrapMouseButton(const QJSValue &raw) noexcept;
+/// "Ctrl+Shift" -> Qt::KeyboardModifiers, names as keyEvent takes them, case-insensitive.
+std::pair<int, JsOptError> unwrapModifiers(const QJSValue &raw) noexcept;
 std::pair<QString, JsOptError> unwrapString(const QJSValue &raw, bool nonEmpty) noexcept;
 std::pair<int, JsOptError> unwrapChangeType(const QJSValue &raw) noexcept;
 

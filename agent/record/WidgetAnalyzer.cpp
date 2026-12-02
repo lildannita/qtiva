@@ -921,6 +921,11 @@ void WidgetAnalyzer::handleKeyEvent(QObject *obj, const QEvent *event) noexcept
     if (event->type() != QEvent::KeyPress) {
         return;
     }
+    // A bare modifier does not edit the field: arming it on Ctrl held for a
+    // Ctrl+click elsewhere would record a setText of the unchanged text
+    if (utils::isModifierOrLockKey(static_cast<const QKeyEvent *>(event)->key())) {
+        return;
+    }
     // If focus moved to a different editor, flush the previous one first
     if (keyWatchDog_->armedEditor() != widget) {
         flushPendingText();

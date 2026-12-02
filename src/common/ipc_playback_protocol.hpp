@@ -15,6 +15,7 @@ inline constexpr char kChecked[] = "checked";
 inline constexpr char kText[] = "text";
 inline constexpr char kVariable[] = "variable";
 inline constexpr char kButton[] = "button";
+inline constexpr char kModifiers[] = "modifiers";
 inline constexpr char kKey[] = "key";
 inline constexpr char kX[] = "x";
 inline constexpr char kY[] = "y";

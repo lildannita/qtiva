@@ -4,6 +4,9 @@
 #include <QElapsedTimer>
 #include <QLatin1String>
 
+#include <algorithm>
+#include <array>
+
 #include "common/change_type.hpp"
 
 namespace qtiva::playback {
@@ -83,6 +86,35 @@ std::pair<int, JsOptError> unwrapMouseButton(const QJSValue &raw) noexcept
         }
     }
     return { 0, QCoreApplication::translate("JsBridge", "Invalid mouse button value") };
+}
+
+std::pair<int, JsOptError> unwrapModifiers(const QJSValue &raw) noexcept
+{
+    if (!argPassed(raw) || !raw.isString()) {
+        return { 0, getApiUsageError() };
+    }
+    static const std::array<std::pair<QLatin1String, Qt::KeyboardModifier>, 4> kNames = { {
+        { QLatin1String("Meta"), Qt::MetaModifier },
+        { QLatin1String("Ctrl"), Qt::ControlModifier },
+        { QLatin1String("Alt"), Qt::AltModifier },
+        { QLatin1String("Shift"), Qt::ShiftModifier },
+    } };
+    const auto text = raw.toString();
+    int value = Qt::NoModifier;
+    for (const auto &part : text.split(QLatin1Char('+'))) {
+        const auto name = part.trimmed();
+        const auto it = std::find_if(kNames.cbegin(), kNames.cend(), [&name](const auto &entry) {
+            return name.compare(entry.first, Qt::CaseInsensitive) == 0;
+        });
+        if (it == kNames.cend()) {
+            return { 0, QCoreApplication::translate(
+                            "JsBridge",
+                            "Unknown modifier '%1' in '%2', expected Meta, Ctrl, Alt or Shift")
+                            .arg(name, text) };
+        }
+        value |= it->second;
+    }
+    return { value, std::nullopt };
 }
 
 std::pair<QString, JsOptError> unwrapString(const QJSValue &raw, bool nonEmpty) noexcept

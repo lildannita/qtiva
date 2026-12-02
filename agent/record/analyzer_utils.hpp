@@ -10,6 +10,7 @@
 #include <QPointF>
 #include <QQuickItem>
 #include <QString>
+#include <QStringList>
 #include <QTouchEvent>
 #include <QVariant>
 #include <QWidget>
@@ -221,15 +222,11 @@ std::optional<Qt::MouseButton> mouseButtonFromString(const QString &s) noexcept;
 QString changeTypeToString(common::ChangeType) noexcept;
 std::optional<common::ChangeType> changeTypeFromString(const QString &s) noexcept;
 
-/// Portable key sequence ("Return", "Ctrl+S", "Shift+A") for a key press.
-/// Empty for presses that carry no key of their own (bare modifiers and
-/// lock keys, unknown keys) and for keys Qt has no name for - those are
-/// not recorded.
-inline QString keyToString(int key, Qt::KeyboardModifiers modifiers) noexcept
+/// A bare modifier or lock key: it neither types a character nor is
+/// recorded as a key of its own.
+inline bool isModifierOrLockKey(int key) noexcept
 {
     switch (key) {
-    case 0:
-    case Qt::Key_unknown:
     case Qt::Key_Shift:
     case Qt::Key_Control:
     case Qt::Key_Meta:
@@ -238,9 +235,20 @@ inline QString keyToString(int key, Qt::KeyboardModifiers modifiers) noexcept
     case Qt::Key_CapsLock:
     case Qt::Key_NumLock:
     case Qt::Key_ScrollLock:
-        return {};
+        return true;
     default:
-        break;
+        return false;
+    }
+}
+
+/// Portable key sequence ("Return", "Ctrl+S", "Shift+A") for a key press.
+/// Empty for presses that carry no key of their own (bare modifiers and
+/// lock keys, unknown keys) and for keys Qt has no name for - those are
+/// not recorded.
+inline QString keyToString(int key, Qt::KeyboardModifiers modifiers) noexcept
+{
+    if (key == 0 || key == Qt::Key_unknown || isModifierOrLockKey(key)) {
+        return {};
     }
     const Qt::KeyboardModifiers recorded
         = Qt::ShiftModifier | Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier;
@@ -256,6 +264,26 @@ inline QString keyToString(int key, Qt::KeyboardModifiers modifiers) noexcept
         }
     }
     return sequence;
+}
+
+/// Portable names of the modifiers held during a mouse action ("Ctrl+Shift"),
+/// in the order keyToString() writes them. Empty when none is held.
+inline QString modifiersToString(Qt::KeyboardModifiers modifiers) noexcept
+{
+    QStringList names;
+    if (modifiers & Qt::MetaModifier) {
+        names.push_back(QStringLiteral("Meta"));
+    }
+    if (modifiers & Qt::ControlModifier) {
+        names.push_back(QStringLiteral("Ctrl"));
+    }
+    if (modifiers & Qt::AltModifier) {
+        names.push_back(QStringLiteral("Alt"));
+    }
+    if (modifiers & Qt::ShiftModifier) {
+        names.push_back(QStringLiteral("Shift"));
+    }
+    return names.join(QLatin1Char('+'));
 }
 
 // ============================================================================

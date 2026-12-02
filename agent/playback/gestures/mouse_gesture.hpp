@@ -30,15 +30,18 @@ namespace qtiva::agent::playback::gestures {
 // thread: a target destroyed in between is reported as ObjectNotFound.
 
 ActionOutcome mouseClick(GuiBridge *bridge, const LiveTarget &object, Qt::MouseButton button,
-                         std::optional<QPoint> localPos, int timeoutMs) noexcept;
+                         Qt::KeyboardModifiers modifiers, std::optional<QPoint> localPos,
+                         int timeoutMs) noexcept;
 ActionOutcome mouseDblClick(GuiBridge *bridge, const LiveTarget &object, Qt::MouseButton button,
-                            std::optional<QPoint> localPos, int timeoutMs) noexcept;
+                            Qt::KeyboardModifiers modifiers, std::optional<QPoint> localPos,
+                            int timeoutMs) noexcept;
 // Press on target, release outside it (used by buttonPress/mouseAreaPress - Qt cancels the click if
 // release lands outside the pressed widget's hit-area).
 ActionOutcome mousePressReleaseOutside(GuiBridge *bridge, const LiveTarget &object,
-                                       Qt::MouseButton button, std::optional<QPoint> localPos,
-                                       int timeoutMs) noexcept;
+                                       Qt::MouseButton button, Qt::KeyboardModifiers modifiers,
+                                       std::optional<QPoint> localPos, int timeoutMs) noexcept;
 
 ActionOutcome wheelEvent(GuiBridge *bridge, const LiveTarget &object, QPoint pixelDelta,
-                         QPoint angleDelta, std::optional<QPoint> localPos, int timeoutMs) noexcept;
+                         QPoint angleDelta, Qt::KeyboardModifiers modifiers,
+                         std::optional<QPoint> localPos, int timeoutMs) noexcept;
 } // namespace qtiva::agent::playback::gestures

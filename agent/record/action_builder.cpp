@@ -46,6 +46,30 @@ bool isDblClick(const QEvent *event) noexcept
 {
     return event != nullptr && event->type() == QEvent::MouseButtonDblClick;
 }
+
+// Written only when a modifier is held, so a plain click keeps its short form
+void setModifiers(QJsonObject &action, Qt::KeyboardModifiers modifiers) noexcept
+{
+    const auto names = qtiva::agent::record::utils::modifiersToString(modifiers);
+    if (!names.isEmpty()) {
+        setParam(action, QLatin1String("modifiers"), names);
+    }
+}
+
+Qt::KeyboardModifiers mouseModifiers(const QEvent *event) noexcept
+{
+    if (event == nullptr) {
+        return Qt::NoModifier;
+    }
+    switch (event->type()) {
+    case QEvent::MouseButtonPress:
+    case QEvent::MouseButtonRelease:
+    case QEvent::MouseButtonDblClick:
+        return static_cast<const QMouseEvent *>(event)->modifiers();
+    default:
+        return Qt::NoModifier;
+    }
+}
 } // namespace
 
 namespace qtiva::agent::record::builder {
@@ -75,6 +99,7 @@ QJsonObject mouseClick(const QObject *target, const QMouseEvent *event,
     setParam(action, QLatin1String("button"), utils::mouseButtonToString(event->button()));
     setParam(action, QLatin1String("x"), local.x());
     setParam(action, QLatin1String("y"), local.y());
+    setModifiers(action, event->modifiers());
     return action;
 }
 
@@ -119,6 +144,7 @@ QJsonObject buttonClick(const QObject *target, const QEvent *event, bool isRelea
     }
 
     auto action = makeShell(name, target);
+    setModifiers(action, mouseModifiers(event));
     if (!buttonText.isEmpty()) {
         markHint(action, buttonText);
     }
@@ -138,7 +164,9 @@ QJsonObject mouseAreaClick(const QObject *target, const QEvent *event,
     else {
         name = QStringLiteral("mouseAreaClick");
     }
-    return makeShell(name, target);
+    auto action = makeShell(name, target);
+    setModifiers(action, mouseModifiers(event));
+    return action;
 }
 
 QJsonObject checkButton(const QObject *target, bool isChecked, const QString &buttonText) noexcept
@@ -351,8 +379,8 @@ QJsonObject closeDialog(const QObject *target) noexcept
 // Wheel
 // ---------------------------------------------------------------------------
 
-QJsonObject wheelEvent(const QObject *target, int pixelDx, int pixelDy, int angleDx,
-                       int angleDy) noexcept
+QJsonObject wheelEvent(const QObject *target, int pixelDx, int pixelDy, int angleDx, int angleDy,
+                       Qt::KeyboardModifiers modifiers) noexcept
 {
     auto action = makeShell(QStringLiteral("wheelEvent"), target);
     setParam(action, QLatin1String("dx"), pixelDx);
@@ -361,6 +389,7 @@ QJsonObject wheelEvent(const QObject *target, int pixelDx, int pixelDy, int angl
         setParam(action, QLatin1String("angleDx"), angleDx);
         setParam(action, QLatin1String("angleDy"), angleDy);
     }
+    setModifiers(action, modifiers);
     return action;
 }
 

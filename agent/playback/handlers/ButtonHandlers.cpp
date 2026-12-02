@@ -25,8 +25,8 @@ bool ButtonClickHandler::isReady(QObject *target, ActionOutcome *outcome) const 
 }
 ActionOutcome ButtonClickHandler::perform(const ActionContext &ctx) noexcept
 {
-    return gestures::mouseClick(ctx.guiBridge, *ctx.target, Qt::LeftButton, std::nullopt,
-                                ctx.remainingMs());
+    return gestures::mouseClick(ctx.guiBridge, *ctx.target, Qt::LeftButton, ctx.modifiers(),
+                                std::nullopt, ctx.remainingMs());
 }
 
 // ---------------------------------------------------------------------------
@@ -38,8 +38,8 @@ bool ButtonDblClickHandler::isReady(QObject *target, ActionOutcome *outcome) con
 }
 ActionOutcome ButtonDblClickHandler::perform(const ActionContext &ctx) noexcept
 {
-    return gestures::mouseDblClick(ctx.guiBridge, *ctx.target, Qt::LeftButton, std::nullopt,
-                                   ctx.remainingMs());
+    return gestures::mouseDblClick(ctx.guiBridge, *ctx.target, Qt::LeftButton, ctx.modifiers(),
+                                   std::nullopt, ctx.remainingMs());
 }
 
 // ---------------------------------------------------------------------------
@@ -53,7 +53,7 @@ ActionOutcome ButtonPressHandler::perform(const ActionContext &ctx) noexcept
 {
     // press-on-target + release-outside
     return gestures::mousePressReleaseOutside(ctx.guiBridge, *ctx.target, Qt::LeftButton,
-                                              std::nullopt, ctx.remainingMs());
+                                              ctx.modifiers(), std::nullopt, ctx.remainingMs());
 }
 
 // ---------------------------------------------------------------------------
@@ -109,8 +109,8 @@ ActionOutcome CheckButtonHandler::perform(const ActionContext &ctx) noexcept
         return {};
     }
 
-    return gestures::mouseClick(ctx.guiBridge, *ctx.target, Qt::LeftButton, std::nullopt,
-                                ctx.remainingMs());
+    return gestures::mouseClick(ctx.guiBridge, *ctx.target, Qt::LeftButton, Qt::NoModifier,
+                                std::nullopt, ctx.remainingMs());
 }
 
 // ---------------------------------------------------------------------------

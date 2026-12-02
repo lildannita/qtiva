@@ -10,12 +10,58 @@
 
 namespace qtiva::playback {
 namespace {
+    // A mouse action takes an optional modifiers string ("Ctrl+Shift") after
+    // its other arguments, any of which may be left out: the last passed
+    // argument is the modifiers if it is a string. Returns the arguments with
+    // that one taken out.
+    std::pair<QJSValueList, JsOptError> takeModifiers(QJSValueList args, QJsonObject &out) noexcept
+    {
+        for (auto i = args.size(); i-- > 0;) {
+            const auto &arg = args.at(i);
+            if (!argPassed(arg)) {
+                continue;
+            }
+            if (arg.isString()) {
+                auto unwrapRes = unwrapModifiers(arg);
+                if (unwrapRes.second.has_value()) {
+                    return { {}, std::move(unwrapRes.second) };
+                }
+                out.insert(QLatin1String(ipc::playback::key::kModifiers), unwrapRes.first);
+                args[i] = QJSValue();
+            }
+            break;
+        }
+        return { std::move(args), std::nullopt };
+    }
+
+    // For actions whose only argument is the modifiers string
+    JsOptError buildModifiersParams(const QJSValueList &args, QJsonObject &out) noexcept
+    {
+        Q_ASSERT(args.size() == 1);
+        auto takeRes = takeModifiers(args, out);
+        if (takeRes.second.has_value()) {
+            return takeRes.second;
+        }
+        if (argPassed(takeRes.first.at(0))) {
+            return getApiUsageError();
+        }
+        return std::nullopt;
+    }
+
     JsOptError buildMouseClickParams(const QJSValueList &args, QJsonObject &out) noexcept
     {
-        Q_ASSERT(args.size() == 3);
-        const auto &button = args.at(0);
-        const auto &x = args.at(1);
-        const auto &y = args.at(2);
+        Q_ASSERT(args.size() == 4);
+        auto takeRes = takeModifiers(args, out);
+        if (takeRes.second.has_value()) {
+            return takeRes.second;
+        }
+        const auto &button = takeRes.first.at(0);
+        const auto &x = takeRes.first.at(1);
+        const auto &y = takeRes.first.at(2);
+        // The last slot holds nothing but the modifiers
+        if (argPassed(takeRes.first.at(3))) {
+            return getApiUsageError();
+        }
 
         int buttonValue = Qt::LeftButton;
         if (argPassed(button)) {
@@ -238,7 +284,7 @@ QJSValue JsBridge::waitForCreation(const QJSValue &target, const QJSValue &timeo
     return ActionRunner::run(runner_, spec, target, {}, timeout, {}, {});
 }
 
-void JsBridge::buttonClick(const QJSValue &target) noexcept
+void JsBridge::buttonClick(const QJSValue &target, const QJSValue &modifiers) noexcept
 {
     static const CallSpec spec{
         ipc::playback::Command::ButtonClick,
@@ -246,10 +292,11 @@ void JsBridge::buttonClick(const QJSValue &target) noexcept
         TimeoutPolicy::NotAccepted,
         ResultShape::None,
     };
-    ActionRunner::run(runner_, spec, target, {}, QJSValue(), {}, {});
+    static const ParamsBuilder buildParams = &buildModifiersParams;
+    ActionRunner::run(runner_, spec, target, { modifiers }, QJSValue(), buildParams, {});
 }
 
-void JsBridge::buttonDblClick(const QJSValue &target) noexcept
+void JsBridge::buttonDblClick(const QJSValue &target, const QJSValue &modifiers) noexcept
 {
     static const CallSpec spec{
         ipc::playback::Command::ButtonDblClick,
@@ -257,10 +304,11 @@ void JsBridge::buttonDblClick(const QJSValue &target) noexcept
         TimeoutPolicy::NotAccepted,
         ResultShape::None,
     };
-    ActionRunner::run(runner_, spec, target, {}, QJSValue(), {}, {});
+    static const ParamsBuilder buildParams = &buildModifiersParams;
+    ActionRunner::run(runner_, spec, target, { modifiers }, QJSValue(), buildParams, {});
 }
 
-void JsBridge::buttonPress(const QJSValue &target) noexcept
+void JsBridge::buttonPress(const QJSValue &target, const QJSValue &modifiers) noexcept
 {
     static const CallSpec spec{
         ipc::playback::Command::ButtonPress,
@@ -268,7 +316,8 @@ void JsBridge::buttonPress(const QJSValue &target) noexcept
         TimeoutPolicy::NotAccepted,
         ResultShape::None,
     };
-    ActionRunner::run(runner_, spec, target, {}, QJSValue(), {}, {});
+    static const ParamsBuilder buildParams = &buildModifiersParams;
+    ActionRunner::run(runner_, spec, target, { modifiers }, QJSValue(), buildParams, {});
 }
 
 void JsBridge::checkButton(const QJSValue &target, const QJSValue &checked) noexcept
@@ -293,7 +342,7 @@ void JsBridge::checkButton(const QJSValue &target, const QJSValue &checked) noex
 }
 
 void JsBridge::mouseClick(const QJSValue &target, const QJSValue &button, const QJSValue &x,
-                          const QJSValue &y) noexcept
+                          const QJSValue &y, const QJSValue &modifiers) noexcept
 {
     static const CallSpec spec{
         ipc::playback::Command::MouseClick,
@@ -302,11 +351,12 @@ void JsBridge::mouseClick(const QJSValue &target, const QJSValue &button, const 
         ResultShape::None,
     };
     static const ParamsBuilder buildParams = &buildMouseClickParams;
-    ActionRunner::run(runner_, spec, target, { button, x, y }, QJSValue(), buildParams, {});
+    ActionRunner::run(runner_, spec, target, { button, x, y, modifiers }, QJSValue(), buildParams,
+                      {});
 }
 
 void JsBridge::mouseDblClick(const QJSValue &target, const QJSValue &button, const QJSValue &x,
-                             const QJSValue &y) noexcept
+                             const QJSValue &y, const QJSValue &modifiers) noexcept
 {
     static const CallSpec spec{
         ipc::playback::Command::MouseDblClick,
@@ -315,10 +365,11 @@ void JsBridge::mouseDblClick(const QJSValue &target, const QJSValue &button, con
         ResultShape::None,
     };
     static const ParamsBuilder buildParams = &buildMouseClickParams;
-    ActionRunner::run(runner_, spec, target, { button, x, y }, QJSValue(), buildParams, {});
+    ActionRunner::run(runner_, spec, target, { button, x, y, modifiers }, QJSValue(), buildParams,
+                      {});
 }
 
-void JsBridge::mouseAreaClick(const QJSValue &target) noexcept
+void JsBridge::mouseAreaClick(const QJSValue &target, const QJSValue &modifiers) noexcept
 {
     static const CallSpec spec{
         ipc::playback::Command::MouseAreaClick,
@@ -326,10 +377,11 @@ void JsBridge::mouseAreaClick(const QJSValue &target) noexcept
         TimeoutPolicy::NotAccepted,
         ResultShape::None,
     };
-    ActionRunner::run(runner_, spec, target, {}, QJSValue(), {}, {});
+    static const ParamsBuilder buildParams = &buildModifiersParams;
+    ActionRunner::run(runner_, spec, target, { modifiers }, QJSValue(), buildParams, {});
 }
 
-void JsBridge::mouseAreaDblClick(const QJSValue &target) noexcept
+void JsBridge::mouseAreaDblClick(const QJSValue &target, const QJSValue &modifiers) noexcept
 {
     static const CallSpec spec{
         ipc::playback::Command::MouseAreaDblClick,
@@ -337,10 +389,11 @@ void JsBridge::mouseAreaDblClick(const QJSValue &target) noexcept
         TimeoutPolicy::NotAccepted,
         ResultShape::None,
     };
-    ActionRunner::run(runner_, spec, target, {}, QJSValue(), {}, {});
+    static const ParamsBuilder buildParams = &buildModifiersParams;
+    ActionRunner::run(runner_, spec, target, { modifiers }, QJSValue(), buildParams, {});
 }
 
-void JsBridge::mouseAreaPress(const QJSValue &target) noexcept
+void JsBridge::mouseAreaPress(const QJSValue &target, const QJSValue &modifiers) noexcept
 {
     static const CallSpec spec{
         ipc::playback::Command::MouseAreaPress,
@@ -348,7 +401,8 @@ void JsBridge::mouseAreaPress(const QJSValue &target) noexcept
         TimeoutPolicy::NotAccepted,
         ResultShape::None,
     };
-    ActionRunner::run(runner_, spec, target, {}, QJSValue(), {}, {});
+    static const ParamsBuilder buildParams = &buildModifiersParams;
+    ActionRunner::run(runner_, spec, target, { modifiers }, QJSValue(), buildParams, {});
 }
 
 void JsBridge::touchClick(const QJSValue &target, const QJSValue &x, const QJSValue &y) noexcept
@@ -644,7 +698,8 @@ void JsBridge::setDelayProgress(const QJSValue &target, const QJSValue &progress
 }
 
 void JsBridge::wheelEvent(const QJSValue &target, const QJSValue &deltaX, const QJSValue &deltaY,
-                          const QJSValue &angleDeltaX, const QJSValue &angleDeltaY) noexcept
+                          const QJSValue &angleDeltaX, const QJSValue &angleDeltaY,
+                          const QJSValue &modifiers) noexcept
 {
     static const CallSpec spec{
         ipc::playback::Command::WheelEvent,
@@ -654,11 +709,19 @@ void JsBridge::wheelEvent(const QJSValue &target, const QJSValue &deltaX, const 
     };
     static const ParamsBuilder buildParams
         = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
-        Q_ASSERT(args.size() == 4);
-        const auto &deltaX = args.at(0);
-        const auto &deltaY = args.at(1);
-        const auto &angleDeltaX = args.at(2);
-        const auto &angleDeltaY = args.at(3);
+        Q_ASSERT(args.size() == 5);
+        auto takeRes = takeModifiers(args, out);
+        if (takeRes.second.has_value()) {
+            return takeRes.second;
+        }
+        const auto &deltaX = takeRes.first.at(0);
+        const auto &deltaY = takeRes.first.at(1);
+        const auto &angleDeltaX = takeRes.first.at(2);
+        const auto &angleDeltaY = takeRes.first.at(3);
+        // The last slot holds nothing but the modifiers
+        if (argPassed(takeRes.first.at(4))) {
+            return getApiUsageError();
+        }
         // Pixel deltas are required integers. Passing 0 is fine, that's
         // how a script targets a single axis. NaN / strings / undefined
         // are not - this catches typos and missing args.
@@ -678,8 +741,9 @@ void JsBridge::wheelEvent(const QJSValue &target, const QJSValue &deltaX, const 
                    anglePassed ? angleDeltaY.toInt() : 0);
         return std::nullopt;
     };
-    ActionRunner::run(runner_, spec, target, { deltaX, deltaY, angleDeltaX, angleDeltaY },
-                      QJSValue(), buildParams, {});
+    ActionRunner::run(runner_, spec, target,
+                      { deltaX, deltaY, angleDeltaX, angleDeltaY, modifiers }, QJSValue(),
+                      buildParams, {});
 }
 
 void JsBridge::selectItem(const QJSValue &target, const QJSValue &arg1,

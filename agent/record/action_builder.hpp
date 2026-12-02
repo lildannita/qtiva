@@ -2,6 +2,7 @@
 
 #include <QJsonObject>
 #include <QString>
+#include <Qt>
 #include <optional>
 
 #include "common/change_type.hpp"
@@ -83,8 +84,8 @@ QJsonObject closeDialog(const QObject *target) noexcept;
 // ---------------------------------------------------------------------------
 // Wheel
 // ---------------------------------------------------------------------------
-QJsonObject wheelEvent(const QObject *target, int pixelDx, int pixelDy, int angleDx,
-                       int angleDy) noexcept;
+QJsonObject wheelEvent(const QObject *target, int pixelDx, int pixelDy, int angleDx, int angleDy,
+                       Qt::KeyboardModifiers modifiers) noexcept;
 
 // ---------------------------------------------------------------------------
 // Modifier

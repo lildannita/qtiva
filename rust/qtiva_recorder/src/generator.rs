@@ -421,6 +421,7 @@ fn render_action(
             args.push(JsArg::Number(
                 get_required_number(params, &action.action, "y")?.clone(),
             ));
+            push_modifiers_arg(&mut args, params, &action.action)?;
             true
         }
         "touchClick" | "touchDblClick" => {
@@ -433,7 +434,11 @@ fn render_action(
             true
         }
         "buttonPress" | "buttonClick" | "buttonDblClick" | "mouseAreaPress" | "mouseAreaClick"
-        | "mouseAreaDblClick" | "clearSelection" | "closeWindow" | "closeDialog" => true,
+        | "mouseAreaDblClick" => {
+            push_modifiers_arg(&mut args, params, &action.action)?;
+            true
+        }
+        "clearSelection" | "closeWindow" | "closeDialog" => true,
         "checkButton" => {
             args.push(JsArg::Bool(get_required_bool(
                 params,
@@ -552,6 +557,7 @@ fn render_action(
                     get_required_number(params, &action.action, "angleDy")?.clone(),
                 ));
             }
+            push_modifiers_arg(&mut args, params, &action.action)?;
             true
         }
         other => {
@@ -576,6 +582,19 @@ fn render_action(
         commented,
         cycle_safe,
     })
+}
+
+/// Modifiers held during a mouse action ("Ctrl+Shift"). Always the last argument, so a call
+/// without them keeps its short form.
+fn push_modifiers_arg(
+    args: &mut Vec<JsArg>,
+    params: &Map<String, Value>,
+    action: &str,
+) -> Result<(), RecordError> {
+    if let Some(modifiers) = get_optional_string(params, action, "modifiers")? {
+        args.push(JsArg::String(modifiers));
+    }
+    Ok(())
 }
 
 fn push_text_index_args(
@@ -1288,6 +1307,38 @@ mod tests {
             render_script_with_mappings(&data, &make_options(dir.path().to_path_buf(), false))
                 .unwrap();
         assert!(text.contains("mouseClick(\"Login\", MouseButton.LeftButton, 10, 20);"));
+    }
+
+    #[test]
+    fn modifiers_render_as_last_argument() {
+        let mut data = RecordData::new();
+        data.add_event(EventType::Launch, "main", "app", "linux");
+        data.add_action(
+            "main",
+            "mouseClick",
+            "Main/Canvas",
+            r#"{"target_hint":"Canvas","button":"LeftButton","x":10,"y":20,"modifiers":"Ctrl+Shift"}"#,
+        );
+        data.add_action(
+            "main",
+            "wheelEvent",
+            "Main/Canvas",
+            r#"{"target_hint":"Canvas","dx":0,"dy":0,"angleDx":0,"angleDy":-120,"modifiers":"Ctrl"}"#,
+        );
+        data.add_action(
+            "main",
+            "buttonClick",
+            "Main/Button",
+            r#"{"target_hint":"Login","modifiers":"Shift"}"#,
+        );
+        let dir = tempdir().unwrap();
+        let (text, _) =
+            render_script_with_mappings(&data, &make_options(dir.path().to_path_buf(), false))
+                .unwrap();
+        assert!(text
+            .contains("mouseClick(\"Canvas\", MouseButton.LeftButton, 10, 20, \"Ctrl+Shift\");"));
+        assert!(text.contains("wheelEvent(\"Canvas\", 0, 0, 0, -120, \"Ctrl\");"));
+        assert!(text.contains("buttonClick(\"Login\", \"Shift\");"));
     }
 
     #[test]

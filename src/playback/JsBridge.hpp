@@ -29,19 +29,25 @@ public:
                                  const QJSValue &timeout = QJSValue()) noexcept;
     Q_INVOKABLE QJSValue waitForCreation(const QJSValue &target,
                                          const QJSValue &timeout = QJSValue()) noexcept;
-    Q_INVOKABLE void buttonClick(const QJSValue &target) noexcept;
-    Q_INVOKABLE void buttonDblClick(const QJSValue &target) noexcept;
-    Q_INVOKABLE void buttonPress(const QJSValue &target) noexcept;
+    Q_INVOKABLE void buttonClick(const QJSValue &target,
+                                 const QJSValue &modifiers = QJSValue()) noexcept;
+    Q_INVOKABLE void buttonDblClick(const QJSValue &target,
+                                    const QJSValue &modifiers = QJSValue()) noexcept;
+    Q_INVOKABLE void buttonPress(const QJSValue &target,
+                                 const QJSValue &modifiers = QJSValue()) noexcept;
     Q_INVOKABLE void checkButton(const QJSValue &target, const QJSValue &checked) noexcept;
     Q_INVOKABLE void mouseClick(const QJSValue &target, const QJSValue &button = QJSValue(),
-                                const QJSValue &x = QJSValue(),
-                                const QJSValue &y = QJSValue()) noexcept;
+                                const QJSValue &x = QJSValue(), const QJSValue &y = QJSValue(),
+                                const QJSValue &modifiers = QJSValue()) noexcept;
     Q_INVOKABLE void mouseDblClick(const QJSValue &target, const QJSValue &button = QJSValue(),
-                                   const QJSValue &x = QJSValue(),
-                                   const QJSValue &y = QJSValue()) noexcept;
-    Q_INVOKABLE void mouseAreaClick(const QJSValue &target) noexcept;
-    Q_INVOKABLE void mouseAreaDblClick(const QJSValue &target) noexcept;
-    Q_INVOKABLE void mouseAreaPress(const QJSValue &target) noexcept;
+                                   const QJSValue &x = QJSValue(), const QJSValue &y = QJSValue(),
+                                   const QJSValue &modifiers = QJSValue()) noexcept;
+    Q_INVOKABLE void mouseAreaClick(const QJSValue &target,
+                                    const QJSValue &modifiers = QJSValue()) noexcept;
+    Q_INVOKABLE void mouseAreaDblClick(const QJSValue &target,
+                                       const QJSValue &modifiers = QJSValue()) noexcept;
+    Q_INVOKABLE void mouseAreaPress(const QJSValue &target,
+                                    const QJSValue &modifiers = QJSValue()) noexcept;
     Q_INVOKABLE void touchClick(const QJSValue &target, const QJSValue &x = QJSValue(),
                                 const QJSValue &y = QJSValue()) noexcept;
     Q_INVOKABLE void touchDblClick(const QJSValue &target, const QJSValue &x = QJSValue(),
@@ -62,7 +68,8 @@ public:
     Q_INVOKABLE void setDelayProgress(const QJSValue &target, const QJSValue &progress) noexcept;
     Q_INVOKABLE void wheelEvent(const QJSValue &target, const QJSValue &deltaX,
                                 const QJSValue &deltaY, const QJSValue &angleDeltaX = QJSValue(),
-                                const QJSValue &angleDeltaY = QJSValue()) noexcept;
+                                const QJSValue &angleDeltaY = QJSValue(),
+                                const QJSValue &modifiers = QJSValue()) noexcept;
     Q_INVOKABLE void selectItem(const QJSValue &target, const QJSValue &arg1,
                                 const QJSValue &arg2 = QJSValue()) noexcept;
     Q_INVOKABLE void selectTabItem(const QJSValue &target, const QJSValue &arg1,

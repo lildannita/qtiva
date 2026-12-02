@@ -21,10 +21,13 @@ void WheelAggregator::accumulate(QObject *target, const QWheelEvent *event) noex
     if (target == nullptr || event == nullptr) {
         return;
     }
-    if (target_ != nullptr && target_ != target) {
+    // A wheel turn with another modifier held is another action (Ctrl+wheel
+    // zooms where a plain turn scrolls)
+    if (target_ != nullptr && (target_ != target || modifiers_ != event->modifiers())) {
         flush();
     }
     target_ = target;
+    modifiers_ = event->modifiers();
 
     const auto pixel = event->pixelDelta();
     const auto angle = event->angleDelta();
@@ -45,7 +48,8 @@ void WheelAggregator::flush() noexcept
     timer_.stop();
 
     if (pixelDx_ != 0 || pixelDy_ != 0 || angleDx_ != 0 || angleDy_ != 0) {
-        auto action = builder::wheelEvent(target_.data(), pixelDx_, pixelDy_, angleDx_, angleDy_);
+        auto action = builder::wheelEvent(target_.data(), pixelDx_, pixelDy_, angleDx_, angleDy_,
+                                          modifiers_);
         emit actionReady(action);
     }
     reset();

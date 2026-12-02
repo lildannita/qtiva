@@ -17,8 +17,13 @@ enum class MouseOperation {
 
 using namespace qtiva::agent::playback;
 
+// Modifiers travel inside the mouse events only, no key press is sent for
+// them. TODO: QtTest delivers widget events straight to the widget, so an AUT
+// that reads QGuiApplication::keyboardModifiers() instead of the event does
+// not see them there (QtQuick windows go through the platform layer and do).
 void runMouseOperation(const MouseOperation op, QObject *object, Qt::MouseButton button,
-                       std::optional<QPoint> localPos, ActionOutcome &inner) noexcept
+                       Qt::KeyboardModifiers modifiers, std::optional<QPoint> localPos,
+                       ActionOutcome &inner) noexcept
 {
     auto resolution = gestures::resolveGestureTarget(object, localPos);
     if (!resolution.ok()) {
@@ -32,21 +37,21 @@ void runMouseOperation(const MouseOperation op, QObject *object, Qt::MouseButton
     case MouseOperation::Click:
         if (target.isWidgetValid()) {
             // delay=-1 uses QTest's default which is appropriately short
-            QTest::mouseClick(target.widget.data(), button, Qt::NoModifier, target.localPos, -1);
+            QTest::mouseClick(target.widget.data(), button, modifiers, target.localPos, -1);
             return;
         }
         else if (target.isWindowValid()) {
-            QTest::mouseClick(target.window.data(), button, Qt::NoModifier, target.localPos, -1);
+            QTest::mouseClick(target.window.data(), button, modifiers, target.localPos, -1);
             return;
         }
         break;
     case MouseOperation::DblClick:
         if (target.isWidgetValid()) {
-            QTest::mouseDClick(target.widget.data(), button, Qt::NoModifier, target.localPos, -1);
+            QTest::mouseDClick(target.widget.data(), button, modifiers, target.localPos, -1);
             return;
         }
         else if (target.isWindowValid()) {
-            QTest::mouseDClick(target.window.data(), button, Qt::NoModifier, target.localPos, -1);
+            QTest::mouseDClick(target.window.data(), button, modifiers, target.localPos, -1);
             return;
         }
         break;
@@ -54,15 +59,15 @@ void runMouseOperation(const MouseOperation op, QObject *object, Qt::MouseButton
         const QPoint outsidePos(target.localPos.x() + target.size.width() + 32,
                                 target.localPos.y() + target.size.height() + 32);
         if (target.isWidgetValid()) {
-            QTest::mousePress(target.widget.data(), button, Qt::NoModifier, target.localPos, -1);
+            QTest::mousePress(target.widget.data(), button, modifiers, target.localPos, -1);
             QTest::mouseMove(target.widget.data(), outsidePos, -1);
-            QTest::mouseRelease(target.widget.data(), button, Qt::NoModifier, outsidePos, -1);
+            QTest::mouseRelease(target.widget.data(), button, modifiers, outsidePos, -1);
             return;
         }
         else if (target.isWindowValid()) {
-            QTest::mousePress(target.window.data(), button, Qt::NoModifier, target.localPos, -1);
+            QTest::mousePress(target.window.data(), button, modifiers, target.localPos, -1);
             QTest::mouseMove(target.window.data(), outsidePos, -1);
-            QTest::mouseRelease(target.window.data(), button, Qt::NoModifier, outsidePos, -1);
+            QTest::mouseRelease(target.window.data(), button, modifiers, outsidePos, -1);
             return;
         }
         break;
@@ -77,39 +82,45 @@ void runMouseOperation(const MouseOperation op, QObject *object, Qt::MouseButton
 
 namespace qtiva::agent::playback::gestures {
 ActionOutcome mouseClick(GuiBridge *bridge, const LiveTarget &object, Qt::MouseButton button,
-                         std::optional<QPoint> localPos, int timeoutMs) noexcept
-{
-    return ActionOutcome::dispatch(
-        bridge, timeoutMs, [object, button, localPos](ActionOutcome &inner) {
-            runMouseOperation(MouseOperation::Click, object.get(), button, localPos, inner);
-        });
-}
-
-ActionOutcome mouseDblClick(GuiBridge *bridge, const LiveTarget &object, Qt::MouseButton button,
-                            std::optional<QPoint> localPos, int timeoutMs) noexcept
-{
-    return ActionOutcome::dispatch(
-        bridge, timeoutMs, [object, button, localPos](ActionOutcome &inner) {
-            runMouseOperation(MouseOperation::DblClick, object.get(), button, localPos, inner);
-        });
-}
-
-ActionOutcome mousePressReleaseOutside(GuiBridge *bridge, const LiveTarget &object,
-                                       Qt::MouseButton button, std::optional<QPoint> localPos,
-                                       int timeoutMs) noexcept
+                         Qt::KeyboardModifiers modifiers, std::optional<QPoint> localPos,
+                         int timeoutMs) noexcept
 {
     return ActionOutcome::dispatch(bridge, timeoutMs,
-                                   [object, button, localPos](ActionOutcome &inner) {
-                                       runMouseOperation(MouseOperation::CancelledClick,
-                                                         object.get(), button, localPos, inner);
+                                   [object, button, modifiers, localPos](ActionOutcome &inner) {
+                                       runMouseOperation(MouseOperation::Click, object.get(),
+                                                         button, modifiers, localPos, inner);
                                    });
 }
 
-ActionOutcome wheelEvent(GuiBridge *bridge, const LiveTarget &object, QPoint pixelDelta,
-                         QPoint angleDelta, std::optional<QPoint> localPos, int timeoutMs) noexcept
+ActionOutcome mouseDblClick(GuiBridge *bridge, const LiveTarget &object, Qt::MouseButton button,
+                            Qt::KeyboardModifiers modifiers, std::optional<QPoint> localPos,
+                            int timeoutMs) noexcept
+{
+    return ActionOutcome::dispatch(bridge, timeoutMs,
+                                   [object, button, modifiers, localPos](ActionOutcome &inner) {
+                                       runMouseOperation(MouseOperation::DblClick, object.get(),
+                                                         button, modifiers, localPos, inner);
+                                   });
+}
+
+ActionOutcome mousePressReleaseOutside(GuiBridge *bridge, const LiveTarget &object,
+                                       Qt::MouseButton button, Qt::KeyboardModifiers modifiers,
+                                       std::optional<QPoint> localPos, int timeoutMs) noexcept
 {
     return ActionOutcome::dispatch(
-        bridge, timeoutMs, [object, pixelDelta, angleDelta, localPos](ActionOutcome &inner) {
+        bridge, timeoutMs, [object, button, modifiers, localPos](ActionOutcome &inner) {
+            runMouseOperation(MouseOperation::CancelledClick, object.get(), button, modifiers,
+                              localPos, inner);
+        });
+}
+
+ActionOutcome wheelEvent(GuiBridge *bridge, const LiveTarget &object, QPoint pixelDelta,
+                         QPoint angleDelta, Qt::KeyboardModifiers modifiers,
+                         std::optional<QPoint> localPos, int timeoutMs) noexcept
+{
+    return ActionOutcome::dispatch(
+        bridge, timeoutMs,
+        [object, pixelDelta, angleDelta, modifiers, localPos](ActionOutcome &inner) {
             // QtTest has no wheel helper. We post a QWheelEvent directly to
             // the receiving QWidget / QWindow.
             auto resolution = resolveGestureTarget(object.get(), localPos);
@@ -136,12 +147,11 @@ ActionOutcome wheelEvent(GuiBridge *bridge, const LiveTarget &object, QPoint pix
             }
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-            QWheelEvent event(posF, globalPosF, pixelDelta, angleDelta, Qt::NoButton,
-                              Qt::NoModifier, Qt::NoScrollPhase, /*inverted=*/false,
-                              Qt::MouseEventNotSynthesized);
+            QWheelEvent event(posF, globalPosF, pixelDelta, angleDelta, Qt::NoButton, modifiers,
+                              Qt::NoScrollPhase, /*inverted=*/false, Qt::MouseEventNotSynthesized);
 #else
             QWheelEvent event(posF, globalPosF, pixelDelta, angleDelta,
-                              /*qt4Delta=*/0, Qt::Vertical, Qt::NoButton, Qt::NoModifier,
+                              /*qt4Delta=*/0, Qt::Vertical, Qt::NoButton, modifiers,
                               Qt::NoScrollPhase, Qt::MouseEventNotSynthesized);
 #endif
 
