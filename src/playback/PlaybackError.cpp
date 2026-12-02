@@ -3,7 +3,7 @@
 #include <QCoreApplication>
 
 namespace qtiva::playback {
-QString formatPlaybackError(ipc::playback::Error code, const ErrorFormatContext &ctx,
+static QString formatByCode(ipc::playback::Error code, const ErrorFormatContext &ctx,
                             const ErrorDetails &details)
 {
     const auto commandToken = QString::fromLatin1(ipc::playback::commandName(ctx.command));
@@ -76,5 +76,17 @@ QString formatPlaybackError(ipc::playback::Error code, const ErrorFormatContext 
     }
     }
     Q_UNREACHABLE();
+}
+
+QString formatPlaybackError(ipc::playback::Error code, const ErrorFormatContext &ctx,
+                            const ErrorDetails &details)
+{
+    auto message = formatByCode(code, ctx, details);
+    // The agent's diagnostic is English and not localised, but it is often the
+    // actual reason ("index 5 is out of range [0, 3)"), so it is kept
+    if (!message.isEmpty() && !details.diagnostic.isEmpty()) {
+        message += QStringLiteral(": ") + details.diagnostic;
+    }
+    return message;
 }
 } // namespace qtiva::playback

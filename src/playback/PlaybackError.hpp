@@ -20,7 +20,7 @@ struct ErrorFormatContext {
 struct ErrorDetails {
     QString objectClass;
     QString missingProperty;
-    // For debug diagnostic
+    // The agent's reason in plain English, appended to the message
     QString diagnostic;
     // For Error::VerificationFailed
     QString actualValue;
@@ -28,6 +28,7 @@ struct ErrorDetails {
 };
 
 /// Builds a localised, user-visible message for a non-zero playback error.
+/// The agent's diagnostic, if any, is appended untranslated.
 QString formatPlaybackError(ipc::playback::Error code, const ErrorFormatContext &ctx,
                             const ErrorDetails &details);
 } // namespace qtiva::playback
