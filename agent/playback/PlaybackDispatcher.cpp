@@ -1,6 +1,5 @@
 #include "PlaybackDispatcher.hpp"
 
-#include <QDateTime>
 #include <QDeadlineTimer>
 #include <QJsonValue>
 #include <QLatin1String>
@@ -33,11 +32,6 @@ namespace {
 // of visible/enabled emits no signal we observe, so every pending request
 // is retried on this timer until it finishes or times out.
 constexpr int kPollIntervalMs = 25;
-
-qint64 nowMs() noexcept
-{
-    return QDateTime::currentMSecsSinceEpoch();
-}
 
 void putIfSet(QJsonObject &result, const char *key, const QString &value) noexcept
 {
@@ -189,7 +183,7 @@ void PlaybackDispatcher::handleRequest(const QJsonObject &msg) noexcept
     }
 
     PendingRequest request = std::move(*parsed);
-    request.startedMs = nowMs();
+    request.started.start();
 
     // Fast path: try to satisfy the request immediately, without
     // queueing it for polling. Common for short `waitFor` requests
@@ -390,7 +384,7 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(PendingRequest &r
 
 qint64 PlaybackDispatcher::remainingMs(const PendingRequest &request) noexcept
 {
-    return request.startedMs + request.timeoutMs - nowMs();
+    return request.timeoutMs - request.started.elapsed();
 }
 
 void PlaybackDispatcher::adjustPollTimer() noexcept
@@ -479,7 +473,7 @@ QJsonObject PlaybackDispatcher::buildResult(const PendingRequest &request,
     result.insert(QLatin1String(key::kRequestId), request.requestId);
     result.insert(QLatin1String(key::kCommandType), commandToWire(request.command));
     result.insert(QLatin1String(key::kOk), outcome.ok());
-    result.insert(QLatin1String(key::kElapsedMs), static_cast<qint64>(nowMs() - request.startedMs));
+    result.insert(QLatin1String(key::kElapsedMs), request.started.elapsed());
     if (!outcome.ok()) {
         result.insert(QLatin1String(key::kErrorCode), errorToWire(outcome.errorCode));
         putIfSet(result, key::kErrorObjectClass, outcome.objectClass);

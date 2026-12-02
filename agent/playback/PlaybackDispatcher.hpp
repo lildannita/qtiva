@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QJsonObject>
 #include <QList>
@@ -50,7 +51,9 @@ private:
         QString targetPath;
         QJsonObject params;
         int timeoutMs = 0;
-        qint64 startedMs = 0;
+        // Monotonic: a wall-clock change during the wait must not shorten or
+        // stretch it
+        QElapsedTimer started;
         // Weak observer of the registered handler. Handlers are owned
         // by the dispatcher's handlers map for the dispatcher's entire
         // lifetime, so a raw pointer is safe here.
