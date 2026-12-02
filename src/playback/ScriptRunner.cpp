@@ -6,6 +6,8 @@
 #include <QFile>
 #include <QTimer>
 
+#include <limits>
+
 #include "PlaybackError.hpp"
 #include "JsBridge.hpp"
 #include "common/change_type.hpp"
@@ -626,7 +628,10 @@ ScriptRunner::ReplayRes ScriptRunner::sendPlaybackRequest(const ResolvedTarget &
         }
     });
 
-    guardTimer.start(timeoutMs + kIPCHandleAddonMs);
+    // The agent spends up to timeoutMs waiting for the target to be ready and
+    // then gives the action itself up to timeoutMs once more
+    guardTimer.start(static_cast<int>(qMin<qint64>(
+        2 * static_cast<qint64>(timeoutMs) + kIPCHandleAddonMs, std::numeric_limits<int>::max())));
     loop.exec();
 
     if (waitError.has_value()) {

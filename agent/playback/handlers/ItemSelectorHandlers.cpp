@@ -146,7 +146,7 @@ ActionOutcome performIndexedSelection(const handlers::ActionContext &ctx, bool a
 
     const auto liveTarget = *ctx.target;
     return ActionOutcome::dispatch(
-        ctx.guiBridge, ctx.guiTimeoutMs,
+        ctx.guiBridge, ctx.remainingMs(),
         [liveTarget, hasIndex, hasText, requestedIdx, requestedText](ActionOutcome &inner) {
             auto *const target = liveTarget.get();
             if (target == nullptr) {

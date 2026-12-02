@@ -26,7 +26,7 @@ bool ButtonClickHandler::isReady(QObject *target, ActionOutcome *outcome) const 
 ActionOutcome ButtonClickHandler::perform(const ActionContext &ctx) noexcept
 {
     return gestures::mouseClick(ctx.guiBridge, *ctx.target, Qt::LeftButton, std::nullopt,
-                                ctx.guiTimeoutMs);
+                                ctx.remainingMs());
 }
 
 // ---------------------------------------------------------------------------
@@ -39,7 +39,7 @@ bool ButtonDblClickHandler::isReady(QObject *target, ActionOutcome *outcome) con
 ActionOutcome ButtonDblClickHandler::perform(const ActionContext &ctx) noexcept
 {
     return gestures::mouseDblClick(ctx.guiBridge, *ctx.target, Qt::LeftButton, std::nullopt,
-                                   ctx.guiTimeoutMs);
+                                   ctx.remainingMs());
 }
 
 // ---------------------------------------------------------------------------
@@ -53,7 +53,7 @@ ActionOutcome ButtonPressHandler::perform(const ActionContext &ctx) noexcept
 {
     // press-on-target + release-outside
     return gestures::mousePressReleaseOutside(ctx.guiBridge, *ctx.target, Qt::LeftButton,
-                                              std::nullopt, ctx.guiTimeoutMs);
+                                              std::nullopt, ctx.remainingMs());
 }
 
 // ---------------------------------------------------------------------------
@@ -110,7 +110,7 @@ ActionOutcome CheckButtonHandler::perform(const ActionContext &ctx) noexcept
     }
 
     return gestures::mouseClick(ctx.guiBridge, *ctx.target, Qt::LeftButton, std::nullopt,
-                                ctx.guiTimeoutMs);
+                                ctx.remainingMs());
 }
 
 // ---------------------------------------------------------------------------
@@ -134,7 +134,7 @@ ActionOutcome SetDelayProgressHandler::perform(const ActionContext &ctx) noexcep
     }
 
     const auto liveTarget = *ctx.target;
-    return ActionOutcome::dispatch(ctx.guiBridge, ctx.guiTimeoutMs,
+    return ActionOutcome::dispatch(ctx.guiBridge, ctx.remainingMs(),
                                    [liveTarget, progress](ActionOutcome &inner) {
                                        auto *const target = liveTarget.get();
                                        if (target == nullptr) {

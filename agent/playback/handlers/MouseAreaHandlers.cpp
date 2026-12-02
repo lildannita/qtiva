@@ -20,7 +20,7 @@ bool MouseAreaClickHandler::isReady(QObject *target, ActionOutcome *outcome) con
 ActionOutcome MouseAreaClickHandler::perform(const ActionContext &ctx) noexcept
 {
     return gestures::mouseClick(ctx.guiBridge, *ctx.target, Qt::LeftButton, std::nullopt,
-                                ctx.guiTimeoutMs);
+                                ctx.remainingMs());
 }
 
 // ---------------------------------------------------------------------------
@@ -33,7 +33,7 @@ bool MouseAreaDblClickHandler::isReady(QObject *target, ActionOutcome *outcome) 
 ActionOutcome MouseAreaDblClickHandler::perform(const ActionContext &ctx) noexcept
 {
     return gestures::mouseDblClick(ctx.guiBridge, *ctx.target, Qt::LeftButton, std::nullopt,
-                                   ctx.guiTimeoutMs);
+                                   ctx.remainingMs());
 }
 
 // ---------------------------------------------------------------------------
@@ -46,6 +46,6 @@ bool MouseAreaPressHandler::isReady(QObject *target, ActionOutcome *outcome) con
 ActionOutcome MouseAreaPressHandler::perform(const ActionContext &ctx) noexcept
 {
     return gestures::mousePressReleaseOutside(ctx.guiBridge, *ctx.target, Qt::LeftButton,
-                                              std::nullopt, ctx.guiTimeoutMs);
+                                              std::nullopt, ctx.remainingMs());
 }
 } // namespace qtiva::agent::playback::handlers

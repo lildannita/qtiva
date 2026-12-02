@@ -1,10 +1,12 @@
 #pragma once
 
+#include <QDeadlineTimer>
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QObject>
 #include <QString>
 
+#include <limits>
 #include <optional>
 
 #include "playback/ActionOutcome.hpp"
@@ -46,11 +48,18 @@ struct ActionContext {
     /// any work that touches QObjects from the AUT (gestures, property
     /// reads, QtTest calls).
     GuiBridge *guiBridge = nullptr;
-    /// Budget for a single GUI round-trip (not the full wait timeout -
-    /// that's already been spent by the dispatcher while polling for
-    /// readiness). Chosen so that a normal gesture completes well inside
-    /// it and a gesture that opens a nested event loop is detected.
-    int guiTimeoutMs = 1000;
+    /// Deadline of the action, shared by all of its GUI steps. The dispatcher
+    /// sets it when the target is ready: the action gets the command's
+    /// timeout once more, apart from the time spent waiting for readiness,
+    /// so a slot that works for a while does not fail a delivered gesture.
+    QDeadlineTimer actionDeadline;
+
+    /// Time left for the next GUI step of the action, 0 once spent.
+    int remainingMs() const noexcept
+    {
+        return static_cast<int>(qBound(qint64(0), actionDeadline.remainingTime(),
+                                       qint64(std::numeric_limits<int>::max())));
+    }
 };
 
 /// Base class for all playback action handlers

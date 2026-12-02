@@ -1,6 +1,7 @@
 #include "PlaybackDispatcher.hpp"
 
 #include <QDateTime>
+#include <QDeadlineTimer>
 #include <QJsonValue>
 #include <QLatin1String>
 #include <QThread>
@@ -32,10 +33,6 @@ namespace {
 // of visible/enabled emits no signal we observe, so every pending request
 // is retried on this timer until it finishes or times out.
 constexpr int kPollIntervalMs = 25;
-
-// Budget for a single GUI round-trip during perform(). The remaining
-// wait budget is handled at the dispatcher level.
-constexpr int kGuiRoundTripMs = 1000;
 
 qint64 nowMs() noexcept
 {
@@ -271,7 +268,7 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(PendingRequest &r
         handlers::ActionContext ctx;
         ctx.params = request.params;
         ctx.guiBridge = guiBridge_;
-        ctx.guiTimeoutMs = kGuiRoundTripMs;
+        ctx.actionDeadline = QDeadlineTimer(request.timeoutMs);
         const auto outcome = request.handler->perform(ctx);
         *result = buildResult(request, outcome);
         return AttemptKind::Finalized;
@@ -294,7 +291,6 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(PendingRequest &r
     attempt->targetPath = request.targetPath;
     attempt->ctx.params = request.params;
     attempt->ctx.guiBridge = guiBridge_;
-    attempt->ctx.guiTimeoutMs = kGuiRoundTripMs;
 
     // The target lookup and all readiness checks run in ONE call into
     // the GUI thread:
@@ -383,6 +379,7 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(PendingRequest &r
             *result = buildResult(request, missing);
             return AttemptKind::Finalized;
         }
+        attempt->ctx.actionDeadline = QDeadlineTimer(request.timeoutMs);
         const auto outcome = request.handler->perform(ctx);
         *result = buildResult(request, outcome);
         return AttemptKind::Finalized;

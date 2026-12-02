@@ -361,7 +361,7 @@ ActionOutcome SetValueHandler::perform(const ActionContext &ctx) noexcept
     const auto liveTarget = *ctx.target;
 
     return ActionOutcome::dispatch(
-        ctx.guiBridge, ctx.guiTimeoutMs,
+        ctx.guiBridge, ctx.remainingMs(),
         [liveTarget, valueField, hasSecond, secondField](ActionOutcome &inner) {
             auto *const target = liveTarget.get();
             if (target == nullptr) {
@@ -413,7 +413,7 @@ ActionOutcome ChangeValueHandler::perform(const ActionContext &ctx) noexcept
     const auto ct = static_cast<qtiva::common::ChangeType>(ctRaw);
     const auto liveTarget = *ctx.target;
 
-    return ActionOutcome::dispatch(ctx.guiBridge, ctx.guiTimeoutMs,
+    return ActionOutcome::dispatch(ctx.guiBridge, ctx.remainingMs(),
                                    [liveTarget, ct](ActionOutcome &inner) {
                                        auto *const target = liveTarget.get();
                                        if (target == nullptr) {

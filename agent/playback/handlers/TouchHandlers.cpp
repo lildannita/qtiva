@@ -29,7 +29,7 @@ namespace qtiva::agent::playback::handlers {
 ActionOutcome TouchClickHandler::perform(const ActionContext &ctx) noexcept
 {
     const auto pos = readTouchPos(ctx.params);
-    return gestures::touchClick(ctx.guiBridge, *ctx.target, pos, ctx.guiTimeoutMs);
+    return gestures::touchClick(ctx.guiBridge, *ctx.target, pos, ctx.remainingMs());
 }
 
 // ---------------------------------------------------------------------------
@@ -38,6 +38,6 @@ ActionOutcome TouchClickHandler::perform(const ActionContext &ctx) noexcept
 ActionOutcome TouchDblClickHandler::perform(const ActionContext &ctx) noexcept
 {
     const auto pos = readTouchPos(ctx.params);
-    return gestures::touchDblClick(ctx.guiBridge, *ctx.target, pos, ctx.guiTimeoutMs);
+    return gestures::touchDblClick(ctx.guiBridge, *ctx.target, pos, ctx.remainingMs());
 }
 } // namespace qtiva::agent::playback::handlers
