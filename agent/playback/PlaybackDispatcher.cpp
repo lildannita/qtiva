@@ -3,9 +3,11 @@
 #include <QDateTime>
 #include <QJsonValue>
 #include <QLatin1String>
-#include <QReadLocker>
+#include <QThread>
 #include <QTimer>
-#include <QWriteLocker>
+
+#include <atomic>
+#include <memory>
 
 #include "accessibility.hpp"
 #include "GuiBridge.hpp"
@@ -99,73 +101,84 @@ PlaybackDispatcher::~PlaybackDispatcher() noexcept
 }
 
 // -----------------------------------------------------------------------
-// Cache lookup + maintenance
+// Object tracking + path resolution
 // -----------------------------------------------------------------------
 
-QObject *PlaybackDispatcher::lookupObject(const QString &path) const noexcept
+QObject *PlaybackDispatcher::resolveTarget(const QString &path) const noexcept
 {
-    QReadLocker lock(&cacheLock_);
-    const auto it = pathToObject_.constFind(path);
-    if (it == pathToObject_.constEnd()) {
+    QObjectList roots;
+    roots.reserve(rootCandidates_.size());
+    // Newest first: when several top-level objects produce the same path,
+    // the one created last wins
+    for (auto it = rootCandidates_.crbegin(), end = rootCandidates_.crend(); it != end; ++it) {
+        const auto tracked = trackedObjects_.constFind(*it);
+        Q_ASSERT_X(tracked != trackedObjects_.constEnd(), "PlaybackDispatcher::resolveTarget",
+                   "root candidate is not a tracked object");
+        if (tracked == trackedObjects_.constEnd()) {
+            continue; // release builds: Q_ASSERT_X is compiled out
+        }
+        auto *root = tracked->guard.data();
+        // An object that has left the GUI thread must not be walked from here
+        if (root != nullptr && root->thread() == QThread::currentThread()) {
+            roots.push_back(root);
+        }
+    }
+
+    auto *found = utils::objectByPath(
+        path, roots, [this](QObject *object) { return trackedObjects_.contains(object); });
+    // The walk applies the rules objectPath() builds paths with. Letting
+    // objectPath() have the final word keeps "found" equal to "recording
+    // this object gives this path" even if the two ever drift apart: a
+    // mismatch means not found, never a different object.
+    if (found == nullptr || utils::objectPath(found) != path) {
         return nullptr;
     }
-    // QPointer auto-clears on destruction; guard against a stale entry
-    // we haven't pruned yet
-    return it.value().data();
+    return found;
 }
 
 void PlaybackDispatcher::registerObject(QObject *object) noexcept
 {
-    if (object == nullptr) {
-        return;
-    }
-    const auto path = utils::objectPath(object);
-    if (path.isEmpty()) {
+    // Script targets live on the GUI thread, and only such objects can be
+    // inspected from here
+    if (object == nullptr || object->thread() != QThread::currentThread()) {
         return;
     }
 
-    QWriteLocker lock(&cacheLock_);
-    pathToObject_.insert(path, QPointer<QObject>(object));
-    objectToPath_.insert(object, path);
+    auto &tracked = trackedObjects_[object];
+    tracked.guard = object;
+    if (!tracked.rootCandidate && object->parent() == nullptr) {
+        tracked.rootCandidate = true;
+        rootCandidates_.append(object);
+    }
 }
 
 void PlaybackDispatcher::updateObject(QObject *object) noexcept
 {
-    if (object == nullptr) {
+    // A move inside the tree needs no bookkeeping, the next lookup sees
+    // it. What has to be caught is an object that lost its parent: paths
+    // can start at it from now on.
+    const auto it = trackedObjects_.find(object);
+    if (it == trackedObjects_.end() || it->rootCandidate) {
         return;
     }
-    const auto newPath = utils::objectPath(object);
-
-    QWriteLocker lock(&cacheLock_);
-    const auto oldIt = objectToPath_.constFind(object);
-    if (oldIt != objectToPath_.constEnd()) {
-        const auto oldPath = oldIt.value();
-        if (oldPath == newPath) {
-            return; // nothing changed
-        }
-        pathToObject_.remove(oldPath);
-    }
-    if (!newPath.isEmpty()) {
-        pathToObject_.insert(newPath, QPointer<QObject>(object));
-        objectToPath_.insert(object, newPath);
-    }
-    else {
-        objectToPath_.remove(object);
+    if (object->parent() == nullptr) {
+        it->rootCandidate = true;
+        rootCandidates_.append(object);
     }
 }
 
 void PlaybackDispatcher::removeObject(QObject *object) noexcept
 {
-    if (object == nullptr) {
+    // `object` is only compared here, never dereferenced: for an object
+    // destroyed on another thread this call arrives after the fact
+    const auto it = trackedObjects_.find(object);
+    if (it == trackedObjects_.end()) {
         return;
     }
-    QWriteLocker lock(&cacheLock_);
-    const auto it = objectToPath_.find(object);
-    if (it == objectToPath_.end()) {
-        return;
+    if (it->rootCandidate) {
+        rootCandidates_.removeOne(object);
     }
-    pathToObject_.remove(it.value());
-    objectToPath_.erase(it);
+    trackedObjects_.erase(it);
 }
 
 // -----------------------------------------------------------------------
@@ -194,6 +207,12 @@ void PlaybackDispatcher::handleRequest(const QJsonObject &msg) noexcept
         return;
     }
 
+    // The attempt itself may have used up the whole wait (GUI thread busy)
+    if (remainingMs(request) <= 0) {
+        emit resultReady(buildTimeoutResult(request));
+        return;
+    }
+
     // Condition not met yet - enqueue for polling until timeout
     pendingRequests_.insert(request.requestId, std::move(request));
     adjustPollTimer();
@@ -211,8 +230,6 @@ void PlaybackDispatcher::pollTick() noexcept
         adjustPollTimer();
         return;
     }
-
-    const auto now = nowMs();
 
     // Collect result-ready IDs first, then process and remove. Using a
     // separate pass avoids iterator invalidation and also avoids
@@ -233,8 +250,9 @@ void PlaybackDispatcher::pollTick() noexcept
             continue;
         }
 
-        // KeepWaiting: check timeout.
-        if (now - req.startedMs >= req.timeoutMs) {
+        // KeepWaiting: check timeout. The clock is read after the attempt,
+        // which can take a while when the GUI thread is busy.
+        if (remainingMs(req) <= 0) {
             finalizedIds.append(req.requestId);
             finalizedResults.append(buildTimeoutResult(req));
         }
@@ -250,7 +268,7 @@ void PlaybackDispatcher::pollTick() noexcept
 PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(PendingRequest &request,
                                                                QJsonObject *result) noexcept
 {
-    // Targetless command: no cache lookup, no readiness checks - hand
+    // Targetless command: no target lookup, no readiness checks - hand
     // the request straight to perform() with a null target.
     if (request.handler->conditionKind() == handlers::ConditionKind::None) {
         handlers::ActionContext ctx;
@@ -263,55 +281,88 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(PendingRequest &r
         return AttemptKind::Finalized;
     }
 
-    auto *obj = lookupObject(request.targetPath);
-    if (obj == nullptr) {
-        // Object not (yet) tracked
+    // Everything the GUI-thread step reads or writes sits in one heap
+    // block shared with it. The wait for that step is bounded, so the
+    // step may still be queued or running after this function has given
+    // up on it, when this stack frame and the request itself can be gone.
+    struct Attempt {
+        handlers::ActionHandler *handler = nullptr;
+        QString targetPath;
+        handlers::ActionContext ctx;
+        Readiness readiness = Readiness::NotReady;
+        ActionOutcome hardOutcome;
+        std::atomic_bool abandoned{ false };
+    };
+    const auto attempt = std::make_shared<Attempt>();
+    attempt->handler = request.handler;
+    attempt->targetPath = request.targetPath;
+    attempt->ctx.params = request.params;
+    attempt->ctx.guiBridge = guiBridge_;
+    attempt->ctx.guiTimeoutMs = kGuiRoundTripMs;
+
+    // The target lookup and all readiness checks run in ONE call into
+    // the GUI thread:
+    //  - the path is resolved against the live object tree
+    //  - handler-specific isReady (class check etc., possibly using params)
+    //  - accessibility (visible+enabled) for Accessible-condition handlers
+    // A single round-trip leaves no window for the object to change
+    // between the steps.
+    //
+    // perform() is NOT called here - it uses guiBridge_ itself, which
+    // would deadlock inside a nested GUI-thread call. We call perform()
+    // after returning from this block.
+    //
+    // The wait ends at the request's deadline: a GUI thread that is busy
+    // for longer must not keep the timeout from being reported. One poll
+    // interval is the floor, so the last attempt still gets a fair chance.
+    const auto budgetMs = static_cast<int>(qMax<qint64>(remainingMs(request), kPollIntervalMs));
+    const auto answered = guiBridge_->tryRunInGuiThreadSync(
+        [this, attempt] {
+            if (attempt->abandoned.load()) {
+                return;
+            }
+
+            auto *obj = resolveTarget(attempt->targetPath);
+            if (obj == nullptr) {
+                // No such object (yet): stays NotReady
+                return;
+            }
+            attempt->ctx.target = obj;
+
+            // (1) Handler-specific check (class etc., may consult ctx.params).
+            auto &hardOutcome = attempt->hardOutcome;
+            if (!attempt->handler->isReady(attempt->ctx, &hardOutcome)) {
+                attempt->readiness = hardOutcome.ok() ? Readiness::NotReady : Readiness::HardError;
+                return;
+            }
+
+            // (2) Accessibility, only for handlers that require it.
+            if (attempt->handler->conditionKind() == handlers::ConditionKind::Accessible) {
+                const auto acc = checkAccessibility(obj);
+                if (!acc.ok()) {
+                    hardOutcome.errorCode = acc.hardErrorCode;
+                    hardOutcome.missingProperty = acc.missingProperty;
+                    attempt->readiness = Readiness::HardError;
+                    return;
+                }
+                if (!acc.accessible) {
+                    return;
+                }
+            }
+            attempt->readiness = Readiness::Ready;
+        },
+        budgetMs);
+    if (!answered) {
+        // Nothing in `attempt` may be read from here on: the GUI thread
+        // can be writing to it. Should the step start after this point,
+        // the flag makes it a no-op.
+        attempt->abandoned.store(true);
         return AttemptKind::KeepWaiting;
     }
 
-    // All readiness checks run in ONE sync call into the GUI thread:
-    //  - handler-specific isReady (class check etc., possibly using params)
-    //  - accessibility (visible+enabled) for Accessible-condition handlers
-    // Doing both in a single round-trip avoids a window where the
-    // object's state changes between checks, and halves the IPC cost.
-    //
-    // perform() is NOT called here - it uses guiBridge_ itself, which
-    // would deadlock inside a nested runInGuiThreadSync. We call
-    // perform() after returning from this block.
-    auto readiness = Readiness::NotReady;
-    ActionOutcome hardOutcome;
-
-    handlers::ActionContext ctx;
-    ctx.target = obj;
-    ctx.params = request.params;
-    ctx.guiBridge = guiBridge_;
-    ctx.guiTimeoutMs = kGuiRoundTripMs;
-
-    guiBridge_->runInGuiThreadSync([&request, &ctx, obj, &readiness, &hardOutcome] {
-        // (1) Handler-specific check (class etc., may consult ctx.params).
-        if (!request.handler->isReady(ctx, &hardOutcome)) {
-            readiness = hardOutcome.ok() ? Readiness::NotReady : Readiness::HardError;
-            return;
-        }
-
-        // (2) Accessibility, only for handlers that require it.
-        if (request.handler->conditionKind() == handlers::ConditionKind::Accessible) {
-            const auto acc = checkAccessibility(obj);
-            if (!acc.ok()) {
-                hardOutcome.errorCode = acc.hardErrorCode;
-                hardOutcome.missingProperty = acc.missingProperty;
-                readiness = Readiness::HardError;
-                return;
-            }
-            if (!acc.accessible) {
-                readiness = Readiness::NotReady;
-                return;
-            }
-        }
-        readiness = Readiness::Ready;
-    });
-
-    switch (readiness) {
+    const auto &hardOutcome = attempt->hardOutcome;
+    const auto &ctx = attempt->ctx;
+    switch (attempt->readiness) {
     case Readiness::HardError:
         *result = buildResult(request, hardOutcome);
         return AttemptKind::Finalized;
@@ -332,6 +383,11 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(PendingRequest &r
     }
     }
     Q_UNREACHABLE();
+}
+
+qint64 PlaybackDispatcher::remainingMs(const PendingRequest &request) noexcept
+{
+    return request.startedMs + request.timeoutMs - nowMs();
 }
 
 void PlaybackDispatcher::adjustPollTimer() noexcept
@@ -379,8 +435,8 @@ PlaybackDispatcher::parseRequest(const QJsonObject &msg, QJsonObject *immediateR
     }
 
     // Targetless commands don't carry a target_path - they query AUT-process state,
-    // not a specific QObject. The dispatcher
-    // skips the cache lookup and accessibility checks for them.
+    // not a specific QObject. The dispatcher skips the target lookup and accessibility checks for
+    // them.
     const bool requiresTarget = handlerIt.value()->conditionKind() != handlers::ConditionKind::None;
     const auto targetPath = msg.value(QLatin1String(ipc::key::kTargetPath)).toString();
     if (requiresTarget && targetPath.isEmpty()) {

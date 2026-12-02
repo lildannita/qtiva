@@ -35,6 +35,12 @@ public:
     /// detection - use only for fast, self-contained operations.
     void runInGuiThreadSync(std::function<void()> f) noexcept;
 
+    /// Like runInGuiThreadSync(), but waits at most timeoutMs. Returns
+    /// false if `f` has not finished by then. `f` is not cancelled - it
+    /// may still start or still be running after this returns, so it must
+    /// own everything it touches.
+    bool tryRunInGuiThreadSync(std::function<void()> f, int timeoutMs) noexcept;
+
     /// Blocks until `f` finishes, or a new modal loop is detected, or
     /// timeoutMs elapses.
     Outcome runInGuiThreadSyncWithTimeout(std::function<void()> f, int timeoutMs) noexcept;

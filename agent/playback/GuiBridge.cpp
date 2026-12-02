@@ -74,6 +74,23 @@ void GuiBridge::runInGuiThreadSync(std::function<void()> f) noexcept
     done->acquire();
 }
 
+bool GuiBridge::tryRunInGuiThreadSync(std::function<void()> f, int timeoutMs) noexcept
+{
+    Q_ASSERT_X(QThread::currentThread() != thread(), "GuiBridge::tryRunInGuiThreadSync",
+               "must not be called from the GUI thread");
+    if (!f) {
+        return true;
+    }
+
+    // Shared: the posted lambda outlives this call when the wait times out
+    auto done = std::make_shared<QSemaphore>(0);
+    postFunc([f = std::move(f), done] {
+        f();
+        done->release();
+    });
+    return done->tryAcquire(1, qMax(timeoutMs, 0));
+}
+
 GuiBridge::ModalSnapshot GuiBridge::captureSnapshot() noexcept
 {
     ModalSnapshot snap;

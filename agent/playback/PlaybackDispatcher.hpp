@@ -2,9 +2,9 @@
 
 #include <QHash>
 #include <QJsonObject>
+#include <QList>
 #include <QObject>
 #include <QPointer>
-#include <QReadWriteLock>
 #include <QString>
 
 #include <optional>
@@ -60,8 +60,9 @@ private:
     };
 
     enum class AttemptKind {
-        /// Couldn't even start - no object in cache, or condition not met.
-        /// Keep waiting until timeout.
+        /// Couldn't even start - no object at the target path, condition
+        /// not met, or the GUI thread did not answer. Keep waiting until
+        /// timeout.
         KeepWaiting,
         /// Request finished (successfully or with an error) - emit the
         /// result, drop the pending.
@@ -79,19 +80,37 @@ private:
     // run in the destructor.
     QHash<qtiva::ipc::playback::Command, handlers::ActionHandler *> handlers_;
 
-    // Path -> live QObject cache, and the reverse. Protected by
-    // cacheLock_. QPointer tracks destruction; entries are also
-    // cleaned up explicitly via removeObject for deterministic ordering.
-    mutable QReadWriteLock cacheLock_;
-    QHash<QString, QPointer<QObject>> pathToObject_;
-    QHash<QObject *, QString> objectToPath_;
+    // Objects the Agent has announced and not yet reported destroyed.
+    // An object under construction gets here only after the Agent's
+    // deferred creation step, so a path never resolves to a half-built
+    // object. No paths are stored: a path depends on the names and the
+    // order of siblings, which change without any notification, so it is
+    // resolved against the live tree on every lookup (see resolveTarget).
+    //
+    // Touched on the GUI thread only - by the three slots above and by
+    // resolveTarget() - hence no lock.
+    struct TrackedObject {
+        // Dereferenced instead of the raw key: an object moved to another
+        // thread is destroyed there and reported here with a delay
+        QPointer<QObject> guard;
+        bool rootCandidate = false;
+    };
+    QHash<QObject *, TrackedObject> trackedObjects_;
+    // Tracked objects seen without a QObject parent, oldest first. Path
+    // resolution starts from these; whether an entry is still a root is
+    // rechecked on every lookup.
+    QList<QObject *> rootCandidates_;
 
     // Outstanding requests being polled. Keyed by requestId.
     QHash<QString, PendingRequest> pendingRequests_;
 
     std::optional<PendingRequest> parseRequest(const QJsonObject &msg,
                                                QJsonObject *immediateResult) noexcept;
-    QObject *lookupObject(const QString &path) const noexcept;
+    /// The tracked object `path` leads to right now, or nullptr.
+    /// GUI thread only!
+    QObject *resolveTarget(const QString &path) const noexcept;
+    /// Time left until the request's deadline, negative once it has passed.
+    static qint64 remainingMs(const PendingRequest &request) noexcept;
 
     AttemptKind tryProcess(PendingRequest &request, QJsonObject *result) noexcept;
     void adjustPollTimer() noexcept;

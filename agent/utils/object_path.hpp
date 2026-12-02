@@ -1,11 +1,12 @@
 #pragma once
 
+#include <QObject>
 #include <QString>
 
-QT_BEGIN_NAMESPACE
-class QObject;
-QT_END_NAMESPACE
+#include <functional>
 
 namespace qtiva::agent::utils {
 QString objectPath(const QObject *obj) noexcept;
+QObject *objectByPath(const QString &path, const QObjectList &roots,
+                      const std::function<bool(QObject *)> &isEligible) noexcept;
 } // namespace qtiva::agent::utils

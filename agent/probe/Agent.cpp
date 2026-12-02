@@ -133,11 +133,11 @@ Agent::Agent(LaunchEnv launchEnv) noexcept
         playbackDispatcher_ = new playback::PlaybackDispatcher(guiBridge_);
         playbackDispatcher_->moveToThread(playbackThread_);
 
-        // Cache maintenance: the GUI thread emits Agent::object* under
+        // Object tracking: the GUI thread emits Agent::object* under
         // Agent::s_mutex(); DirectConnection means the slot runs right
-        // there, acquiring cacheLock_ for write. The playback thread
-        // only ever takes cacheLock_ for read, so the lock order
-        // (s_mutex -> cacheLock_) is consistent and deadlock-free
+        // there. The dispatcher's set of tracked objects is touched on
+        // the GUI thread only (these slots and the target lookup it
+        // runs through GuiBridge), so it needs no lock of its own
         connect(this, &Agent::objectCreated, playbackDispatcher_,
                 &playback::PlaybackDispatcher::registerObject, Qt::DirectConnection);
         connect(this, &Agent::objectDestroyed, playbackDispatcher_,
