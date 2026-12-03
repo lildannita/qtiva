@@ -248,6 +248,19 @@ FilterResult qTumblerFilter(const QQuickItem *item, const QMouseEvent *event) no
     return FilterResult(builder::selectItem(item, idx));
 }
 
+// The click point in the coordinates of a Flickable's content, which
+// indexAt() and cellAtPosition() take. The view's own coordinates differ
+// from them as soon as it is scrolled.
+QPointF contentPos(const QQuickItem *view, const QMouseEvent *event) noexcept
+{
+    const auto *content = view->property("contentItem").value<QQuickItem *>();
+    Q_ASSERT_X(content != nullptr, "contentPos", "a Flickable without a contentItem");
+    if (content == nullptr) {
+        return view->mapFromGlobal(mouseGlobalPosF(event));
+    }
+    return content->mapFromGlobal(mouseGlobalPosF(event));
+}
+
 FilterResult qItemViewFilter(const QQuickItem *item, const QMouseEvent *event) noexcept
 {
     if (!utils::mouseEventCanBeFiltered(item, event)) {
@@ -257,7 +270,7 @@ FilterResult qItemViewFilter(const QQuickItem *item, const QMouseEvent *event) n
     if (item == nullptr) {
         return {};
     }
-    const auto local = item->mapFromGlobal(mouseGlobalPosF(event));
+    const auto local = contentPos(item, event);
     int index = -1;
     QMetaObject::invokeMethod(const_cast<QQuickItem *>(item), "indexAt", Q_RETURN_ARG(int, index),
                               Q_ARG(double, local.x()), Q_ARG(double, local.y()));
@@ -278,7 +291,7 @@ FilterResult qTableViewFilter(const QQuickItem *item, const QMouseEvent *event) 
     if (item == nullptr) {
         return {};
     }
-    const auto local = item->mapFromGlobal(mouseGlobalPosF(event));
+    const auto local = contentPos(item, event);
     // QQuickTableView provides cellAtPosition() in Qt6
     QPoint cell(-1, -1);
     QMetaObject::invokeMethod(const_cast<QQuickItem *>(item), "cellAtPosition",
