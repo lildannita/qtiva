@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QJsonObject>
+#include <QJsonValue>
 #include <QLatin1String>
 #include <QModelIndex>
 #include <QString>
@@ -144,6 +145,15 @@ struct ExtraInfoForDelayed {
         changeIndex = std::nullopt;
         collectedIndexes.clear();
     }
+};
+
+/// Where a cell sits in an item view, as a script addresses it. `path` is the
+/// row for a list, [row, column] for a table and the rows from the root for a
+/// tree ([0, 1]); `column` is used by trees only, whose `path` has no room for
+/// it.
+struct ViewPosition {
+    QJsonValue path;
+    int column = 0;
 };
 
 // Class -> (className, max-lookup-depth) meta-maps

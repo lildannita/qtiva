@@ -47,6 +47,15 @@ bool isDblClick(const QEvent *event) noexcept
     return event != nullptr && event->type() == QEvent::MouseButtonDblClick;
 }
 
+// The column goes apart only for a tree, and only when it is not the first
+void setPosition(QJsonObject &action, const qtiva::agent::record::ViewPosition &position) noexcept
+{
+    setParam(action, QLatin1String("indexPath"), position.path);
+    if (position.column != 0) {
+        setParam(action, QLatin1String("column"), position.column);
+    }
+}
+
 // Written only when a modifier is held, so a plain click keeps its short form
 void setModifiers(QJsonObject &action, Qt::KeyboardModifiers modifiers) noexcept
 {
@@ -214,34 +223,34 @@ QJsonObject selectViewItem(const QObject *target, int index) noexcept
 // Delegates / trees
 // ---------------------------------------------------------------------------
 
-QJsonObject delegateClick(const QObject *target, const QString &indexPath, bool isDouble,
+QJsonObject delegateClick(const QObject *target, const ViewPosition &position, bool isDouble,
                           const QString &text) noexcept
 {
     auto action = makeShell(
         isDouble ? QStringLiteral("delegateDblClick") : QStringLiteral("delegateClick"), target);
-    setParam(action, QLatin1String("indexPath"), indexPath);
+    setPosition(action, position);
     if (!text.isEmpty()) {
         setParam(action, QLatin1String("text"), text.simplified());
     }
     return action;
 }
 
-QJsonObject expandDelegate(const QObject *target, const QString &indexPath,
+QJsonObject expandDelegate(const QObject *target, const ViewPosition &position,
                            const QString &text) noexcept
 {
     auto action = makeShell(QStringLiteral("expandDelegate"), target);
-    setParam(action, QLatin1String("indexPath"), indexPath);
+    setPosition(action, position);
     if (!text.isEmpty()) {
         setParam(action, QLatin1String("text"), text.simplified());
     }
     return action;
 }
 
-QJsonObject collapseDelegate(const QObject *target, const QString &indexPath,
+QJsonObject collapseDelegate(const QObject *target, const ViewPosition &position,
                              const QString &text) noexcept
 {
     auto action = makeShell(QStringLiteral("collapseDelegate"), target);
-    setParam(action, QLatin1String("indexPath"), indexPath);
+    setPosition(action, position);
     if (!text.isEmpty()) {
         setParam(action, QLatin1String("text"), text.simplified());
     }
@@ -321,12 +330,13 @@ QJsonObject setDelayProgress(const QObject *target, double progress) noexcept
 // Text editing
 // ---------------------------------------------------------------------------
 
-QJsonObject setText(const QObject *target, const QString &text, const QString &indexPath) noexcept
+QJsonObject setText(const QObject *target, const QString &text,
+                    const std::optional<ViewPosition> &position) noexcept
 {
     auto action = makeShell(QStringLiteral("setText"), target);
     setParam(action, QLatin1String("text"), text);
-    if (!indexPath.isEmpty()) {
-        setParam(action, QLatin1String("indexPath"), indexPath);
+    if (position.has_value()) {
+        setPosition(action, *position);
     }
     return action;
 }

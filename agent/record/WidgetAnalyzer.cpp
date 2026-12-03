@@ -372,11 +372,12 @@ FilterResult qTreeViewFilter(const QWidget *widget, const QMouseEvent *event,
     }
     const auto variant = view->model()->data(extra.changeModelIndex);
     const auto text = variant.canConvert<QString>() ? variant.toString() : QString{};
-    const auto indexPath = utils::treeIndexPath(extra.changeModelIndex);
+    // A node expands as a whole row, its column does not matter
+    const ViewPosition position{ utils::treeIndexPath(extra.changeModelIndex) };
 
     const auto expanded = *extra.changeType == ExtraInfoForDelayed::Expanded;
-    return FilterResult(expanded ? builder::expandDelegate(widget, indexPath, text)
-                                 : builder::collapseDelegate(widget, indexPath, text));
+    return FilterResult(expanded ? builder::expandDelegate(widget, position, text)
+                                 : builder::collapseDelegate(widget, position, text));
 }
 
 // Helper used by qItemViewFilter and qItemViewSelectionFilter. Returns the
@@ -398,15 +399,8 @@ QJsonObject qItemViewClickInner(const QAbstractItemView *view, const QMouseEvent
         && clickedIndex.isValid()) {
         auto itemData = view->model()->data(currentIndex);
         const auto text = itemData.canConvert<QString>() ? itemData.toString() : QString{};
-        QString indexPath;
-        if (qobject_cast<const QTreeView *>(view) != nullptr) {
-            indexPath = utils::treeIndexPath(currentIndex);
-        }
-        else {
-            indexPath = QStringLiteral("%1, %2").arg(currentIndex.row()).arg(currentIndex.column());
-        }
-        return builder::delegateClick(view, indexPath, event->type() == QEvent::MouseButtonDblClick,
-                                      text);
+        return builder::delegateClick(view, utils::viewPosition(view, currentIndex),
+                                      event->type() == QEvent::MouseButtonDblClick, text);
     }
     return {};
 }
@@ -680,23 +674,18 @@ FilterResult buildArmedEditorSetText(const KeyWatchDog *keyWatchDog) noexcept
     const auto cls = keyWatchDog->widgetClass();
     const auto text = pullCurrentText(editor, cls);
 
-    QString indexPath;
+    std::optional<ViewPosition> position;
     const QWidget *textTarget = qobject_cast<const QWidget *>(editor);
     auto *view = qobject_cast<const QAbstractItemView *>(
         utils::searchSpecificComponent(textTarget, widgetMetaMap().at(WidgetClass::ItemView)));
     if (view != nullptr) {
         const auto idx = view->currentIndex();
         if (idx.isValid()) {
-            if (qobject_cast<const QTreeView *>(view)) {
-                indexPath = utils::treeIndexPath(idx);
-            }
-            else {
-                indexPath = QStringLiteral("%1, %2").arg(idx.row()).arg(idx.column());
-            }
+            position = utils::viewPosition(view, idx);
             textTarget = view;
         }
     }
-    return FilterResult(builder::setText(textTarget, text, indexPath));
+    return FilterResult(builder::setText(textTarget, text, position));
 }
 } // anonymous namespace
 

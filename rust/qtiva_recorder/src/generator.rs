@@ -143,6 +143,8 @@ enum JsArg {
     Number(Number),
     Bool(bool),
     EnumExpr(&'static str),
+    /// A JSON value written as a JS literal (for example: an item view position ([0, 1]))
+    Data(Value),
 }
 
 impl JsArg {
@@ -152,6 +154,27 @@ impl JsArg {
             JsArg::Number(value) => value.to_string(),
             JsArg::Bool(value) => value.to_string(),
             JsArg::EnumExpr(value) => (*value).to_string(),
+            JsArg::Data(value) => render_data(value),
+        }
+    }
+}
+
+fn render_data(value: &Value) -> String {
+    match value {
+        Value::Null => "null".to_string(),
+        Value::Bool(value) => value.to_string(),
+        Value::Number(value) => value.to_string(),
+        Value::String(value) => quoted_str(value),
+        Value::Array(items) => {
+            let items: Vec<String> = items.iter().map(render_data).collect();
+            format!("[{}]", items.join(", "))
+        }
+        Value::Object(fields) => {
+            let fields: Vec<String> = fields
+                .iter()
+                .map(|(key, value)| format!("{}: {}", quoted_str(key), render_data(value)))
+                .collect();
+            format!("{{{}}}", fields.join(", "))
         }
     }
 }
@@ -465,7 +488,7 @@ fn render_action(
             false
         }
         "delegateClick" | "delegateDblClick" | "expandDelegate" | "collapseDelegate" => {
-            push_text_index_args(
+            let position_pushed = push_text_index_args(
                 &mut args,
                 params,
                 &action.action,
@@ -473,6 +496,9 @@ fn render_action(
                 "text",
                 profile.text_index_behavior,
             )?;
+            if position_pushed {
+                push_column_arg(&mut args, params, &action.action)?;
+            }
             true
         }
         "undoCommand" => {
@@ -525,8 +551,9 @@ fn render_action(
                 &action.action,
                 "text",
             )?));
-            if let Some(index_path) = get_optional_string(params, &action.action, "indexPath")? {
-                args.push(JsArg::String(index_path));
+            if let Some(position) = get_optional_position(params, &action.action, "indexPath")? {
+                args.push(position);
+                push_column_arg(&mut args, params, &action.action)?;
             }
             false
         }
@@ -597,6 +624,41 @@ fn push_modifiers_arg(
     Ok(())
 }
 
+/// An index or an item view position: a number (list row) or an array of
+/// numbers (table cell, tree path)
+fn get_optional_position(
+    params: &Map<String, Value>,
+    action: &str,
+    key: &'static str,
+) -> Result<Option<JsArg>, RecordError> {
+    match params.get(key) {
+        Some(Value::Number(value)) => Ok(Some(JsArg::Number(value.clone()))),
+        Some(value @ Value::Array(items)) if items.iter().all(Value::is_number) => {
+            Ok(Some(JsArg::Data(value.clone())))
+        }
+        Some(_) => Err(RecordError::InvalidParamType {
+            action: action.into(),
+            param: key,
+        }),
+        None => Ok(None),
+    }
+}
+
+/// The tree column goes after the position it belongs to; it is recorded
+/// only when it is not the first one
+fn push_column_arg(
+    args: &mut Vec<JsArg>,
+    params: &Map<String, Value>,
+    action: &str,
+) -> Result<(), RecordError> {
+    if let Some(column) = get_optional_number(params, action, "column")? {
+        args.push(JsArg::Number(column.clone()));
+    }
+    Ok(())
+}
+
+/// Returns whether the index went into the arguments (it does not when the
+/// text stands for it), so that arguments tied to the index can follow it
 fn push_text_index_args(
     args: &mut Vec<JsArg>,
     params: &Map<String, Value>,
@@ -604,18 +666,8 @@ fn push_text_index_args(
     index_key: &'static str,
     text_key: &'static str,
     behavior: TextIndexBehavior,
-) -> Result<(), RecordError> {
-    let index_value = match params.get(index_key) {
-        Some(Value::Number(value)) => Some(JsArg::Number(value.clone())),
-        Some(Value::String(value)) => Some(JsArg::String(value.clone())),
-        Some(_) => {
-            return Err(RecordError::InvalidParamType {
-                action: action.into(),
-                param: index_key,
-            });
-        }
-        None => None,
-    };
+) -> Result<bool, RecordError> {
+    let index_value = get_optional_position(params, action, index_key)?;
     let text_value = match params.get(text_key) {
         Some(Value::String(value)) => Some(JsArg::String(value.clone())),
         Some(_) => {
@@ -627,6 +679,11 @@ fn push_text_index_args(
         None => None,
     };
 
+    let index_pushed = match behavior {
+        TextIndexBehavior::OnlyIndex => index_value.is_some(),
+        TextIndexBehavior::OnlyText => text_value.is_none() && index_value.is_some(),
+        TextIndexBehavior::TextIndex => index_value.is_some(),
+    };
     match behavior {
         TextIndexBehavior::OnlyIndex => {
             if let Some(arg) = index_value.or(text_value) {
@@ -664,7 +721,7 @@ fn push_text_index_args(
         }
     }
 
-    Ok(())
+    Ok(index_pushed)
 }
 
 fn maybe_compact_cycles(
@@ -1339,6 +1396,77 @@ mod tests {
             .contains("mouseClick(\"Canvas\", MouseButton.LeftButton, 10, 20, \"Ctrl+Shift\");"));
         assert!(text.contains("wheelEvent(\"Canvas\", 0, 0, 0, -120, \"Ctrl\");"));
         assert!(text.contains("buttonClick(\"Login\", \"Shift\");"));
+    }
+
+    #[test]
+    fn view_positions_render_as_numbers() {
+        let mut data = RecordData::new();
+        data.add_event(EventType::Launch, "main", "app", "linux");
+        data.add_action(
+            "main",
+            "delegateClick",
+            "Main/List",
+            r#"{"target_hint":"List","indexPath":5,"text":"Apple"}"#,
+        );
+        data.add_action(
+            "main",
+            "delegateDblClick",
+            "Main/Table",
+            r#"{"target_hint":"Table","indexPath":[2,3]}"#,
+        );
+        data.add_action(
+            "main",
+            "delegateClick",
+            "Main/Tree",
+            r#"{"target_hint":"Tree","indexPath":[0,1],"column":1,"text":"Leaf"}"#,
+        );
+        data.add_action(
+            "main",
+            "expandDelegate",
+            "Main/Tree",
+            r#"{"target_hint":"Tree","indexPath":[0]}"#,
+        );
+        data.add_action(
+            "main",
+            "setText",
+            "Main/Tree",
+            r#"{"target_hint":"Tree","text":"New","indexPath":[0,1],"column":2}"#,
+        );
+        let dir = tempdir().unwrap();
+        let (text, _) =
+            render_script_with_mappings(&data, &make_options(dir.path().to_path_buf(), false))
+                .unwrap();
+        assert!(text.contains("delegateClick(\"List\", 5);"));
+        assert!(text.contains("delegateDblClick(\"Table\", [2, 3]);"));
+        assert!(text.contains("delegateClick(\"Tree\", [0, 1], 1);"));
+        assert!(text.contains("expandDelegate(\"Tree\", [0]);"));
+        assert!(text.contains("setText(\"Tree\", \"New\", [0, 1], 2);"));
+    }
+
+    #[test]
+    fn tree_column_follows_position_after_text() {
+        let mut data = RecordData::new();
+        data.add_event(EventType::Launch, "main", "app", "linux");
+        data.add_action(
+            "main",
+            "delegateClick",
+            "Main/Tree",
+            r#"{"target_hint":"Tree","indexPath":[0,1],"column":1,"text":"Leaf"}"#,
+        );
+        let dir = tempdir().unwrap();
+        let mut options = make_options(dir.path().to_path_buf(), false);
+        let profile = Box::leak(Box::new(options.record_profile.clone()));
+        profile.text_index_behavior = TextIndexBehavior::TextIndex;
+        options.record_profile = profile;
+        let (text, _) = render_script_with_mappings(&data, &options).unwrap();
+        assert!(text.contains("delegateClick(\"Tree\", \"Leaf\", [0, 1], 1);"));
+
+        // Text alone stands for the cell, the column goes with the position
+        let profile = Box::leak(Box::new(options.record_profile.clone()));
+        profile.text_index_behavior = TextIndexBehavior::OnlyText;
+        options.record_profile = profile;
+        let (text, _) = render_script_with_mappings(&data, &options).unwrap();
+        assert!(text.contains("delegateClick(\"Tree\", \"Leaf\");"));
     }
 
     #[test]

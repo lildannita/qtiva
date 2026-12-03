@@ -2,9 +2,11 @@
 
 #include <QAbstractItemModel>
 #include <QItemSelectionModel>
+#include <QListView>
 #include <QMap>
 #include <QSet>
 #include <QStringList>
+#include <QTreeView>
 
 #include <utility>
 
@@ -74,15 +76,27 @@ QString changeTypeToString(common::ChangeType changeType) noexcept
     Q_UNREACHABLE();
 }
 
-QString treeIndexPath(const QModelIndex &index) noexcept
+QJsonArray treeIndexPath(const QModelIndex &index) noexcept
 {
-    QStringList parts;
+    QJsonArray rows;
     auto current = index;
     while (current.isValid()) {
-        parts.prepend(QString::number(current.row()));
+        rows.prepend(current.row());
         current = current.parent();
     }
-    return QStringLiteral("[%1]").arg(parts.join(QLatin1String(", ")));
+    return rows;
+}
+
+ViewPosition viewPosition(const QAbstractItemView *view, const QModelIndex &index) noexcept
+{
+    if (qobject_cast<const QTreeView *>(view) != nullptr) {
+        return { treeIndexPath(index), index.column() };
+    }
+    if (qobject_cast<const QListView *>(view) != nullptr) {
+        // A list shows a single model column (modelColumn), the row is enough
+        return { index.row() };
+    }
+    return { QJsonArray{ index.row(), index.column() } };
 }
 
 QString selectedCellsData(const QItemSelectionModel *selectionModel) noexcept

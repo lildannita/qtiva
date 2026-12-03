@@ -2,6 +2,7 @@
 
 #include <QEvent>
 #include <QJSValue>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QKeyEvent>
 #include <QLocale>
@@ -263,7 +264,7 @@ FilterResult qItemViewFilter(const QQuickItem *item, const QMouseEvent *event) n
     if (index == -1) {
         return FilterResult(builder::mouseClick(item, event));
     }
-    return FilterResult(builder::delegateClick(item, QString::number(index),
+    return FilterResult(builder::delegateClick(item, ViewPosition{ index },
                                                event->type() == QEvent::MouseButtonDblClick));
 }
 
@@ -285,9 +286,9 @@ FilterResult qTableViewFilter(const QQuickItem *item, const QMouseEvent *event) 
     if (cell.x() < 0 || cell.y() < 0) {
         return FilterResult(builder::mouseClick(item, event));
     }
-    const auto cellPath = QStringLiteral("%1, %2").arg(cell.y()).arg(cell.x());
+    const ViewPosition position{ QJsonArray{ cell.y(), cell.x() } };
     return FilterResult(
-        builder::delegateClick(item, cellPath, event->type() == QEvent::MouseButtonDblClick));
+        builder::delegateClick(item, position, event->type() == QEvent::MouseButtonDblClick));
 }
 #endif
 

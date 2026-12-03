@@ -5,6 +5,7 @@
 #include <Qt>
 #include <optional>
 
+#include "RecordTypes.hpp"
 #include "common/change_type.hpp"
 
 QT_BEGIN_NAMESPACE
@@ -42,11 +43,11 @@ QJsonObject selectViewItem(const QObject *target, int index) noexcept;
 // ---------------------------------------------------------------------------
 // Delegates / trees
 // ---------------------------------------------------------------------------
-QJsonObject delegateClick(const QObject *target, const QString &indexPath, bool isDouble,
+QJsonObject delegateClick(const QObject *target, const ViewPosition &position, bool isDouble,
                           const QString &text = QString()) noexcept;
-QJsonObject expandDelegate(const QObject *target, const QString &indexPath,
+QJsonObject expandDelegate(const QObject *target, const ViewPosition &position,
                            const QString &text = QString()) noexcept;
-QJsonObject collapseDelegate(const QObject *target, const QString &indexPath,
+QJsonObject collapseDelegate(const QObject *target, const ViewPosition &position,
                              const QString &text = QString()) noexcept;
 QJsonObject undoCommand(const QObject *target, int index, const QString &text = QString()) noexcept;
 QJsonObject setSelection(const QObject *target, const QString &cells) noexcept;
@@ -66,7 +67,7 @@ QJsonObject setDelayProgress(const QObject *target, double progress) noexcept;
 // Text editing
 // ---------------------------------------------------------------------------
 QJsonObject setText(const QObject *target, const QString &text,
-                    const QString &indexPath = QString()) noexcept;
+                    const std::optional<ViewPosition> &position = std::nullopt) noexcept;
 QJsonObject keyEvent(const QObject *target, const QString &keySequence) noexcept;
 
 // ---------------------------------------------------------------------------

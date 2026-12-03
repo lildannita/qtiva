@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QEvent>
+#include <QJsonArray>
 #include <QKeySequence>
 #include <QLatin1String>
 #include <QMetaObject>
@@ -30,6 +31,7 @@
 #include "common/change_type.hpp"
 
 QT_BEGIN_NAMESPACE
+class QAbstractItemView;
 class QItemSelectionModel;
 QT_END_NAMESPACE
 
@@ -290,6 +292,7 @@ inline QString modifiersToString(Qt::KeyboardModifiers modifiers) noexcept
 // Item-view helpers (Widgets only)
 // ============================================================================
 
-QString treeIndexPath(const QModelIndex &index) noexcept;
+QJsonArray treeIndexPath(const QModelIndex &index) noexcept;
+ViewPosition viewPosition(const QAbstractItemView *view, const QModelIndex &index) noexcept;
 QString selectedCellsData(const QItemSelectionModel *selectionModel) noexcept;
 } // namespace qtiva::agent::record::utils
