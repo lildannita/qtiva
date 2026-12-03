@@ -114,6 +114,13 @@ ActionOutcome mousePressReleaseOutside(GuiBridge *bridge, const LiveTarget &obje
         });
 }
 
+void mouseClickNow(QObject *object, Qt::MouseButton button, Qt::KeyboardModifiers modifiers,
+                   std::optional<QPoint> localPos, bool isDouble, ActionOutcome &inner) noexcept
+{
+    runMouseOperation(isDouble ? MouseOperation::DblClick : MouseOperation::Click, object, button,
+                      modifiers, localPos, inner);
+}
+
 ActionOutcome wheelEvent(GuiBridge *bridge, const LiveTarget &object, QPoint pixelDelta,
                          QPoint angleDelta, Qt::KeyboardModifiers modifiers,
                          std::optional<QPoint> localPos, int timeoutMs) noexcept

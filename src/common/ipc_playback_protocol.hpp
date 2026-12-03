@@ -29,6 +29,7 @@ inline constexpr char kDeltaY[] = "delta_y";
 inline constexpr char kAngleDeltaX[] = "angle_delta_x";
 inline constexpr char kAngleDeltaY[] = "angle_delta_y";
 inline constexpr char kIndexPath[] = "index_path";
+inline constexpr char kColumn[] = "column";
 inline constexpr char kCells[] = "cells";
 inline constexpr char kProgress[] = "progress";
 inline constexpr char kExpected[] = "expected";

@@ -129,6 +129,8 @@ void ScriptRunner::registerApi() noexcept
         var selectItem = function(){ return __qtiva.selectItem.apply(__qtiva, arguments); };
         var selectTabItem = function(){ return __qtiva.selectTabItem.apply(__qtiva, arguments); };
         var selectViewItem = function(){ return __qtiva.selectViewItem.apply(__qtiva, arguments); };
+        var delegateClick = function(){ return __qtiva.delegateClick.apply(__qtiva, arguments); };
+        var delegateDblClick = function(){ return __qtiva.delegateDblClick.apply(__qtiva, arguments); };
 
         var sleep = function(){ return __qtiva.sleep.apply(__qtiva, arguments); };
         var setDefaultTimeout = function(){ return __qtiva.setDefaultTimeout.apply(__qtiva, arguments); };

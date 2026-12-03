@@ -197,7 +197,7 @@ QJsonObject selectItem(const QObject *target, int index, const QString &text) no
     auto action = makeShell(QStringLiteral("selectItem"), target);
     setParam(action, QLatin1String("index"), index);
     if (!text.isEmpty()) {
-        setParam(action, QLatin1String("text"), text.simplified());
+        setParam(action, QLatin1String("text"), text);
     }
     return action;
 }
@@ -207,7 +207,7 @@ QJsonObject selectTabItem(const QObject *target, int index, const QString &text)
     auto action = makeShell(QStringLiteral("selectTabItem"), target);
     setParam(action, QLatin1String("index"), index);
     if (!text.isEmpty()) {
-        setParam(action, QLatin1String("text"), text.simplified());
+        setParam(action, QLatin1String("text"), text);
     }
     return action;
 }
@@ -230,7 +230,7 @@ QJsonObject delegateClick(const QObject *target, const ViewPosition &position, b
         isDouble ? QStringLiteral("delegateDblClick") : QStringLiteral("delegateClick"), target);
     setPosition(action, position);
     if (!text.isEmpty()) {
-        setParam(action, QLatin1String("text"), text.simplified());
+        setParam(action, QLatin1String("text"), text);
     }
     return action;
 }
@@ -241,7 +241,7 @@ QJsonObject expandDelegate(const QObject *target, const ViewPosition &position,
     auto action = makeShell(QStringLiteral("expandDelegate"), target);
     setPosition(action, position);
     if (!text.isEmpty()) {
-        setParam(action, QLatin1String("text"), text.simplified());
+        setParam(action, QLatin1String("text"), text);
     }
     return action;
 }
@@ -252,7 +252,7 @@ QJsonObject collapseDelegate(const QObject *target, const ViewPosition &position
     auto action = makeShell(QStringLiteral("collapseDelegate"), target);
     setPosition(action, position);
     if (!text.isEmpty()) {
-        setParam(action, QLatin1String("text"), text.simplified());
+        setParam(action, QLatin1String("text"), text);
     }
     return action;
 }
@@ -262,7 +262,7 @@ QJsonObject undoCommand(const QObject *target, int index, const QString &text) n
     auto action = makeShell(QStringLiteral("undoCommand"), target);
     setParam(action, QLatin1String("index"), index);
     if (!text.isEmpty()) {
-        setParam(action, QLatin1String("text"), text.simplified());
+        setParam(action, QLatin1String("text"), text);
     }
     return action;
 }

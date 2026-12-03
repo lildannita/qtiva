@@ -14,6 +14,7 @@
 #include "common/ipc_protocol.hpp"
 #include "common/ipc_playback_protocol.hpp"
 #include "handlers/ButtonHandlers.hpp"
+#include "handlers/DelegateHandlers.hpp"
 #include "handlers/ItemSelectorHandlers.hpp"
 #include "handlers/MouseAreaHandlers.hpp"
 #include "handlers/MouseHandlers.hpp"
@@ -80,6 +81,8 @@ PlaybackDispatcher::PlaybackDispatcher(GuiBridge *guiBridge, QObject *parent) no
     handlers_.insert(Command::SelectItem, new handlers::SelectItemHandler);
     handlers_.insert(Command::SelectTabItem, new handlers::SelectTabItemHandler);
     handlers_.insert(Command::SelectViewItem, new handlers::SelectViewItemHandler);
+    handlers_.insert(Command::DelegateClick, new handlers::DelegateClickHandler);
+    handlers_.insert(Command::DelegateDblClick, new handlers::DelegateDblClickHandler);
 }
 
 PlaybackDispatcher::~PlaybackDispatcher() noexcept
@@ -356,9 +359,10 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(PendingRequest &r
         // Snapshot the soft-outcome the handler may have populated even
         // when returning false - VerifyHandler uses this to remember the
         // last observed property value so the timeout result can carry
-        // accurate actual / expected fields.
+        // accurate actual / expected fields, the delegate handlers to tell
+        // which cell never showed up.
         if (!hardOutcome.ok() || !hardOutcome.actualValue.isEmpty()
-            || !hardOutcome.expectedValue.isEmpty()) {
+            || !hardOutcome.expectedValue.isEmpty() || !hardOutcome.diagnostic.isEmpty()) {
             request.lastSoftOutcome = hardOutcome;
         }
         return AttemptKind::KeepWaiting;
@@ -505,6 +509,8 @@ QJsonObject PlaybackDispatcher::buildTimeoutResult(const PendingRequest &request
         return buildResult(request, outcome);
     }
 
+    // What the handler waited for, if it said
+    outcome.diagnostic = soft.diagnostic;
     outcome.errorCode = qtiva::ipc::playback::Error::Timeout;
     return buildResult(request, outcome);
 }

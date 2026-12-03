@@ -75,6 +75,12 @@ public:
     Q_INVOKABLE void selectTabItem(const QJSValue &target, const QJSValue &arg1,
                                    const QJSValue &arg2 = QJSValue()) noexcept;
     Q_INVOKABLE void selectViewItem(const QJSValue &target, const QJSValue &index) noexcept;
+    Q_INVOKABLE void delegateClick(const QJSValue &target, const QJSValue &arg1,
+                                   const QJSValue &arg2 = QJSValue(),
+                                   const QJSValue &arg3 = QJSValue()) noexcept;
+    Q_INVOKABLE void delegateDblClick(const QJSValue &target, const QJSValue &arg1,
+                                      const QJSValue &arg2 = QJSValue(),
+                                      const QJSValue &arg3 = QJSValue()) noexcept;
 
     // ============================================================================
     // Tools API

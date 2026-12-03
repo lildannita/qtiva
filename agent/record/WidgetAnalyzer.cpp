@@ -373,7 +373,7 @@ FilterResult qTreeViewFilter(const QWidget *widget, const QMouseEvent *event,
     const auto variant = view->model()->data(extra.changeModelIndex);
     const auto text = variant.canConvert<QString>() ? variant.toString() : QString{};
     // A node expands as a whole row, its column does not matter
-    const ViewPosition position{ utils::treeIndexPath(extra.changeModelIndex) };
+    const ViewPosition position{ utils::treeIndexPath(extra.changeModelIndex, view->rootIndex()) };
 
     const auto expanded = *extra.changeType == ExtraInfoForDelayed::Expanded;
     return FilterResult(expanded ? builder::expandDelegate(widget, position, text)

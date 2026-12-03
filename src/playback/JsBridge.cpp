@@ -3,7 +3,12 @@
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QJsonArray>
 #include <QTimer>
+
+#include <cmath>
+#include <limits>
+#include <optional>
 
 #include "ActionRunner.hpp"
 #include "common/ipc_playback_protocol.hpp"
@@ -134,6 +139,89 @@ namespace {
             return std::nullopt;
         }
         return getApiUsageError();
+    }
+
+    // A row, a column or one step of a tree path: a whole number >= 0
+    bool isViewNumber(const QJSValue &value) noexcept
+    {
+        if (!value.isNumber()) {
+            return false;
+        }
+        const auto number = value.toNumber();
+        return number >= 0 && number <= std::numeric_limits<int>::max()
+               && std::floor(number) == number;
+    }
+
+    // An item view position: a list row (5), [row, column] for a table, the
+    // rows from the root for a tree ([0, 2, 1]). Whether the shape fits the
+    // view is checked by the agent, which knows the view.
+    std::optional<QJsonValue> unwrapViewPosition(const QJSValue &raw) noexcept
+    {
+        if (isViewNumber(raw)) {
+            return QJsonValue(raw.toInt());
+        }
+        if (!raw.isArray()) {
+            return std::nullopt;
+        }
+        const auto length = raw.property(QStringLiteral("length")).toInt();
+        if (length <= 0) {
+            return std::nullopt;
+        }
+        QJsonArray rows;
+        for (int i = 0; i < length; ++i) {
+            const auto step = raw.property(static_cast<quint32>(i));
+            if (!isViewNumber(step)) {
+                return std::nullopt;
+            }
+            rows.append(step.toInt());
+        }
+        return QJsonValue(rows);
+    }
+
+    // Shared params builder for the commands that address an item view cell.
+    // Accepts:
+    //   (position)                     -> kIndexPath
+    //   (position, column)             -> kIndexPath + kColumn (tree path only)
+    //   (text)                         -> kTextMatch
+    //   (text, position[, column])     -> kTextMatch + kIndexPath (+ kColumn),
+    //                                     the text is checked against the cell
+    JsOptError buildViewCellParams(const QJSValueList &args, QJsonObject &out) noexcept
+    {
+        Q_ASSERT(args.size() == 3);
+        // A string is always the text, and the position and the column come
+        // after it; without the text they take its place
+        const auto hasText = args.at(0).isString();
+        const auto &position = args.at(hasText ? 1 : 0);
+        const auto &column = args.at(hasText ? 2 : 1);
+        if (!hasText && argPassed(args.at(2))) {
+            return getApiUsageError();
+        }
+
+        if (hasText) {
+            out.insert(QLatin1String(ipc::playback::key::kTextMatch), args.at(0).toString());
+        }
+        if (!argPassed(position)) {
+            // The text alone stands for the cell, a column needs a position
+            if (!hasText || argPassed(column)) {
+                return getApiUsageError();
+            }
+            return std::nullopt;
+        }
+
+        const auto path = unwrapViewPosition(position);
+        if (!path.has_value()) {
+            return getApiUsageError();
+        }
+        out.insert(QLatin1String(ipc::playback::key::kIndexPath), *path);
+
+        if (argPassed(column)) {
+            // Only a tree path has no room for the column
+            if (!path->isArray() || !isViewNumber(column)) {
+                return getApiUsageError();
+            }
+            out.insert(QLatin1String(ipc::playback::key::kColumn), column.toInt());
+        }
+        return std::nullopt;
     }
 } // namespace
 
@@ -791,6 +879,32 @@ void JsBridge::selectViewItem(const QJSValue &target, const QJSValue &index) noe
         return std::nullopt;
     };
     ActionRunner::run(runner_, spec, target, { index }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::delegateClick(const QJSValue &target, const QJSValue &arg1, const QJSValue &arg2,
+                             const QJSValue &arg3) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::DelegateClick,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams = &buildViewCellParams;
+    ActionRunner::run(runner_, spec, target, { arg1, arg2, arg3 }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::delegateDblClick(const QJSValue &target, const QJSValue &arg1, const QJSValue &arg2,
+                                const QJSValue &arg3) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::DelegateDblClick,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams = &buildViewCellParams;
+    ActionRunner::run(runner_, spec, target, { arg1, arg2, arg3 }, QJSValue(), buildParams, {});
 }
 
 // ============================================================================

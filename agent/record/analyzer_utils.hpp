@@ -292,7 +292,8 @@ inline QString modifiersToString(Qt::KeyboardModifiers modifiers) noexcept
 // Item-view helpers (Widgets only)
 // ============================================================================
 
-QJsonArray treeIndexPath(const QModelIndex &index) noexcept;
+/// Rows from `root` (the view's root index) down to `index`
+QJsonArray treeIndexPath(const QModelIndex &index, const QModelIndex &root) noexcept;
 ViewPosition viewPosition(const QAbstractItemView *view, const QModelIndex &index) noexcept;
 QString selectedCellsData(const QItemSelectionModel *selectionModel) noexcept;
 } // namespace qtiva::agent::record::utils

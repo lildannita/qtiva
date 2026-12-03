@@ -76,11 +76,11 @@ QString changeTypeToString(common::ChangeType changeType) noexcept
     Q_UNREACHABLE();
 }
 
-QJsonArray treeIndexPath(const QModelIndex &index) noexcept
+QJsonArray treeIndexPath(const QModelIndex &index, const QModelIndex &root) noexcept
 {
     QJsonArray rows;
     auto current = index;
-    while (current.isValid()) {
+    while (current.isValid() && current != root) {
         rows.prepend(current.row());
         current = current.parent();
     }
@@ -90,7 +90,7 @@ QJsonArray treeIndexPath(const QModelIndex &index) noexcept
 ViewPosition viewPosition(const QAbstractItemView *view, const QModelIndex &index) noexcept
 {
     if (qobject_cast<const QTreeView *>(view) != nullptr) {
-        return { treeIndexPath(index), index.column() };
+        return { treeIndexPath(index, view->rootIndex()), index.column() };
     }
     if (qobject_cast<const QListView *>(view) != nullptr) {
         // A list shows a single model column (modelColumn), the row is enough
