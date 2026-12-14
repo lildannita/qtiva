@@ -229,13 +229,9 @@ void ActionRecorder::handleEvent(QObject *watched, QEvent *event) noexcept
         return;
     }
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    // Qt 5 always delivers the release to an item: a fallback there would
-    // analyse a release deferred by deferMouseRelease() a second time
     if (type == QEvent::MouseButtonRelease && watched->inherits("QQuickWindow")) {
         deferWindowRelease(static_cast<QMouseEvent *>(event));
     }
-#endif
 
     if (!dedup_.shouldProcess(watched, event)) {
         return;
@@ -409,6 +405,9 @@ void ActionRecorder::handleMouseDblClick(QObject *receiver, QMouseEvent *event,
 void ActionRecorder::deferMouseRelease(QObject *receiver, const QMouseEvent *event,
                                        TargetKind kind) noexcept
 {
+    // The item has the release: the fallback of deferWindowRelease(), queued
+    // first since the window sees the release first, must not analyse it too
+    windowRelease_.reset();
     std::shared_ptr<QMouseEvent> release = utils::cloneMouseEvent(event);
     QTimer::singleShot(0, this, [this, target = QPointer<QObject>(receiver), release, kind] {
         if (target != nullptr) {
@@ -423,7 +422,9 @@ void ActionRecorder::deferMouseRelease(QObject *receiver, const QMouseEvent *eve
 // such a child, a TableView cell with a plain delegate say, leaves no grabber
 // and only the window gets the release. Once the window has delivered the
 // release, a press no item released is handed to the nearest Flickable, as
-// in Qt 5, where the Flickable itself took the press.
+// in Qt 5, where the Flickable itself took the press. Qt 5 too delivers no
+// release to an item once a pointer handler, the TapHandler of a qttreeview
+// indicator say, has grabbed the press.
 void ActionRecorder::deferWindowRelease(const QMouseEvent *event) noexcept
 {
     if (qobject_cast<QQuickItem *>(lastPress_.receiver.data()) == nullptr) {
