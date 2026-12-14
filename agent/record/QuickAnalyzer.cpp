@@ -15,6 +15,7 @@
 #include "action_builder.hpp"
 #include "analyzer_utils.hpp"
 #include "utils/qt_compat.hpp"
+#include "utils/table_view_cells.hpp"
 #include "common/change_type.hpp"
 
 namespace {
@@ -281,7 +282,6 @@ FilterResult qItemViewFilter(const QQuickItem *item, const QMouseEvent *event) n
                                                event->type() == QEvent::MouseButtonDblClick));
 }
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 FilterResult qTableViewFilter(const QQuickItem *item, const QMouseEvent *event) noexcept
 {
     if (!utils::mouseEventCanBeFiltered(item, event)) {
@@ -292,10 +292,14 @@ FilterResult qTableViewFilter(const QQuickItem *item, const QMouseEvent *event) 
         return {};
     }
     const auto local = contentPos(item, event);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     // QQuickTableView provides cellAtPosition() in Qt6
     QPoint cell(-1, -1);
     QMetaObject::invokeMethod(const_cast<QQuickItem *>(item), "cellAtPosition",
                               Q_RETURN_ARG(QPoint, cell), Q_ARG(QPointF, local));
+#else
+    const auto cell = tableCellAt(item, local).value_or(QPoint(-1, -1));
+#endif
     if (cell.x() < 0 || cell.y() < 0) {
         return FilterResult(builder::mouseClick(item, event));
     }
@@ -303,7 +307,6 @@ FilterResult qTableViewFilter(const QQuickItem *item, const QMouseEvent *event) 
     return FilterResult(
         builder::delegateClick(item, position, event->type() == QEvent::MouseButtonDblClick));
 }
-#endif
 
 FilterResult qPathViewFilter(const QQuickItem *item, const QMouseEvent *event,
                              const ExtraInfoForDelayed &) noexcept
@@ -406,11 +409,7 @@ QuickAnalyzer::QuickAnalyzer(QObject *parent) noexcept
     mouseFilters_ = {
         qDelayButtonFilter, qScrollBarFilter, qComboBoxContainerFilter, qTumblerFilter,
         qButtonsFilter, // must stay in this position
-        qSwipeViewFilter,   qItemViewFilter,
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        qTableViewFilter,
-#endif
-        qTextFocusFilter,
+        qSwipeViewFilter,   qItemViewFilter,  qTableViewFilter,         qTextFocusFilter,
     };
 
     signalFilters_ = {

@@ -55,7 +55,7 @@ std::optional<QPoint> showViewCell(QAbstractItemView *view, const ViewCellReques
                                    ActionOutcome &outcome) noexcept;
 
 /// GUI thread only. Checks that the requested cell is in the model of a QML
-/// item view (ListView, GridView, TableView in Qt 6), with the split of
+/// item view (ListView, GridView, TableView), with the split of
 /// findViewCell(): an error for a request that cannot fit the view, only a
 /// diagnostic for a cell that is not there (yet). A QML view is addressed by
 /// position only, the recorder has no text for it.

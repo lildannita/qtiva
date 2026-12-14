@@ -68,9 +68,7 @@ enum class QuickClass {
     TextEdit,
     Window,
     Dialog,
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     TableView,
-#endif
     // Meta-only entries used by processKeyEvent to re-target the text to the
     // outer SpinBox/ComboBox instead of the inner text input
     ExtSpinBox,

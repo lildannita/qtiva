@@ -17,10 +17,7 @@ using namespace qtiva::agent::playback::handlers;
 constexpr auto kDelegateClasses = {
     "QAbstractItemView",
     "QQuickItemView",
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    // Qt 5 TableView has no API to find or show a cell
     "QQuickTableView",
-#endif
 };
 
 bool delegateReady(const ActionContext &ctx, ActionOutcome &outcome) noexcept

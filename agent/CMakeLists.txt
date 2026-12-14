@@ -137,6 +137,7 @@ set(agent_HEADERS
     utils/object_path.hpp
     utils/property_serializer.hpp
     utils/qt_compat.hpp
+    utils/table_view_cells.hpp
     probe/AgentGuard.hpp
     probe/LaunchEnv.hpp
     probe/Watchdog.hpp
@@ -173,6 +174,7 @@ set(agent_HEADERS
 set(agent_SOURCES
     utils/object_path.cpp
     utils/property_serializer.cpp
+    utils/table_view_cells.cpp
     probe/AgentInitializer.cpp
     probe/AgentGuard.cpp
     probe/LaunchEnv.cpp

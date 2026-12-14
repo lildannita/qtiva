@@ -59,9 +59,7 @@ const std::map<QuickClass, std::pair<QLatin1String, std::size_t>> &quickMetaMap(
         { QuickClass::TextEdit, { QLatin1String("QQuickTextEdit"), 1 } },
         { QuickClass::Window, { QLatin1String("QQuickWindow"), 1 } },
         { QuickClass::Dialog, { QLatin1String("QQuickDialog"), 1 } },
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         { QuickClass::TableView, { QLatin1String("QQuickTableView"), 1 } },
-#endif
         { QuickClass::ExtSpinBox, { QLatin1String("QQuickSpinBox"), 2 } },
         { QuickClass::ExtComboBox, { QLatin1String("QQuickComboBox"), 2 } },
     };

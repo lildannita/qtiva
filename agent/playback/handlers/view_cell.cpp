@@ -19,9 +19,12 @@
 #include <QTreeView>
 #include <QVariant>
 
+#include <algorithm>
+#include <cmath>
 #include <vector>
 
 #include "common/ipc_playback_protocol.hpp"
+#include "utils/table_view_cells.hpp"
 
 namespace {
 using namespace qtiva::agent::playback;
@@ -291,12 +294,7 @@ QModelIndex findByText(const QAbstractItemView *view, const QModelIndex &parent,
 
 bool isTableView(const QObject *view) noexcept
 {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     return view->inherits("QQuickTableView");
-#else
-    Q_UNUSED(view);
-    return false;
-#endif
 }
 
 int positionMode(const QObject *view, const char *key) noexcept
@@ -320,6 +318,7 @@ void setNoMethod(ActionOutcome &outcome, const char *method) noexcept
     outcome.diagnostic = QStringLiteral("cannot call '%1' of the view").arg(QLatin1String(method));
 }
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 // TableView takes its PositionMode as a type that invokeMethod() cannot name
 // without the private header. A call through the QML engine turns a number
 // into it, the way QML code passes TableView.Contain.
@@ -344,6 +343,80 @@ bool positionViewAtCell(QQuickItem *view, const QPoint &cell, ActionOutcome &out
     }
     return true;
 }
+#else
+// Moves the content of a Flickable by (dx, dy) within its bounds. Returns
+// false when it cannot move at all: it is at the bound in that direction.
+bool scrollViewBy(QQuickItem *view, qreal dx, qreal dy) noexcept
+{
+    const auto moveAxis = [view](const char *position, const char *origin, const char *size,
+                                 qreal extent, qreal delta) {
+        const auto current = view->property(position).toReal();
+        const auto min = view->property(origin).toReal();
+        const auto max = std::max(min, min + view->property(size).toReal() - extent);
+        const auto target = std::clamp(current + delta, min, max);
+        if (std::abs(target - current) < 0.5) {
+            return false;
+        }
+        view->setProperty(position, target);
+        return true;
+    };
+    const auto movedX
+        = dx != 0 && moveAxis("contentX", "originX", "contentWidth", view->width(), dx);
+    const auto movedY
+        = dy != 0 && moveAxis("contentY", "originY", "contentHeight", view->height(), dy);
+    return movedX || movedY;
+}
+
+// Qt 5 TableView cannot scroll to a cell. A person scrolls towards it half a
+// view at a time until its delegate shows up, then on until all of the cell
+// is in sight, like TableView.Contain in Qt 6. forceLayout() loads the cells
+// a step brings in at once rather than at the next polish.
+QQuickItem *showTableCell(QQuickItem *view, const QPoint &cell, ActionOutcome &outcome) noexcept
+{
+    auto *delegate = qtiva::agent::utils::tableCellItem(view, cell);
+    while (delegate == nullptr) {
+        const auto loaded = qtiva::agent::utils::loadedTableCells(view);
+        if (loaded.isNull()) {
+            setInvalid(outcome, QStringLiteral("the TableView shows no cells"));
+            return nullptr;
+        }
+        const auto dx = cell.x() < loaded.left() ? -1 : (cell.x() > loaded.right() ? 1 : 0);
+        const auto dy = cell.y() < loaded.top() ? -1 : (cell.y() > loaded.bottom() ? 1 : 0);
+        // No direction: a row or column of zero size, which has no delegate
+        if ((dx == 0 && dy == 0)
+            || !scrollViewBy(view, dx * view->width() / 2, dy * view->height() / 2)) {
+            setInvalid(
+                outcome,
+                QStringLiteral("[%1, %2] has no visible delegate").arg(cell.y()).arg(cell.x()));
+            return nullptr;
+        }
+        if (!QMetaObject::invokeMethod(view, "forceLayout")) {
+            setNoMethod(outcome, "forceLayout");
+            return nullptr;
+        }
+        delegate = qtiva::agent::utils::tableCellItem(view, cell);
+    }
+
+    // The least scrolling that brings all of the cell in sight. A cell
+    // larger than the view keeps its start in sight.
+    const auto overflow = [](qreal start, qreal end, qreal extent) -> qreal {
+        if (start < 0) {
+            return start;
+        }
+        return end > extent ? std::min(end - extent, start) : 0;
+    };
+    const auto rect = delegate->mapRectToItem(view, delegate->boundingRect());
+    if (scrollViewBy(view, overflow(rect.left(), rect.right(), view->width()),
+                     overflow(rect.top(), rect.bottom(), view->height()))) {
+        if (!QMetaObject::invokeMethod(view, "forceLayout")) {
+            setNoMethod(outcome, "forceLayout");
+            return nullptr;
+        }
+        delegate = qtiva::agent::utils::tableCellItem(view, cell);
+    }
+    return delegate;
+}
+#endif
 } // namespace
 
 namespace qtiva::agent::playback::handlers {
@@ -505,6 +578,7 @@ std::optional<QPointF> showQuickViewCell(QQuickItem *view, const ViewCellRequest
         const auto rowColumn = request.position->toArray();
         // TableView cells are (column, row)
         const QPoint cell(rowColumn.at(1).toInt(), rowColumn.at(0).toInt());
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         if (!positionViewAtCell(view, cell, outcome)) {
             return std::nullopt;
         }
@@ -519,6 +593,12 @@ std::optional<QPointF> showQuickViewCell(QQuickItem *view, const ViewCellRequest
             setNoMethod(outcome, "itemAtCell");
             return std::nullopt;
         }
+#else
+        delegate = showTableCell(view, cell, outcome);
+        if (!outcome.ok()) {
+            return std::nullopt;
+        }
+#endif
     }
     else {
         const auto index = request.position->toInt();
