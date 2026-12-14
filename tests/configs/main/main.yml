@@ -99,6 +99,23 @@ apps:
         apk: ${TEST_QT515_DIR}/android-x86_64/apk/qtwidgets_full_app.apk
         qt_libs: ${TEST_QT515_ANDROID}
 
+  qtquick_itemviews_app_515:
+    mapping: mappings/qtquick_itemviews_515_mapping.yml
+    profiles:
+      linux:
+        path: ${TEST_QT515_DIR}/linux-x86_64/bin/qtquick_itemviews_app
+      macos:
+        path: ${TEST_QT515_DIR}/macos-arm64/bin/qtquick_itemviews_app
+      windows-mingw:
+        path: ${TEST_QT515_DIR}/windows-x86_64/bin/qtquick_itemviews_app.exe
+        qt_libs: ${TEST_QT515_WINDOWS_MINGW}
+      android:
+        apk: ${TEST_QT515_DIR}/android-arm64-v8a/apk/qtquick_itemviews_app.apk
+        qt_libs: ${TEST_QT515_ANDROID}
+      android-emulator:
+        apk: ${TEST_QT515_DIR}/android-x86_64/apk/qtquick_itemviews_app.apk
+        qt_libs: ${TEST_QT515_ANDROID}
+
 
   # ========== Qt 6.5 ==========
 
@@ -183,6 +200,23 @@ apps:
         apk: ${TEST_QT65_DIR}/android-x86_64/apk/qtwidgets_full_app.apk
         qt_libs: ${TEST_QT65_EMULATOR_ANDROID}
 
+  qtquick_itemviews_app_65:
+    mapping: mappings/qtquick_itemviews_65_mapping.yml
+    profiles:
+      linux:
+        path: ${TEST_QT65_DIR}/linux-x86_64/bin/qtquick_itemviews_app
+      macos:
+        path: ${TEST_QT65_DIR}/macos-arm64/bin/qtquick_itemviews_app
+      windows-mingw:
+        path: ${TEST_QT65_DIR}/windows-x86_64/bin/qtquick_itemviews_app.exe
+        qt_libs: ${TEST_QT65_WINDOWS_MINGW}
+      android:
+        apk: ${TEST_QT65_DIR}/android-arm64-v8a/apk/qtquick_itemviews_app.apk
+        qt_libs: ${TEST_QT65_ANDROID}
+      android-emulator:
+        apk: ${TEST_QT65_DIR}/android-x86_64/apk/qtquick_itemviews_app.apk
+        qt_libs: ${TEST_QT65_EMULATOR_ANDROID}
+
 
   # ========== Qt 6.8 ==========
 
@@ -265,6 +299,23 @@ apps:
         qt_libs: ${TEST_QT68_ANDROID}
       android-emulator:
         apk: ${TEST_QT68_DIR}/android-x86_64/apk/qtwidgets_full_app.apk
+        qt_libs: ${TEST_QT68_EMULATOR_ANDROID}
+
+  qtquick_itemviews_app_68:
+    mapping: mappings/qtquick_itemviews_68_mapping.yml
+    profiles:
+      linux:
+        path: ${TEST_QT68_DIR}/linux-x86_64/bin/qtquick_itemviews_app
+      macos:
+        path: ${TEST_QT68_DIR}/macos-arm64/bin/qtquick_itemviews_app
+      windows-mingw:
+        path: ${TEST_QT68_DIR}/windows-x86_64/bin/qtquick_itemviews_app.exe
+        qt_libs: ${TEST_QT68_WINDOWS_MINGW}
+      android:
+        apk: ${TEST_QT68_DIR}/android-arm64-v8a/apk/qtquick_itemviews_app.apk
+        qt_libs: ${TEST_QT68_ANDROID}
+      android-emulator:
+        apk: ${TEST_QT68_DIR}/android-x86_64/apk/qtquick_itemviews_app.apk
         qt_libs: ${TEST_QT68_EMULATOR_ANDROID}
 
 record:

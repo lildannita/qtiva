@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="TreePage.qml">qt6/TreePage.qml</file>
+    </qresource>
+</RCC>
