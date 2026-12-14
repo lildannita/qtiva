@@ -30,6 +30,7 @@
 #include "WidgetAnalyzer.hpp"
 #include "utils/object_path.hpp"
 #include "utils/qt_compat.hpp"
+#include "utils/table_view_cells.hpp"
 
 namespace {
 constexpr qint64 kPressReleaseHoldMs = 100;
@@ -45,8 +46,16 @@ bool isQQuickFlickable(QObject *obj) noexcept
 // style says so (the macOS one does), after the recorder has seen the
 // release: QTreeView expands or collapses a node, QTabBar selects a tab.
 // True for a release on such a tab bar or on the viewport of such a tree.
+// The qttreeview TreeView of Qt 5 expands a node from a TapHandler of the
+// delegate, which may get the release after the view: true for any release
+// on it.
 bool actsOnRelease(QObject *receiver) noexcept
 {
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    if (qtiva::agent::utils::isQuickTreeView(receiver)) {
+        return true;
+    }
+#endif
     auto *widget = qobject_cast<QWidget *>(receiver);
     if (widget == nullptr) {
         return false;
@@ -220,9 +229,13 @@ void ActionRecorder::handleEvent(QObject *watched, QEvent *event) noexcept
         return;
     }
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    // Qt 5 always delivers the release to an item: a fallback there would
+    // analyse a release deferred by deferMouseRelease() a second time
     if (type == QEvent::MouseButtonRelease && watched->inherits("QQuickWindow")) {
         deferWindowRelease(static_cast<QMouseEvent *>(event));
     }
+#endif
 
     if (!dedup_.shouldProcess(watched, event)) {
         return;

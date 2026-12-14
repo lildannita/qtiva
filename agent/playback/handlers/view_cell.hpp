@@ -69,7 +69,6 @@ bool checkQuickCell(const QQuickItem *view, const ViewCellRequest &request,
 std::optional<QPointF> showQuickCell(QQuickItem *view, const ViewCellRequest &request,
                                      ActionOutcome &outcome) noexcept;
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 /// A node of a QML TreeView: its column 0 index and the row of the view
 /// that shows it.
 struct QuickTreeNode {
@@ -78,10 +77,9 @@ struct QuickTreeNode {
 };
 
 /// GUI thread only. Finds the node at the requested path of a QML TreeView
-/// (Qt 6), with the split of checkQuickCell(). Nodes inside a collapsed
+/// (Qt 6, or qttreeview on Qt 5), with the split of checkQuickCell(). Nodes inside a collapsed
 /// one are not there.
 std::optional<QuickTreeNode> findQuickTreeNode(const QQuickItem *view,
                                                const ViewCellRequest &request,
                                                ActionOutcome &outcome) noexcept;
-#endif
 } // namespace qtiva::agent::playback::handlers

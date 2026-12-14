@@ -30,9 +30,8 @@ namespace {
 using namespace qtiva::agent::playback;
 using handlers::ViewCellRequest;
 using qtiva::agent::utils::isQuickTableView;
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 using qtiva::agent::utils::isQuickTreeView;
-#endif
+using qtiva::agent::utils::treeCellAtIndex;
 
 // Outcome and texts
 
@@ -323,19 +322,15 @@ enum class QuickViewKind {
     // ListView or GridView: cells by index
     List,
     Table,
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     Tree,
-#endif
 };
 
 QuickViewKind quickViewKind(const QObject *view) noexcept
 {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     // A TreeView is a TableView too, so it is asked about first
     if (isQuickTreeView(view)) {
         return QuickViewKind::Tree;
     }
-#endif
     if (isQuickTableView(view)) {
         return QuickViewKind::Table;
     }
@@ -593,20 +588,7 @@ QQuickItem *showTableCell(QQuickItem *view, const QPoint &cell, ActionOutcome &o
 }
 #endif
 
-// QML TreeView, Qt 6
-
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-// The (column, row) of the view that shows `index`, with a row of -1 while
-// a collapsed ancestor hides it
-QPoint treeCellAtIndex(const QQuickItem *view, const QModelIndex &index) noexcept
-{
-    QPoint cell(-1, -1);
-    [[maybe_unused]] const auto called
-        = QMetaObject::invokeMethod(const_cast<QQuickItem *>(view), "cellAtIndex",
-                                    Q_RETURN_ARG(QPoint, cell), Q_ARG(QModelIndex, index));
-    Q_ASSERT_X(called, "treeCellAtIndex", "a TreeView without cellAtIndex()");
-    return cell;
-}
+// QML TreeView
 
 bool isTreeNodeExpanded(const QQuickItem *view, const QModelIndex &node) noexcept
 {
@@ -675,7 +657,6 @@ QModelIndex findTreeIndex(const QQuickItem *view, const ViewCellRequest &request
     }
     return model->index(rows.last().toInt(), column, parent);
 }
-#endif
 } // namespace
 
 namespace qtiva::agent::playback::handlers {
@@ -770,11 +751,9 @@ bool checkQuickCell(const QQuickItem *view, const ViewCellRequest &request,
         return checkNoColumn(request, outcome) && checkListIndex(view, request, outcome);
     case QuickViewKind::Table:
         return checkNoColumn(request, outcome) && checkTableCell(view, request, outcome);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     case QuickViewKind::Tree:
         return findTreeIndex(view, request, outcome).isValid()
                && checkTableCellsLoaded(view, outcome);
-#endif
     }
     Q_UNREACHABLE();
 }
@@ -798,12 +777,10 @@ std::optional<QPointF> showQuickCell(QQuickItem *view, const ViewCellRequest &re
     case QuickViewKind::Table:
         delegate = showTableCell(view, requestedTableCell(*request.position), outcome);
         break;
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     case QuickViewKind::Tree:
         delegate = showTableCell(view, treeCellAtIndex(view, findTreeIndex(view, request, outcome)),
                                  outcome);
         break;
-#endif
     }
     if (!outcome.ok()) {
         return std::nullopt;
@@ -826,7 +803,6 @@ std::optional<QPointF> showQuickCell(QQuickItem *view, const ViewCellRequest &re
     return rect.center();
 }
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 std::optional<QuickTreeNode> findQuickTreeNode(const QQuickItem *view,
                                                const ViewCellRequest &request,
                                                ActionOutcome &outcome) noexcept
@@ -841,5 +817,4 @@ std::optional<QuickTreeNode> findQuickTreeNode(const QQuickItem *view,
     }
     return QuickTreeNode{ index, treeCellAtIndex(view, index).y() };
 }
-#endif
 } // namespace qtiva::agent::playback::handlers

@@ -27,9 +27,7 @@ constexpr auto kDelegateClasses = {
 };
 constexpr auto kTreeNodeClasses = {
     "QTreeView",
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     "QQuickTreeView",
-#endif
 };
 
 bool delegateReady(const ActionContext &ctx, ActionOutcome &outcome) noexcept
@@ -120,7 +118,6 @@ QModelIndex findExpandableWidgetNode(const QTreeView *view, const ViewCellReques
     return node;
 }
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 std::optional<QuickTreeNode> findExpandableQuickNode(const QQuickItem *view,
                                                      const ViewCellRequest &request,
                                                      ActionOutcome &outcome) noexcept
@@ -136,7 +133,6 @@ std::optional<QuickTreeNode> findExpandableQuickNode(const QQuickItem *view,
     }
     return node;
 }
-#endif
 
 bool treeNodeReady(const ActionContext &ctx, ActionOutcome &outcome) noexcept
 {
@@ -148,14 +144,9 @@ bool treeNodeReady(const ActionContext &ctx, ActionOutcome &outcome) noexcept
     if (const auto *view = qobject_cast<const QTreeView *>(target)) {
         return findExpandableWidgetNode(view, request, outcome).isValid();
     }
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     const auto *view = qobject_cast<const QQuickItem *>(target);
     Q_ASSERT_X(view != nullptr, "treeNodeReady", "a tree node class that is not a QQuickItem");
     return findExpandableQuickNode(view, request, outcome).has_value();
-#else
-    Q_ASSERT_X(false, "treeNodeReady", "a tree node class that is not a QTreeView");
-    return false;
-#endif
 }
 
 void setWidgetNodeExpanded(QTreeView *view, const ViewCellRequest &request, bool expand,
@@ -172,7 +163,6 @@ void setWidgetNodeExpanded(QTreeView *view, const ViewCellRequest &request, bool
     view->setExpanded(node, expand);
 }
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 void setQuickNodeExpanded(QQuickItem *view, const ViewCellRequest &request, bool expand,
                           ActionOutcome &inner) noexcept
 {
@@ -191,7 +181,6 @@ void setQuickNodeExpanded(QQuickItem *view, const ViewCellRequest &request, bool
             = QStringLiteral("cannot call '%1' of the TreeView").arg(QLatin1String(method));
     }
 }
-#endif
 
 ActionOutcome performSetExpanded(const ActionContext &ctx, bool expand) noexcept
 {
@@ -209,7 +198,6 @@ ActionOutcome performSetExpanded(const ActionContext &ctx, bool expand) noexcept
                 setWidgetNodeExpanded(view, request, expand, inner);
                 return;
             }
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
             auto *view = qobject_cast<QQuickItem *>(target);
             Q_ASSERT_X(view != nullptr, "performSetExpanded",
                        "a tree node class that is not a QQuickItem");
@@ -217,7 +205,6 @@ ActionOutcome performSetExpanded(const ActionContext &ctx, bool expand) noexcept
                 setQuickNodeExpanded(view, request, expand, inner);
                 return;
             }
-#endif
             inner.errorCode = qtiva::ipc::playback::Error::InternalError;
             inner.diagnostic = QStringLiteral("the target is neither a QTreeView nor a TreeView");
         });

@@ -1,37 +1,84 @@
 #include "table_view_cells.hpp"
 
+#include <QMetaObject>
+#include <QQuickItem>
+
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
 #include <QQmlContext>
 #include <QQmlEngine>
-#include <QQuickItem>
 #include <QSize>
 #include <QVariant>
-
-namespace {
-QQuickItem *contentItem(const QQuickItem *view) noexcept
-{
-    auto *content = view->property("contentItem").value<QQuickItem *>();
-    Q_ASSERT_X(content != nullptr, "contentItem", "a TableView without a contentItem");
-    return content;
-}
-
-// The model item QML creates a delegate in holds its row and column. It is
-// the context object of the context the delegate's own context hangs on.
-std::optional<QPoint> delegateCell(const QQuickItem *delegate) noexcept
-{
-    auto *context = qmlContext(delegate);
-    while (context != nullptr && context->contextObject() == delegate) {
-        context = context->parentContext();
-    }
-    const auto *modelItem = context != nullptr ? context->contextObject() : nullptr;
-    if (modelItem == nullptr || !modelItem->inherits("QQmlDelegateModelItem")) {
-        return std::nullopt;
-    }
-    return QPoint(modelItem->property("column").toInt(), modelItem->property("row").toInt());
-}
-} // namespace
+#endif
 
 namespace qtiva::agent::utils {
+QModelIndex treeIndexAtCell(const QQuickItem *view, const QPoint &cell) noexcept
+{
+    Q_ASSERT_X(isQuickTreeView(view), "treeIndexAtCell", "not a TreeView");
+    auto *tree = const_cast<QQuickItem *>(view);
+    QModelIndex index;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    [[maybe_unused]] const auto called = QMetaObject::invokeMethod(
+        tree, "modelIndex", Q_RETURN_ARG(QModelIndex, index), Q_ARG(QPoint, cell));
+    Q_ASSERT_X(called, "treeIndexAtCell", "a TreeView without modelIndex()");
+#else
+    // qttreeview maps an index of its flattened rows to the model
+    QModelIndex viewIndex;
+    [[maybe_unused]] const auto calledView
+        = QMetaObject::invokeMethod(tree, "viewIndex", Q_RETURN_ARG(QModelIndex, viewIndex),
+                                    Q_ARG(int, cell.x()), Q_ARG(int, cell.y()));
+    Q_ASSERT_X(calledView, "treeIndexAtCell", "a TreeView without viewIndex()");
+    [[maybe_unused]] const auto calledModel = QMetaObject::invokeMethod(
+        tree, "mapToModel", Q_RETURN_ARG(QModelIndex, index), Q_ARG(QModelIndex, viewIndex));
+    Q_ASSERT_X(calledModel, "treeIndexAtCell", "a TreeView without mapToModel()");
+#endif
+    return index;
+}
+
+QPoint treeCellAtIndex(const QQuickItem *view, const QModelIndex &index) noexcept
+{
+    Q_ASSERT_X(isQuickTreeView(view), "treeCellAtIndex", "not a TreeView");
+    auto *tree = const_cast<QQuickItem *>(view);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    QPoint cell(-1, -1);
+    [[maybe_unused]] const auto called = QMetaObject::invokeMethod(
+        tree, "cellAtIndex", Q_RETURN_ARG(QPoint, cell), Q_ARG(QModelIndex, index));
+    Q_ASSERT_X(called, "treeCellAtIndex", "a TreeView without cellAtIndex()");
+    return cell;
+#else
+    // An index of the flattened rows, invalid while the node is hidden
+    QModelIndex viewIndex;
+    [[maybe_unused]] const auto called = QMetaObject::invokeMethod(
+        tree, "mapFromModel", Q_RETURN_ARG(QModelIndex, viewIndex), Q_ARG(QModelIndex, index));
+    Q_ASSERT_X(called, "treeCellAtIndex", "a TreeView without mapFromModel()");
+    return viewIndex.isValid() ? QPoint(viewIndex.column(), viewIndex.row()) : QPoint(-1, -1);
+#endif
+}
+
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+namespace {
+    QQuickItem *contentItem(const QQuickItem *view) noexcept
+    {
+        auto *content = view->property("contentItem").value<QQuickItem *>();
+        Q_ASSERT_X(content != nullptr, "contentItem", "a TableView without a contentItem");
+        return content;
+    }
+
+    // The model item QML creates a delegate in holds its row and column. It is
+    // the context object of the context the delegate's own context hangs on.
+    std::optional<QPoint> delegateCell(const QQuickItem *delegate) noexcept
+    {
+        auto *context = qmlContext(delegate);
+        while (context != nullptr && context->contextObject() == delegate) {
+            context = context->parentContext();
+        }
+        const auto *modelItem = context != nullptr ? context->contextObject() : nullptr;
+        if (modelItem == nullptr || !modelItem->inherits("QQmlDelegateModelItem")) {
+            return std::nullopt;
+        }
+        return QPoint(modelItem->property("column").toInt(), modelItem->property("row").toInt());
+    }
+} // namespace
+
 std::optional<QPoint> tableCellAtPosition(const QQuickItem *view,
                                           const QPointF &contentPos) noexcept
 {
@@ -76,5 +123,5 @@ QRect loadedTableCells(const QQuickItem *view) noexcept
     }
     return cells;
 }
-} // namespace qtiva::agent::utils
 #endif
+} // namespace qtiva::agent::utils

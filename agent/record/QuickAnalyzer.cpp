@@ -305,25 +305,20 @@ FilterResult qTableViewFilter(const QQuickItem *item, const QMouseEvent *event) 
         return FilterResult(builder::mouseClick(item, event));
     }
     const auto isDouble = event->type() == QEvent::MouseButtonDblClick;
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     if (isQuickTreeView(item)) {
         // A TreeView row is a row of the expanded tree, which moves as nodes
         // expand and collapse: the node is recorded by its path in the model
-        QModelIndex index;
-        QMetaObject::invokeMethod(const_cast<QQuickItem *>(item), "modelIndex",
-                                  Q_RETURN_ARG(QModelIndex, index), Q_ARG(QPoint, cell));
+        const auto index = treeIndexAtCell(item, cell);
         if (!index.isValid()) {
             return FilterResult(builder::mouseClick(item, event));
         }
         const ViewPosition position{ utils::treeIndexPath(index, QModelIndex()), cell.x() };
         return FilterResult(builder::delegateClick(item, position, isDouble));
     }
-#endif
     const ViewPosition position{ QJsonArray{ cell.y(), cell.x() } };
     return FilterResult(builder::delegateClick(item, position, isDouble));
 }
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 // A node the TreeView expanded or collapsed on the click, see
 // QuickAnalyzer::handleTreeExpanded()
 FilterResult qTreeViewFilter(const QQuickItem *item, const QMouseEvent *event,
@@ -351,7 +346,6 @@ QQuickItem *flickableOf(QQuickItem *item) noexcept
     }
     return found;
 }
-#endif
 
 FilterResult qPathViewFilter(const QQuickItem *item, const QMouseEvent *event,
                              const ExtraInfoForDelayed &) noexcept
@@ -461,9 +455,7 @@ QuickAnalyzer::QuickAnalyzer(QObject *parent) noexcept
         { QuickClass::Slider, qSliderFilter },     { QuickClass::RangeSlider, qRangeSliderFilter },
         { QuickClass::Dial, qSliderFilter },       { QuickClass::SpinBox, qSpinBoxFilter },
         { QuickClass::ComboBox, qComboBoxFilter }, { QuickClass::PathView, qPathViewFilter },
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         { QuickClass::TreeView, qTreeViewFilter },
-#endif
     };
 
     postRelease_.timer.setSingleShot(true);
@@ -542,19 +534,26 @@ void QuickAnalyzer::setMousePressFilter(QObject *obj, const QEvent *event) noexc
             connections.push_back(utils::connectObject(path, SIGNAL(movementEnded()), this,
                                                        SLOT(handlePostReleaseNoArgs())));
         }
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         else if (auto *flickable = flickableOf(item);
                  flickable != nullptr && isQuickTreeView(flickable)) {
             // The TreeView gets the release: Qt 6 delivers it to no item of
-            // a plain delegate, and ActionRecorder hands it to the view
+            // a plain delegate, and ActionRecorder hands it to the view; on
+            // Qt 5 the view grabs the mouse itself
             found = QuickClass::TreeView;
             item = flickable;
-            connections.push_back(utils::connectObject(flickable, SIGNAL(expanded(int, int)), this,
-                                                       SLOT(handleTreeExpanded(int, int))));
-            connections.push_back(utils::connectObject(flickable, SIGNAL(collapsed(int, bool)),
-                                                       this, SLOT(handleTreeCollapsed(int, bool))));
-        }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+            const auto *expandedSignal = SIGNAL(expanded(int, int));
+            const auto *collapsedSignal = SIGNAL(collapsed(int, bool));
+#else
+            // qttreeview
+            const auto *expandedSignal = SIGNAL(expanded(int));
+            const auto *collapsedSignal = SIGNAL(collapsed(int));
 #endif
+            connections.push_back(utils::connectObject(flickable, expandedSignal, this,
+                                                       SLOT(handleTreeExpanded(int))));
+            connections.push_back(utils::connectObject(flickable, collapsedSignal, this,
+                                                       SLOT(handleTreeCollapsed(int))));
+        }
         break;
     default:
         break;
@@ -748,12 +747,12 @@ void QuickAnalyzer::processDelayedSignal() noexcept
     delayed_.processSignal();
 }
 
-void QuickAnalyzer::handleTreeExpanded(int row, int /*depth*/) noexcept
+void QuickAnalyzer::handleTreeExpanded(int row) noexcept
 {
     processTreeSignal(row, ExtraInfoForDelayed::Expanded);
 }
 
-void QuickAnalyzer::handleTreeCollapsed(int row, bool /*recursively*/) noexcept
+void QuickAnalyzer::handleTreeCollapsed(int row) noexcept
 {
     processTreeSignal(row, ExtraInfoForDelayed::Collapsed);
 }
@@ -762,10 +761,10 @@ void QuickAnalyzer::processTreeSignal(int row, int changeType) noexcept
 {
     // The row is a row of the view; the model index stays right as other
     // nodes expand and collapse later
-    QModelIndex index;
-    QMetaObject::invokeMethod(sender(), "modelIndex", Q_RETURN_ARG(QModelIndex, index),
-                              Q_ARG(QPoint, QPoint(0, row)));
-    delayed_.extra.changeModelIndex = index;
+    const auto *view = qobject_cast<const QQuickItem *>(sender());
+    Q_ASSERT_X(view != nullptr, "processTreeSignal", "a tree signal not from a TreeView");
+    delayed_.extra.changeModelIndex
+        = view != nullptr ? treeIndexAtCell(view, QPoint(0, row)) : QModelIndex();
     delayed_.extra.changeType = changeType;
     delayed_.processSignal();
 }

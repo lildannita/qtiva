@@ -46,9 +46,10 @@ private slots:
     void handlePostReleaseNoArgs() noexcept;
     void handlePostReleaseIntArg(int data) noexcept;
     void handlePostReleaseTimeout() noexcept;
-    // QML TreeView, Qt 6
-    void handleTreeExpanded(int row, int depth) noexcept;
-    void handleTreeCollapsed(int row, bool recursively) noexcept;
+    // QML TreeView. A row of the view; the Qt 6 signals carry more
+    // arguments, which are not needed
+    void handleTreeExpanded(int row) noexcept;
+    void handleTreeCollapsed(int row) noexcept;
 
 private:
     enum class PressKind {
