@@ -544,6 +544,17 @@ bool quickViewCellExists(const QQuickItem *view, const ViewCellRequest &request,
                                     .arg(columns));
             return false;
         }
+        // The table loads its cells at a polish, after it is shown or resized,
+        // and cannot be scrolled before
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        const auto loaded = view->property("topRow").toInt() >= 0;
+#else
+        const auto loaded = !qtiva::agent::utils::loadedTableCells(view).isNull();
+#endif
+        if (!loaded) {
+            setMissing(outcome, QStringLiteral("the TableView has not loaded its cells yet"));
+            return false;
+        }
         return true;
     }
 
