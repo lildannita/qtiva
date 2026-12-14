@@ -293,14 +293,7 @@ FilterResult qTableViewFilter(const QQuickItem *item, const QMouseEvent *event) 
         return {};
     }
     const auto local = contentPos(item, event);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    // QQuickTableView provides cellAtPosition() in Qt6
-    QPoint cell(-1, -1);
-    QMetaObject::invokeMethod(const_cast<QQuickItem *>(item), "cellAtPosition",
-                              Q_RETURN_ARG(QPoint, cell), Q_ARG(QPointF, local));
-#else
     const auto cell = tableCellAtPosition(item, local).value_or(QPoint(-1, -1));
-#endif
     if (cell.x() < 0 || cell.y() < 0) {
         return FilterResult(builder::mouseClick(item, event));
     }

@@ -29,9 +29,14 @@
 namespace {
 using namespace qtiva::agent::playback;
 using handlers::ViewCellRequest;
+using qtiva::agent::utils::hasLoadedTableCells;
 using qtiva::agent::utils::isQuickTableView;
 using qtiva::agent::utils::isQuickTreeView;
+using qtiva::agent::utils::tableItemAtCell;
 using qtiva::agent::utils::treeCellAtIndex;
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+using qtiva::agent::utils::loadedTableCells;
+#endif
 
 // Outcome and texts
 
@@ -425,11 +430,7 @@ QPoint requestedTableCell(const QJsonValue &position) noexcept
 // cannot be scrolled before
 bool checkTableCellsLoaded(const QQuickItem *view, ActionOutcome &outcome) noexcept
 {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    const auto loaded = view->property("topRow").toInt() >= 0;
-#else
-    const auto loaded = !qtiva::agent::utils::loadedTableCells(view).isNull();
-#endif
+    const auto loaded = hasLoadedTableCells(view);
     if (!loaded) {
         setMissing(outcome, QStringLiteral("the TableView has not loaded its cells yet"));
     }
@@ -504,13 +505,7 @@ QQuickItem *showTableCell(QQuickItem *view, const QPoint &cell, ActionOutcome &o
         setNoMethod(outcome, "forceLayout");
         return nullptr;
     }
-    QQuickItem *delegate = nullptr;
-    if (!QMetaObject::invokeMethod(view, "itemAtCell", Q_RETURN_ARG(QQuickItem *, delegate),
-                                   Q_ARG(QPoint, cell))) {
-        setNoMethod(outcome, "itemAtCell");
-        return nullptr;
-    }
-    return delegate;
+    return tableItemAtCell(view, cell);
 }
 
 #else
@@ -543,9 +538,9 @@ bool scrollViewBy(QQuickItem *view, qreal dx, qreal dy) noexcept
 // a step brings in at once rather than at the next polish.
 QQuickItem *showTableCell(QQuickItem *view, const QPoint &cell, ActionOutcome &outcome) noexcept
 {
-    auto *delegate = qtiva::agent::utils::tableItemAtCell(view, cell);
+    auto *delegate = tableItemAtCell(view, cell);
     while (delegate == nullptr) {
-        const auto loaded = qtiva::agent::utils::loadedTableCells(view);
+        const auto loaded = loadedTableCells(view);
         if (loaded.isNull()) {
             setInvalid(outcome, QStringLiteral("the TableView shows no cells"));
             return nullptr;
@@ -564,7 +559,7 @@ QQuickItem *showTableCell(QQuickItem *view, const QPoint &cell, ActionOutcome &o
             setNoMethod(outcome, "forceLayout");
             return nullptr;
         }
-        delegate = qtiva::agent::utils::tableItemAtCell(view, cell);
+        delegate = tableItemAtCell(view, cell);
     }
 
     // The least scrolling that brings all of the cell in sight. A cell
@@ -582,7 +577,7 @@ QQuickItem *showTableCell(QQuickItem *view, const QPoint &cell, ActionOutcome &o
             setNoMethod(outcome, "forceLayout");
             return nullptr;
         }
-        delegate = qtiva::agent::utils::tableItemAtCell(view, cell);
+        delegate = tableItemAtCell(view, cell);
     }
     return delegate;
 }

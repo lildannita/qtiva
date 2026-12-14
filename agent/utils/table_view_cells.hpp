@@ -36,10 +36,11 @@ QModelIndex treeIndexAtCell(const QQuickItem *view, const QPoint &cell) noexcept
 /// while a collapsed ancestor hides it
 QPoint treeCellAtIndex(const QQuickItem *view, const QModelIndex &index) noexcept;
 
-// Qt 5 TableView has no API to map a point or a cell to a delegate. A loaded
-// delegate knows its own cell, so these helpers work from the delegates the
-// view has loaded. Cells are (column, row), as in QQuickTableView.
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+// The cells of a TableView are (column, row), as in QQuickTableView. Qt 5
+// TableView has no API to map a point or a cell to a delegate; a loaded
+// delegate knows its own cell, so on Qt 5 these helpers work from the
+// delegates the view has loaded.
+
 /// The cell of the visible delegate at `contentPos`, a point in the
 /// coordinates of the view's contentItem
 std::optional<QPoint> tableCellAtPosition(const QQuickItem *view,
@@ -48,6 +49,11 @@ std::optional<QPoint> tableCellAtPosition(const QQuickItem *view,
 /// The visible delegate of `cell`, or null when the cell is not loaded
 QQuickItem *tableItemAtCell(const QQuickItem *view, const QPoint &cell) noexcept;
 
+/// Whether the TableView has loaded its cells. It loads them at a polish,
+/// after it is shown or resized.
+bool hasLoadedTableCells(const QQuickItem *view) noexcept;
+
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
 /// The range of cells with a visible delegate, null when there are none
 QRect loadedTableCells(const QQuickItem *view) noexcept;
 #endif
