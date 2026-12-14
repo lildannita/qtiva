@@ -7,7 +7,6 @@
 #include <QJSEngine>
 #include <QJSValue>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QLatin1String>
 #include <QListView>
 #include <QMetaEnum>
@@ -658,9 +657,36 @@ QModelIndex findTreeIndex(const QQuickItem *view, const ViewCellRequest &request
 
 // Widget selections
 
+// A value of a cell range as a script writes it: "ALL", 3, [1, 4]
+QString describeRangeValue(const QJsonValue &value) noexcept
+{
+    if (value.isString()) {
+        return QStringLiteral("\"%1\"").arg(value.toString());
+    }
+    if (value.isArray()) {
+        QStringList numbers;
+        for (const auto &number : value.toArray()) {
+            numbers.push_back(QString::number(number.toInt()));
+        }
+        return QStringLiteral("[%1]").arg(numbers.join(QLatin1String(", ")));
+    }
+    return QString::number(value.toInt());
+}
+
+// A cell range as a script writes it, keys in its order:
+// {parent: [0, 2], rows: 1, columns: "ALL"}
 QString describeRange(const QJsonObject &range) noexcept
 {
-    return QString::fromUtf8(QJsonDocument(range).toJson(QJsonDocument::Compact));
+    using namespace qtiva::ipc::playback;
+    QStringList fields;
+    for (const auto *name : { key::kRangeParent, key::kRangeRows, key::kRangeColumns }) {
+        const auto value = range.value(QLatin1String(name));
+        if (!value.isUndefined()) {
+            fields.push_back(
+                QStringLiteral("%1: %2").arg(QLatin1String(name), describeRangeValue(value)));
+        }
+    }
+    return QStringLiteral("{%1}").arg(fields.join(QLatin1String(", ")));
 }
 
 // One side of a cell range as [first, last] among `count` rows or columns.
@@ -745,6 +771,14 @@ std::optional<QItemSelectionRange> findSelectionRange(const QAbstractItemView *v
         }
         // A list shows a single model column
         const auto column = static_cast<const QListView *>(view)->modelColumn();
+        const auto columnCount = model->columnCount(*parent);
+        if (column >= columnCount) {
+            setMissing(outcome, QStringLiteral("%1: the list column %2 is out of range [0, %3)")
+                                    .arg(where)
+                                    .arg(column)
+                                    .arg(columnCount));
+            return std::nullopt;
+        }
         columns = { column, column };
         break;
     }
