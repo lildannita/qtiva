@@ -283,15 +283,6 @@ FilterResult qItemViewFilter(const QQuickItem *item, const QMouseEvent *event) n
                                                event->type() == QEvent::MouseButtonDblClick));
 }
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-// The TreeView of Qt Quick (6.3+). The qttreeview add-on for Qt 5 has a class
-// of the same name with another API.
-bool isQtTreeView(const QQuickItem *item) noexcept
-{
-    return item->inherits("QQuickTreeView");
-}
-#endif
-
 FilterResult qTableViewFilter(const QQuickItem *item, const QMouseEvent *event) noexcept
 {
     if (!utils::mouseEventCanBeFiltered(item, event)) {
@@ -308,14 +299,14 @@ FilterResult qTableViewFilter(const QQuickItem *item, const QMouseEvent *event) 
     QMetaObject::invokeMethod(const_cast<QQuickItem *>(item), "cellAtPosition",
                               Q_RETURN_ARG(QPoint, cell), Q_ARG(QPointF, local));
 #else
-    const auto cell = tableCellAt(item, local).value_or(QPoint(-1, -1));
+    const auto cell = tableCellAtPosition(item, local).value_or(QPoint(-1, -1));
 #endif
     if (cell.x() < 0 || cell.y() < 0) {
         return FilterResult(builder::mouseClick(item, event));
     }
     const auto isDouble = event->type() == QEvent::MouseButtonDblClick;
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    if (isQtTreeView(item)) {
+    if (isQuickTreeView(item)) {
         // A TreeView row is a row of the expanded tree, which moves as nodes
         // expand and collapse: the node is recorded by its path in the model
         QModelIndex index;
@@ -553,7 +544,7 @@ void QuickAnalyzer::setMousePressFilter(QObject *obj, const QEvent *event) noexc
         }
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         else if (auto *flickable = flickableOf(item);
-                 flickable != nullptr && isQtTreeView(flickable)) {
+                 flickable != nullptr && isQuickTreeView(flickable)) {
             // The TreeView gets the release: Qt 6 delivers it to no item of
             // a plain delegate, and ActionRecorder hands it to the view
             found = QuickClass::TreeView;

@@ -32,7 +32,8 @@ std::optional<QPoint> delegateCell(const QQuickItem *delegate) noexcept
 } // namespace
 
 namespace qtiva::agent::utils {
-std::optional<QPoint> tableCellAt(const QQuickItem *view, const QPointF &contentPos) noexcept
+std::optional<QPoint> tableCellAtPosition(const QQuickItem *view,
+                                          const QPointF &contentPos) noexcept
 {
     const auto *content = contentItem(view);
     if (content == nullptr) {
@@ -44,7 +45,7 @@ std::optional<QPoint> tableCellAt(const QQuickItem *view, const QPointF &content
     return delegate != nullptr ? delegateCell(delegate) : std::nullopt;
 }
 
-QQuickItem *tableCellItem(const QQuickItem *view, const QPoint &cell) noexcept
+QQuickItem *tableItemAtCell(const QQuickItem *view, const QPoint &cell) noexcept
 {
     const auto *content = contentItem(view);
     if (content == nullptr) {

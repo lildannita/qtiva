@@ -43,17 +43,17 @@ bool delegateReady(const ActionContext &ctx, ActionOutcome &outcome) noexcept
     // keeps waiting and reports it on timeout
     const auto request = readViewCellRequest(ctx.params);
     if (const auto *view = qobject_cast<const QAbstractItemView *>(target)) {
-        return findViewCell(view, request, outcome).isValid();
+        return findWidgetCell(view, request, outcome).isValid();
     }
     const auto *view = qobject_cast<const QQuickItem *>(target);
     Q_ASSERT_X(view != nullptr, "delegateReady", "a delegate class that is not a QQuickItem");
-    return quickViewCellExists(view, request, outcome);
+    return checkQuickCell(view, request, outcome);
 }
 
 void clickWidgetCell(QAbstractItemView *view, const ViewCellRequest &request, bool isDouble,
                      ActionOutcome &inner) noexcept
 {
-    const auto point = showViewCell(view, request, inner);
+    const auto point = showWidgetCell(view, request, inner);
     if (!point.has_value()) {
         return;
     }
@@ -64,7 +64,7 @@ void clickWidgetCell(QAbstractItemView *view, const ViewCellRequest &request, bo
 void clickQuickCell(QQuickItem *view, const ViewCellRequest &request, bool isDouble,
                     ActionOutcome &inner) noexcept
 {
-    const auto point = showQuickViewCell(view, request, inner);
+    const auto point = showQuickCell(view, request, inner);
     if (!point.has_value()) {
         return;
     }
@@ -104,10 +104,10 @@ ActionOutcome performDelegateClick(const ActionContext &ctx, bool isDouble) noex
 
 // The node of the requested row: its column 0 index, which QTreeView expands.
 // An invalid index leaves a diagnostic in `outcome`.
-QModelIndex findTreeNode(const QTreeView *view, const ViewCellRequest &request,
-                         ActionOutcome &outcome) noexcept
+QModelIndex findExpandableWidgetNode(const QTreeView *view, const ViewCellRequest &request,
+                                     ActionOutcome &outcome) noexcept
 {
-    const auto cell = findViewCell(view, request, outcome);
+    const auto cell = findWidgetCell(view, request, outcome);
     if (!cell.isValid()) {
         return {};
     }
@@ -121,8 +121,9 @@ QModelIndex findTreeNode(const QTreeView *view, const ViewCellRequest &request,
 }
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-std::optional<QuickTreeNode> findQuickNode(const QQuickItem *view, const ViewCellRequest &request,
-                                           ActionOutcome &outcome) noexcept
+std::optional<QuickTreeNode> findExpandableQuickNode(const QQuickItem *view,
+                                                     const ViewCellRequest &request,
+                                                     ActionOutcome &outcome) noexcept
 {
     auto node = findQuickTreeNode(view, request, outcome);
     if (!node.has_value()) {
@@ -145,12 +146,12 @@ bool treeNodeReady(const ActionContext &ctx, ActionOutcome &outcome) noexcept
     }
     const auto request = readViewCellRequest(ctx.params);
     if (const auto *view = qobject_cast<const QTreeView *>(target)) {
-        return findTreeNode(view, request, outcome).isValid();
+        return findExpandableWidgetNode(view, request, outcome).isValid();
     }
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     const auto *view = qobject_cast<const QQuickItem *>(target);
     Q_ASSERT_X(view != nullptr, "treeNodeReady", "a tree node class that is not a QQuickItem");
-    return findQuickNode(view, request, outcome).has_value();
+    return findExpandableQuickNode(view, request, outcome).has_value();
 #else
     Q_ASSERT_X(false, "treeNodeReady", "a tree node class that is not a QTreeView");
     return false;
@@ -160,7 +161,7 @@ bool treeNodeReady(const ActionContext &ctx, ActionOutcome &outcome) noexcept
 void setWidgetNodeExpanded(QTreeView *view, const ViewCellRequest &request, bool expand,
                            ActionOutcome &inner) noexcept
 {
-    const auto node = findTreeNode(view, request, inner);
+    const auto node = findExpandableWidgetNode(view, request, inner);
     if (!node.isValid()) {
         // The node was there at the readiness check and is gone now
         inner.errorCode = qtiva::ipc::playback::Error::ActionFailed;
@@ -175,7 +176,7 @@ void setWidgetNodeExpanded(QTreeView *view, const ViewCellRequest &request, bool
 void setQuickNodeExpanded(QQuickItem *view, const ViewCellRequest &request, bool expand,
                           ActionOutcome &inner) noexcept
 {
-    const auto node = findQuickNode(view, request, inner);
+    const auto node = findExpandableQuickNode(view, request, inner);
     if (!node.has_value()) {
         // The node was there at the readiness check and is gone now
         inner.errorCode = qtiva::ipc::playback::Error::ActionFailed;
