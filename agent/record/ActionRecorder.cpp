@@ -123,6 +123,7 @@ void ActionRecorder::resetAll() noexcept
     delayedResult_.reset();
     delayedMouseEvent_.reset();
     doubleClickDetected_ = false;
+    windowRelease_.reset();
     lastPress_ = {};
     lastRelease_ = {};
     lastTouchEndMs_ = 0;
@@ -189,6 +190,10 @@ void ActionRecorder::handleEvent(QObject *watched, QEvent *event) noexcept
         return;
     }
 
+    if (type == QEvent::MouseButtonRelease && watched->inherits("QQuickWindow")) {
+        deferWindowRelease(static_cast<QMouseEvent *>(event));
+    }
+
     if (!dedup_.shouldProcess(watched, event)) {
         return;
     }
@@ -247,6 +252,7 @@ void ActionRecorder::handleMousePress(QObject *receiver, QMouseEvent *event,
     lastPress_.event = event;
     lastPress_.timestampMs = QDateTime::currentMSecsSinceEpoch();
     lastPress_.targetPath = agent::utils::objectPath(receiver);
+    lastPress_.receiver = receiver;
     lastRelease_ = {};
 
     /*
@@ -335,6 +341,7 @@ void ActionRecorder::handleMouseDblClick(QObject *receiver, QMouseEvent *event,
     lastPress_.event = event;
     lastPress_.timestampMs = QDateTime::currentMSecsSinceEpoch();
     lastPress_.targetPath = agent::utils::objectPath(receiver);
+    lastPress_.receiver = receiver;
 
     if (kind == TargetKind::Widget) {
         widgetAnalyzer_->setMousePressFilter(receiver, event);
@@ -346,6 +353,36 @@ void ActionRecorder::handleMouseDblClick(QObject *receiver, QMouseEvent *event,
     doubleClickDetected_ = true;
     delayedMouseEvent_ = utils::cloneMouseEvent(event);
     lastRelease_ = {};
+}
+
+// Qt 6 delivers a release only to the item with the exclusive grab. A
+// Flickable sees a press on a child that takes no mouse through its
+// childMouseEventFilter() and grabs only once a drag starts, so a click on
+// such a child, a TableView cell with a plain delegate say, leaves no grabber
+// and only the window gets the release. Once the window has delivered the
+// release, a press no item released is handed to the nearest Flickable, as
+// in Qt 5, where the Flickable itself took the press.
+void ActionRecorder::deferWindowRelease(const QMouseEvent *event) noexcept
+{
+    if (qobject_cast<QQuickItem *>(lastPress_.receiver.data()) == nullptr) {
+        return;
+    }
+    windowRelease_ = utils::cloneMouseEvent(event);
+    const auto pressMs = lastPress_.timestampMs;
+    QTimer::singleShot(0, this, [this, pressMs] {
+        auto *pressed = qobject_cast<QQuickItem *>(lastPress_.receiver.data());
+        // handleMouseRelease() drops the press once an item gets the release
+        if (windowRelease_ == nullptr || pressed == nullptr || lastPress_.timestampMs != pressMs) {
+            return;
+        }
+        auto *flickable = pressed;
+        while (flickable != nullptr && !flickable->filtersChildMouseEvents()) {
+            flickable = flickable->parentItem();
+        }
+        if (flickable != nullptr) {
+            handleMouseRelease(flickable, windowRelease_.get(), TargetKind::Quick, false);
+        }
+    });
 }
 
 void ActionRecorder::forwardMouseForAnalyzer(QObject *receiver, QEvent *event, TargetKind kind,

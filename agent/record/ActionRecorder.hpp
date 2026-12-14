@@ -2,6 +2,7 @@
 
 #include <QJsonObject>
 #include <QObject>
+#include <QPointer>
 #include <QTimer>
 
 #include <memory>
@@ -40,6 +41,8 @@ private:
         const QEvent *event = nullptr;
         qint64 timestampMs = 0;
         QString targetPath;
+        // For a release that reaches no item, see deferWindowRelease()
+        QPointer<QObject> receiver;
     };
 
     struct LastRelease {
@@ -54,6 +57,7 @@ private:
     void handleMouseRelease(QObject *receiver, QMouseEvent *event, TargetKind kind,
                             bool sourceIsTouch) noexcept;
     void handleMouseDblClick(QObject *receiver, QMouseEvent *event, TargetKind kind) noexcept;
+    void deferWindowRelease(const QMouseEvent *event) noexcept;
     void handleKeyEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept;
     void handleCloseEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept;
     void handleTouchEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept;
@@ -78,6 +82,8 @@ private:
     std::optional<FilterResult> delayedResult_;
     std::unique_ptr<QMouseEvent> delayedMouseEvent_;
     bool doubleClickDetected_ = false;
+    // A release only the window got, kept for deferWindowRelease()
+    std::unique_ptr<QMouseEvent> windowRelease_;
 
     LastPress lastPress_;
     LastRelease lastRelease_;
