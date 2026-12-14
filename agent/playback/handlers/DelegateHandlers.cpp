@@ -3,6 +3,7 @@
 #include <QAbstractItemView>
 #include <QObject>
 #include <QQuickItem>
+#include <QTreeView>
 #include <QWidget>
 
 #include "class_check.hpp"
@@ -19,6 +20,7 @@ constexpr auto kDelegateClasses = {
     "QQuickItemView",
     "QQuickTableView",
 };
+constexpr auto kTreeNodeClasses = { "QTreeView" };
 
 bool delegateReady(const ActionContext &ctx, ActionOutcome &outcome) noexcept
 {
@@ -89,6 +91,58 @@ ActionOutcome performDelegateClick(const ActionContext &ctx, bool isDouble) noex
             clickQuickCell(view, request, isDouble, inner);
         });
 }
+
+// The node of the requested row: its column 0 index, which QTreeView expands.
+// An invalid index leaves a diagnostic in `outcome`.
+QModelIndex findTreeNode(const QTreeView *view, const ViewCellRequest &request,
+                         ActionOutcome &outcome) noexcept
+{
+    const auto cell = findViewCell(view, request, outcome);
+    if (!cell.isValid()) {
+        return {};
+    }
+    const auto node = cell.siblingAtColumn(0);
+    // The model may not have added the children yet
+    if (!view->model()->hasChildren(node)) {
+        outcome.diagnostic = QStringLiteral("the node has no children");
+        return {};
+    }
+    return node;
+}
+
+bool treeNodeReady(const ActionContext &ctx, ActionOutcome &outcome) noexcept
+{
+    auto *target = ctx.target.has_value() ? ctx.target->get() : nullptr;
+    if (!requireClass(target, kTreeNodeClasses, outcome)) {
+        return false;
+    }
+    const auto *view = qobject_cast<const QTreeView *>(target);
+    Q_ASSERT_X(view != nullptr, "treeNodeReady", "a tree node class that is not a QTreeView");
+    return findTreeNode(view, readViewCellRequest(ctx.params), outcome).isValid();
+}
+
+ActionOutcome performSetExpanded(const ActionContext &ctx, bool expand) noexcept
+{
+    const auto request = readViewCellRequest(ctx.params);
+    const auto liveTarget = *ctx.target;
+    return ActionOutcome::dispatch(
+        ctx.guiBridge, ctx.remainingMs(), [liveTarget, request, expand](ActionOutcome &inner) {
+            auto *view = qobject_cast<QTreeView *>(liveTarget.get());
+            if (view == nullptr) {
+                inner.setTargetGone();
+                return;
+            }
+            const auto node = findTreeNode(view, request, inner);
+            if (!node.isValid()) {
+                // The node was there at the readiness check and is gone now
+                inner.errorCode = qtiva::ipc::playback::Error::ActionFailed;
+                return;
+            }
+            // TODO: click the expand indicator, as a person does, once a
+            // gesture can find it for any style
+            view->setExpanded(node, expand);
+        });
+}
 } // namespace
 
 namespace qtiva::agent::playback::handlers {
@@ -119,5 +173,34 @@ bool DelegateDblClickHandler::isReady(const ActionContext &ctx,
 ActionOutcome DelegateDblClickHandler::perform(const ActionContext &ctx) noexcept
 {
     return performDelegateClick(ctx, true);
+}
+
+// ---------------------------------------------------------------------------
+// ExpandDelegateHandler
+// ---------------------------------------------------------------------------
+
+bool ExpandDelegateHandler::isReady(const ActionContext &ctx, ActionOutcome *outcome) const noexcept
+{
+    return treeNodeReady(ctx, *outcome);
+}
+
+ActionOutcome ExpandDelegateHandler::perform(const ActionContext &ctx) noexcept
+{
+    return performSetExpanded(ctx, true);
+}
+
+// ---------------------------------------------------------------------------
+// CollapseDelegateHandler
+// ---------------------------------------------------------------------------
+
+bool CollapseDelegateHandler::isReady(const ActionContext &ctx,
+                                      ActionOutcome *outcome) const noexcept
+{
+    return treeNodeReady(ctx, *outcome);
+}
+
+ActionOutcome CollapseDelegateHandler::perform(const ActionContext &ctx) noexcept
+{
+    return performSetExpanded(ctx, false);
 }
 } // namespace qtiva::agent::playback::handlers

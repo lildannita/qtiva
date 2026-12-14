@@ -81,6 +81,12 @@ public:
     Q_INVOKABLE void delegateDblClick(const QJSValue &target, const QJSValue &arg1,
                                       const QJSValue &arg2 = QJSValue(),
                                       const QJSValue &arg3 = QJSValue()) noexcept;
+    Q_INVOKABLE void expandDelegate(const QJSValue &target, const QJSValue &arg1,
+                                    const QJSValue &arg2 = QJSValue(),
+                                    const QJSValue &arg3 = QJSValue()) noexcept;
+    Q_INVOKABLE void collapseDelegate(const QJSValue &target, const QJSValue &arg1,
+                                      const QJSValue &arg2 = QJSValue(),
+                                      const QJSValue &arg3 = QJSValue()) noexcept;
 
     // ============================================================================
     // Tools API

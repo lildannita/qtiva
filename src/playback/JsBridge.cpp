@@ -223,6 +223,16 @@ namespace {
         }
         return std::nullopt;
     }
+
+    JsOptError buildTreeNodeParams(const QJSValueList &args, QJsonObject &out) noexcept
+    {
+        // A node expands as a whole row: a column is a mistake in the script
+        auto error = buildViewCellParams(args, out);
+        if (!error.has_value() && out.contains(QLatin1String(ipc::playback::key::kColumn))) {
+            return getApiUsageError();
+        }
+        return error;
+    }
 } // namespace
 
 // ============================================================================
@@ -904,6 +914,32 @@ void JsBridge::delegateDblClick(const QJSValue &target, const QJSValue &arg1, co
         ResultShape::None,
     };
     static const ParamsBuilder buildParams = &buildViewCellParams;
+    ActionRunner::run(runner_, spec, target, { arg1, arg2, arg3 }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::expandDelegate(const QJSValue &target, const QJSValue &arg1, const QJSValue &arg2,
+                              const QJSValue &arg3) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::ExpandDelegate,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams = &buildTreeNodeParams;
+    ActionRunner::run(runner_, spec, target, { arg1, arg2, arg3 }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::collapseDelegate(const QJSValue &target, const QJSValue &arg1, const QJSValue &arg2,
+                                const QJSValue &arg3) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::CollapseDelegate,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams = &buildTreeNodeParams;
     ActionRunner::run(runner_, spec, target, { arg1, arg2, arg3 }, QJSValue(), buildParams, {});
 }
 
