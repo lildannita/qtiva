@@ -60,6 +60,7 @@ const std::map<QuickClass, std::pair<QLatin1String, std::size_t>> &quickMetaMap(
         { QuickClass::Window, { QLatin1String("QQuickWindow"), 1 } },
         { QuickClass::Dialog, { QLatin1String("QQuickDialog"), 1 } },
         { QuickClass::TableView, { QLatin1String("QQuickTableView"), 1 } },
+        { QuickClass::TreeView, { QLatin1String("QQuickTreeView"), 1 } },
         { QuickClass::ExtSpinBox, { QLatin1String("QQuickSpinBox"), 2 } },
         { QuickClass::ExtComboBox, { QLatin1String("QQuickComboBox"), 2 } },
     };

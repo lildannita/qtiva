@@ -69,6 +69,7 @@ enum class QuickClass {
     Window,
     Dialog,
     TableView,
+    TreeView,
     // Meta-only entries used by processKeyEvent to re-target the text to the
     // outer SpinBox/ComboBox instead of the inner text input
     ExtSpinBox,

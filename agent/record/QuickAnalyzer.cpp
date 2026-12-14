@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <QKeyEvent>
 #include <QLocale>
+#include <QModelIndex>
 #include <QMouseEvent>
 #include <QQmlEngine>
 #include <QQmlProperty>
@@ -282,6 +283,15 @@ FilterResult qItemViewFilter(const QQuickItem *item, const QMouseEvent *event) n
                                                event->type() == QEvent::MouseButtonDblClick));
 }
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+// The TreeView of Qt Quick (6.3+). The qttreeview add-on for Qt 5 has a class
+// of the same name with another API.
+bool isQtTreeView(const QQuickItem *item) noexcept
+{
+    return item->inherits("QQuickTreeView");
+}
+#endif
+
 FilterResult qTableViewFilter(const QQuickItem *item, const QMouseEvent *event) noexcept
 {
     if (!utils::mouseEventCanBeFiltered(item, event)) {
@@ -303,10 +313,54 @@ FilterResult qTableViewFilter(const QQuickItem *item, const QMouseEvent *event) 
     if (cell.x() < 0 || cell.y() < 0) {
         return FilterResult(builder::mouseClick(item, event));
     }
+    const auto isDouble = event->type() == QEvent::MouseButtonDblClick;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    if (isQtTreeView(item)) {
+        // A TreeView row is a row of the expanded tree, which moves as nodes
+        // expand and collapse: the node is recorded by its path in the model
+        QModelIndex index;
+        QMetaObject::invokeMethod(const_cast<QQuickItem *>(item), "modelIndex",
+                                  Q_RETURN_ARG(QModelIndex, index), Q_ARG(QPoint, cell));
+        if (!index.isValid()) {
+            return FilterResult(builder::mouseClick(item, event));
+        }
+        const ViewPosition position{ utils::treeIndexPath(index, QModelIndex()), cell.x() };
+        return FilterResult(builder::delegateClick(item, position, isDouble));
+    }
+#endif
     const ViewPosition position{ QJsonArray{ cell.y(), cell.x() } };
-    return FilterResult(
-        builder::delegateClick(item, position, event->type() == QEvent::MouseButtonDblClick));
+    return FilterResult(builder::delegateClick(item, position, isDouble));
 }
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+// A node the TreeView expanded or collapsed on the click, see
+// QuickAnalyzer::handleTreeExpanded()
+FilterResult qTreeViewFilter(const QQuickItem *item, const QMouseEvent *event,
+                             const ExtraInfoForDelayed &extra) noexcept
+{
+    if (!utils::mouseEventCanBeFiltered(item, event)) {
+        return {};
+    }
+    if (!extra.changeType.has_value() || !extra.changeModelIndex.isValid()) {
+        return {};
+    }
+    // A node expands as a whole row, its column does not matter
+    const ViewPosition position{ utils::treeIndexPath(extra.changeModelIndex, QModelIndex()) };
+    return FilterResult(*extra.changeType == ExtraInfoForDelayed::Expanded
+                            ? builder::expandDelegate(item, position, QString())
+                            : builder::collapseDelegate(item, position, QString()));
+}
+
+// The nearest Flickable above `item`, the view whose content it is
+QQuickItem *flickableOf(QQuickItem *item) noexcept
+{
+    auto *found = item;
+    while (found != nullptr && !found->inherits("QQuickFlickable")) {
+        found = found->parentItem();
+    }
+    return found;
+}
+#endif
 
 FilterResult qPathViewFilter(const QQuickItem *item, const QMouseEvent *event,
                              const ExtraInfoForDelayed &) noexcept
@@ -416,6 +470,9 @@ QuickAnalyzer::QuickAnalyzer(QObject *parent) noexcept
         { QuickClass::Slider, qSliderFilter },     { QuickClass::RangeSlider, qRangeSliderFilter },
         { QuickClass::Dial, qSliderFilter },       { QuickClass::SpinBox, qSpinBoxFilter },
         { QuickClass::ComboBox, qComboBoxFilter }, { QuickClass::PathView, qPathViewFilter },
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        { QuickClass::TreeView, qTreeViewFilter },
+#endif
     };
 
     postRelease_.timer.setSingleShot(true);
@@ -494,6 +551,19 @@ void QuickAnalyzer::setMousePressFilter(QObject *obj, const QEvent *event) noexc
             connections.push_back(utils::connectObject(path, SIGNAL(movementEnded()), this,
                                                        SLOT(handlePostReleaseNoArgs())));
         }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        else if (auto *flickable = flickableOf(item);
+                 flickable != nullptr && isQtTreeView(flickable)) {
+            // The TreeView gets the release: Qt 6 delivers it to no item of
+            // a plain delegate, and ActionRecorder hands it to the view
+            found = QuickClass::TreeView;
+            item = flickable;
+            connections.push_back(utils::connectObject(flickable, SIGNAL(expanded(int, int)), this,
+                                                       SLOT(handleTreeExpanded(int, int))));
+            connections.push_back(utils::connectObject(flickable, SIGNAL(collapsed(int, bool)),
+                                                       this, SLOT(handleTreeCollapsed(int, bool))));
+        }
+#endif
         break;
     default:
         break;
@@ -684,6 +754,28 @@ void QuickAnalyzer::flushPendingText() noexcept
 
 void QuickAnalyzer::processDelayedSignal() noexcept
 {
+    delayed_.processSignal();
+}
+
+void QuickAnalyzer::handleTreeExpanded(int row, int /*depth*/) noexcept
+{
+    processTreeSignal(row, ExtraInfoForDelayed::Expanded);
+}
+
+void QuickAnalyzer::handleTreeCollapsed(int row, bool /*recursively*/) noexcept
+{
+    processTreeSignal(row, ExtraInfoForDelayed::Collapsed);
+}
+
+void QuickAnalyzer::processTreeSignal(int row, int changeType) noexcept
+{
+    // The row is a row of the view; the model index stays right as other
+    // nodes expand and collapse later
+    QModelIndex index;
+    QMetaObject::invokeMethod(sender(), "modelIndex", Q_RETURN_ARG(QModelIndex, index),
+                              Q_ARG(QPoint, QPoint(0, row)));
+    delayed_.extra.changeModelIndex = index;
+    delayed_.extra.changeType = changeType;
     delayed_.processSignal();
 }
 

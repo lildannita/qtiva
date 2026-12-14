@@ -46,6 +46,9 @@ private slots:
     void handlePostReleaseNoArgs() noexcept;
     void handlePostReleaseIntArg(int data) noexcept;
     void handlePostReleaseTimeout() noexcept;
+    // QML TreeView, Qt 6
+    void handleTreeExpanded(int row, int depth) noexcept;
+    void handleTreeCollapsed(int row, bool recursively) noexcept;
 
 private:
     enum class PressKind {
@@ -66,5 +69,6 @@ private:
                                                    bool isContinuous) noexcept;
     void flushPendingText() noexcept;
     void callPostRelease(std::optional<QVariant> forExtra) noexcept;
+    void processTreeSignal(int row, int changeType) noexcept;
 };
 } // namespace qtiva::agent::record

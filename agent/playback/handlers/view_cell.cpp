@@ -297,6 +297,44 @@ bool isTableView(const QObject *view) noexcept
     return view->inherits("QQuickTableView");
 }
 
+QPoint tableCell(const QJsonValue &position) noexcept
+{
+    const auto rowColumn = position.toArray();
+    // TableView cells are (column, row), a script gives [row, column]
+    return { rowColumn.at(1).toInt(), rowColumn.at(0).toInt() };
+}
+
+bool quickRequestValid(const ViewCellRequest &request, ActionOutcome &outcome) noexcept
+{
+    // A QML view is addressed by a position, the recorder has no text for it
+    if (request.text.has_value()) {
+        setInvalid(outcome, QStringLiteral("a QML view is addressed by position, "
+                                           "a text lookup is not supported"));
+        return false;
+    }
+    if (!request.position.has_value()) {
+        outcome.errorCode = qtiva::ipc::playback::Error::InvalidRequest;
+        outcome.diagnostic = QStringLiteral("no position was provided");
+        return false;
+    }
+    return true;
+}
+
+// The table loads its cells at a polish, after it is shown or resized, and
+// cannot be scrolled before
+bool tableCellsLoaded(const QQuickItem *view, ActionOutcome &outcome) noexcept
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    const auto loaded = view->property("topRow").toInt() >= 0;
+#else
+    const auto loaded = !qtiva::agent::utils::loadedTableCells(view).isNull();
+#endif
+    if (!loaded) {
+        setMissing(outcome, QStringLiteral("the TableView has not loaded its cells yet"));
+    }
+    return loaded;
+}
+
 int positionMode(const QObject *view, const char *key) noexcept
 {
     const auto *meta = view->metaObject();
@@ -342,6 +380,93 @@ bool positionViewAtCell(QQuickItem *view, const QPoint &cell, ActionOutcome &out
         return false;
     }
     return true;
+}
+
+// The TreeView of Qt Quick (6.3+): a TableView over the rows of the expanded
+// tree. The qttreeview add-on for Qt 5 has a class of the same name.
+bool isTreeView(const QObject *view) noexcept
+{
+    return view->inherits("QQuickTreeView");
+}
+
+// The (column, row) of the view that shows `index`, with a row of -1 while
+// a collapsed ancestor hides it
+QPoint treeCellAt(const QQuickItem *view, const QModelIndex &index) noexcept
+{
+    QPoint cell(-1, -1);
+    [[maybe_unused]] const auto called
+        = QMetaObject::invokeMethod(const_cast<QQuickItem *>(view), "cellAtIndex",
+                                    Q_RETURN_ARG(QPoint, cell), Q_ARG(QModelIndex, index));
+    Q_ASSERT_X(called, "treeCellAt", "a TreeView without cellAtIndex()");
+    return cell;
+}
+
+bool treeNodeExpanded(const QQuickItem *view, const QModelIndex &node) noexcept
+{
+    const auto row = treeCellAt(view, node).y();
+    auto expanded = false;
+    if (row >= 0) {
+        [[maybe_unused]] const auto called
+            = QMetaObject::invokeMethod(const_cast<QQuickItem *>(view), "isExpanded",
+                                        Q_RETURN_ARG(bool, expanded), Q_ARG(int, row));
+        Q_ASSERT_X(called, "treeNodeExpanded", "a TreeView without isExpanded()");
+    }
+    return expanded;
+}
+
+// The model index of the requested cell of a TreeView: a path from the root
+// and a column, like a widget tree. A person sees the rows of a node only
+// while it is expanded. Invalid when the cell is not there, with the split
+// of findViewCell() in `outcome`.
+QModelIndex findTreeIndex(const QQuickItem *view, const ViewCellRequest &request,
+                          ActionOutcome &outcome) noexcept
+{
+    const auto where = describe(request);
+    const auto &position = *request.position;
+    if (!position.isArray()) {
+        setInvalid(outcome,
+                   QStringLiteral("a TreeView takes the rows from the root, got %1").arg(where));
+        return {};
+    }
+    auto *model = qobject_cast<QAbstractItemModel *>(view->property("model").value<QObject *>());
+    if (model == nullptr) {
+        setMissing(outcome, QStringLiteral("the TreeView has no item model"));
+        return {};
+    }
+
+    const auto rows = position.toArray();
+    QModelIndex parent;
+    for (int level = 0; level < rows.size(); ++level) {
+        const auto row = rows.at(level).toInt();
+        const auto count = model->rowCount(parent);
+        if (row >= count) {
+            setMissing(outcome, QStringLiteral("%1: %2 is out of range [0, %3)")
+                                    .arg(where, rowName(row, level))
+                                    .arg(count));
+            return {};
+        }
+        if (level + 1 == rows.size()) {
+            break;
+        }
+        const auto node = model->index(row, 0, parent);
+        if (!treeNodeExpanded(view, node)) {
+            setMissing(outcome,
+                       QStringLiteral("%1: %2 is collapsed").arg(where, rowName(row, level)));
+            return {};
+        }
+        parent = node;
+    }
+
+    const auto column = request.column.value_or(0);
+    const auto columns = model->columnCount(parent);
+    if (column >= columns) {
+        setMissing(outcome, QStringLiteral("%1: column %2 is out of range [0, %3)")
+                                .arg(where)
+                                .arg(column)
+                                .arg(columns));
+        return {};
+    }
+    return model->index(rows.last().toInt(), column, parent);
 }
 #else
 // Moves the content of a Flickable by (dx, dy) within its bounds. Returns
@@ -503,18 +628,16 @@ bool quickViewCellExists(const QQuickItem *view, const ViewCellRequest &request,
                          ActionOutcome &outcome) noexcept
 {
     Q_ASSERT_X(view != nullptr, "quickViewCellExists", "no view");
-    if (request.text.has_value()) {
-        setInvalid(outcome, QStringLiteral("a QML view is addressed by position, "
-                                           "a text lookup is not supported"));
+    if (!quickRequestValid(request, outcome)) {
         return false;
     }
-    if (!request.position.has_value()) {
-        outcome.errorCode = qtiva::ipc::playback::Error::InvalidRequest;
-        outcome.diagnostic = QStringLiteral("no position was provided");
-        return false;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    if (isTreeView(view)) {
+        return findTreeIndex(view, request, outcome).isValid() && tableCellsLoaded(view, outcome);
     }
+#endif
     if (request.column.has_value()) {
-        setInvalid(outcome, QStringLiteral("only a widget tree takes a separate column"));
+        setInvalid(outcome, QStringLiteral("only a tree takes a separate column"));
         return false;
     }
 
@@ -544,18 +667,7 @@ bool quickViewCellExists(const QQuickItem *view, const ViewCellRequest &request,
                                     .arg(columns));
             return false;
         }
-        // The table loads its cells at a polish, after it is shown or resized,
-        // and cannot be scrolled before
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        const auto loaded = view->property("topRow").toInt() >= 0;
-#else
-        const auto loaded = !qtiva::agent::utils::loadedTableCells(view).isNull();
-#endif
-        if (!loaded) {
-            setMissing(outcome, QStringLiteral("the TableView has not loaded its cells yet"));
-            return false;
-        }
-        return true;
+        return tableCellsLoaded(view, outcome);
     }
 
     if (!position.isDouble()) {
@@ -586,10 +698,9 @@ std::optional<QPointF> showQuickViewCell(QQuickItem *view, const ViewCellRequest
 
     QQuickItem *delegate = nullptr;
     if (isTableView(view)) {
-        const auto rowColumn = request.position->toArray();
-        // TableView cells are (column, row)
-        const QPoint cell(rowColumn.at(1).toInt(), rowColumn.at(0).toInt());
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        const auto cell = isTreeView(view) ? treeCellAt(view, findTreeIndex(view, request, outcome))
+                                           : tableCell(*request.position);
         if (!positionViewAtCell(view, cell, outcome)) {
             return std::nullopt;
         }
@@ -605,6 +716,7 @@ std::optional<QPointF> showQuickViewCell(QQuickItem *view, const ViewCellRequest
             return std::nullopt;
         }
 #else
+        const auto cell = tableCell(*request.position);
         delegate = showTableCell(view, cell, outcome);
         if (!outcome.ok()) {
             return std::nullopt;
@@ -641,4 +753,21 @@ std::optional<QPointF> showQuickViewCell(QQuickItem *view, const ViewCellRequest
     }
     return rect.center();
 }
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+std::optional<QuickTreeNode> findQuickTreeNode(const QQuickItem *view,
+                                               const ViewCellRequest &request,
+                                               ActionOutcome &outcome) noexcept
+{
+    Q_ASSERT_X(view != nullptr && isTreeView(view), "findQuickTreeNode", "not a TreeView");
+    if (!quickRequestValid(request, outcome)) {
+        return std::nullopt;
+    }
+    const auto index = findTreeIndex(view, request, outcome);
+    if (!index.isValid()) {
+        return std::nullopt;
+    }
+    return QuickTreeNode{ index, treeCellAt(view, index).y() };
+}
+#endif
 } // namespace qtiva::agent::playback::handlers

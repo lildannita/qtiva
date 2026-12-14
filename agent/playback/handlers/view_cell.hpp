@@ -55,7 +55,7 @@ std::optional<QPoint> showViewCell(QAbstractItemView *view, const ViewCellReques
                                    ActionOutcome &outcome) noexcept;
 
 /// GUI thread only. Checks that the requested cell is in the model of a QML
-/// item view (ListView, GridView, TableView), with the split of
+/// item view (ListView, GridView, TableView, TreeView), with the split of
 /// findViewCell(): an error for a request that cannot fit the view, only a
 /// diagnostic for a cell that is not there (yet). A QML view is addressed by
 /// position only, the recorder has no text for it.
@@ -68,4 +68,20 @@ bool quickViewCellExists(const QQuickItem *view, const ViewCellRequest &request,
 /// shows.
 std::optional<QPointF> showQuickViewCell(QQuickItem *view, const ViewCellRequest &request,
                                          ActionOutcome &outcome) noexcept;
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+/// A node of a QML TreeView: its column 0 index and the row of the view
+/// that shows it.
+struct QuickTreeNode {
+    QModelIndex index;
+    int row = -1;
+};
+
+/// GUI thread only. Finds the node at the requested path of a QML TreeView
+/// (Qt 6), with the split of quickViewCellExists(). Nodes inside a collapsed
+/// one are not there.
+std::optional<QuickTreeNode> findQuickTreeNode(const QQuickItem *view,
+                                               const ViewCellRequest &request,
+                                               ActionOutcome &outcome) noexcept;
+#endif
 } // namespace qtiva::agent::playback::handlers
