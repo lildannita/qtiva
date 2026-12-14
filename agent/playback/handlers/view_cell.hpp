@@ -3,6 +3,8 @@
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QModelIndex>
+#include <QPoint>
+#include <QPointF>
 #include <QString>
 
 #include <optional>
@@ -11,13 +13,14 @@
 
 QT_BEGIN_NAMESPACE
 class QAbstractItemView;
+class QQuickItem;
 QT_END_NAMESPACE
 
 namespace qtiva::agent::playback::handlers {
 /// An item view cell as a script addresses it: by position, by text, or by
 /// both, when the position picks the cell and the text is checked against
-/// it. The daemon has checked the types, findViewCell() checks whether the
-/// position fits the view.
+/// it. The daemon has checked the types, findViewCell() and
+/// quickViewCellExists() check whether the position fits the view.
 struct ViewCellRequest {
     /// A row (list) or an array: [row, column] (table), the rows from the
     /// root (tree)
@@ -41,4 +44,28 @@ ViewCellRequest readViewCellRequest(const QJsonObject &params) noexcept;
 /// not there (yet), which the caller may wait for.
 QModelIndex findViewCell(const QAbstractItemView *view, const ViewCellRequest &request,
                          ActionOutcome &outcome) noexcept;
+
+/// GUI thread only. Scrolls `view` so that the requested cell is in sight,
+/// as a person would, and returns the point to click in viewport
+/// coordinates: the centre of the part of the cell the viewport shows.
+/// Meant for the action after a readiness check, so a cell that is not
+/// there is an error. Empty, with an error in `outcome`, when there is no
+/// such point.
+std::optional<QPoint> showViewCell(QAbstractItemView *view, const ViewCellRequest &request,
+                                   ActionOutcome &outcome) noexcept;
+
+/// GUI thread only. Checks that the requested cell is in the model of a QML
+/// item view (ListView, GridView, TableView in Qt 6), with the split of
+/// findViewCell(): an error for a request that cannot fit the view, only a
+/// diagnostic for a cell that is not there (yet). A QML view is addressed by
+/// position only, the recorder has no text for it.
+bool quickViewCellExists(const QQuickItem *view, const ViewCellRequest &request,
+                         ActionOutcome &outcome) noexcept;
+
+/// GUI thread only. The QML counterpart of showViewCell(): scrolls `view`
+/// to the requested cell and returns the point to click in view
+/// coordinates, the centre of the part of the cell's delegate the view
+/// shows.
+std::optional<QPointF> showQuickViewCell(QQuickItem *view, const ViewCellRequest &request,
+                                         ActionOutcome &outcome) noexcept;
 } // namespace qtiva::agent::playback::handlers

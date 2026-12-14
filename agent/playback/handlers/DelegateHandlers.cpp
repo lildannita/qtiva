@@ -2,7 +2,7 @@
 
 #include <QAbstractItemView>
 #include <QObject>
-#include <QRect>
+#include <QQuickItem>
 #include <QWidget>
 
 #include "class_check.hpp"
@@ -14,8 +14,14 @@ namespace {
 using namespace qtiva::agent::playback;
 using namespace qtiva::agent::playback::handlers;
 
-// TODO: QML item views (ListView, GridView, TableView)
-constexpr auto kDelegateClasses = { "QAbstractItemView" };
+constexpr auto kDelegateClasses = {
+    "QAbstractItemView",
+    "QQuickItemView",
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    // Qt 5 TableView has no API to find or show a cell
+    "QQuickTableView",
+#endif
+};
 
 bool delegateReady(const ActionContext &ctx, ActionOutcome &outcome) noexcept
 {
@@ -24,10 +30,39 @@ bool delegateReady(const ActionContext &ctx, ActionOutcome &outcome) noexcept
     if (!requireClass(target, kDelegateClasses, outcome)) {
         return false;
     }
-    const auto *view = qobject_cast<const QAbstractItemView *>(target);
     // A cell that is not there yet leaves only a diagnostic: the dispatcher
     // keeps waiting and reports it on timeout
-    return findViewCell(view, readViewCellRequest(ctx.params), outcome).isValid();
+    const auto request = readViewCellRequest(ctx.params);
+    if (const auto *view = qobject_cast<const QAbstractItemView *>(target)) {
+        return findViewCell(view, request, outcome).isValid();
+    }
+    const auto *view = qobject_cast<const QQuickItem *>(target);
+    Q_ASSERT_X(view != nullptr, "delegateReady", "a delegate class that is not a QQuickItem");
+    return quickViewCellExists(view, request, outcome);
+}
+
+void clickWidgetCell(QAbstractItemView *view, const ViewCellRequest &request, bool isDouble,
+                     ActionOutcome &inner) noexcept
+{
+    const auto point = showViewCell(view, request, inner);
+    if (!point.has_value()) {
+        return;
+    }
+    gestures::mouseClickNow(view->viewport(), Qt::LeftButton, Qt::NoModifier, *point, isDouble,
+                            inner);
+}
+
+void clickQuickCell(QQuickItem *view, const ViewCellRequest &request, bool isDouble,
+                    ActionOutcome &inner) noexcept
+{
+    const auto point = showQuickViewCell(view, request, inner);
+    if (!point.has_value()) {
+        return;
+    }
+    // Goes through the window, so the click lands on whatever is on top
+    // at that point, the delegate or a control inside it
+    gestures::mouseClickNow(view, Qt::LeftButton, Qt::NoModifier, point->toPoint(), isDouble,
+                            inner);
 }
 
 ActionOutcome performDelegateClick(const ActionContext &ctx, bool isDouble) noexcept
@@ -36,32 +71,25 @@ ActionOutcome performDelegateClick(const ActionContext &ctx, bool isDouble) noex
     const auto liveTarget = *ctx.target;
     return ActionOutcome::dispatch(
         ctx.guiBridge, ctx.remainingMs(), [liveTarget, request, isDouble](ActionOutcome &inner) {
-            auto *view = qobject_cast<QAbstractItemView *>(liveTarget.get());
-            if (view == nullptr) {
-                // isReady() has checked the class, so the target is gone
+            auto *target = liveTarget.get();
+            if (target == nullptr) {
                 inner.setTargetGone();
                 return;
             }
-            const auto index = findViewCell(view, request, inner);
-            if (!index.isValid()) {
-                // The cell was there at the readiness check and is gone now
-                if (inner.ok()) {
-                    inner.errorCode = qtiva::ipc::playback::Error::ActionFailed;
-                }
+            // isReady() has checked the class
+            if (auto *view = qobject_cast<QAbstractItemView *>(target)) {
+                clickWidgetCell(view, request, isDouble, inner);
                 return;
             }
-            // A person scrolls to a cell out of sight. Its parents are
-            // expanded (findViewCell() demands it), so a tree expands nothing.
-            view->scrollTo(index);
-            auto *viewport = view->viewport();
-            const auto rect = view->visualRect(index).intersected(viewport->rect());
-            if (rect.isEmpty()) {
-                inner.errorCode = qtiva::ipc::playback::Error::ActionFailed;
-                inner.diagnostic = QStringLiteral("the cell is not visible after scrolling to it");
+            auto *view = qobject_cast<QQuickItem *>(target);
+            Q_ASSERT_X(view != nullptr, "performDelegateClick",
+                       "a delegate class that is not a QQuickItem");
+            if (view == nullptr) {
+                inner.errorCode = qtiva::ipc::playback::Error::InternalError;
+                inner.diagnostic = QStringLiteral("the target is neither a widget nor a QML view");
                 return;
             }
-            gestures::mouseClickNow(viewport, Qt::LeftButton, Qt::NoModifier, rect.center(),
-                                    isDouble, inner);
+            clickQuickCell(view, request, isDouble, inner);
         });
 }
 } // namespace

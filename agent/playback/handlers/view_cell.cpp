@@ -3,9 +3,17 @@
 #include <QAbstractItemModel>
 #include <QAbstractItemView>
 #include <QHeaderView>
+#include <QJSEngine>
+#include <QJSValue>
 #include <QJsonArray>
 #include <QLatin1String>
 #include <QListView>
+#include <QMetaEnum>
+#include <QMetaObject>
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <QRect>
+#include <QRectF>
 #include <QStringList>
 #include <QTableView>
 #include <QTreeView>
@@ -278,6 +286,64 @@ QModelIndex findByText(const QAbstractItemView *view, const QModelIndex &parent,
     }
     return {};
 }
+
+// QML item views
+
+bool isTableView(const QObject *view) noexcept
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    return view->inherits("QQuickTableView");
+#else
+    Q_UNUSED(view);
+    return false;
+#endif
+}
+
+int positionMode(const QObject *view, const char *key) noexcept
+{
+    const auto *meta = view->metaObject();
+    // The enum is declared in a private Qt Quick header only, so it is looked up by name in the
+    // view's metadata
+    const auto index = meta->indexOfEnumerator("PositionMode");
+    Q_ASSERT_X(index >= 0, "positionMode", "a QML item view without PositionMode");
+    bool ok = false;
+    const auto value = index >= 0 ? meta->enumerator(index).keyToValue(key, &ok) : -1;
+    Q_ASSERT_X(ok, "positionMode", "PositionMode without the requested key");
+    return ok ? value : -1;
+}
+
+void setNoMethod(ActionOutcome &outcome, const char *method) noexcept
+{
+    // A QML item view always has the methods called here
+    Q_ASSERT_X(false, "showQuickViewCell", "a QML item view lacks a method it always has");
+    outcome.errorCode = qtiva::ipc::playback::Error::InternalError;
+    outcome.diagnostic = QStringLiteral("cannot call '%1' of the view").arg(QLatin1String(method));
+}
+
+// TableView takes its PositionMode as a type that invokeMethod() cannot name
+// without the private header. A call through the QML engine turns a number
+// into it, the way QML code passes TableView.Contain.
+bool positionViewAtCell(QQuickItem *view, const QPoint &cell, ActionOutcome &outcome) noexcept
+{
+    auto *engine = qmlEngine(view);
+    if (engine == nullptr) {
+        setInvalid(outcome, QStringLiteral("the TableView was not created by a QML engine"));
+        return false;
+    }
+    auto self = engine->newQObject(view);
+    auto method = self.property(QStringLiteral("positionViewAtCell"));
+    if (!method.isCallable()) {
+        setNoMethod(outcome, "positionViewAtCell");
+        return false;
+    }
+    const auto result = method.callWithInstance(
+        self, { engine->toScriptValue(cell), QJSValue(positionMode(view, "Contain")) });
+    if (result.isError()) {
+        setInvalid(outcome, QStringLiteral("positionViewAtCell failed: %1").arg(result.toString()));
+        return false;
+    }
+    return true;
+}
 } // namespace
 
 namespace qtiva::agent::playback::handlers {
@@ -336,5 +402,152 @@ QModelIndex findViewCell(const QAbstractItemView *view, const ViewCellRequest &r
     outcome.errorCode = qtiva::ipc::playback::Error::InvalidRequest;
     outcome.diagnostic = QStringLiteral("neither a position nor a text was provided");
     return {};
+}
+
+std::optional<QPoint> showViewCell(QAbstractItemView *view, const ViewCellRequest &request,
+                                   ActionOutcome &outcome) noexcept
+{
+    const auto index = findViewCell(view, request, outcome);
+    if (!index.isValid()) {
+        // The cell was there at the readiness check and is gone now
+        if (outcome.ok()) {
+            outcome.errorCode = qtiva::ipc::playback::Error::ActionFailed;
+        }
+        return std::nullopt;
+    }
+    // A person scrolls to a cell out of sight. Its parents are expanded
+    // (findViewCell() demands it), so a tree expands nothing.
+    view->scrollTo(index);
+    const auto rect = view->visualRect(index).intersected(view->viewport()->rect());
+    if (rect.isEmpty()) {
+        setInvalid(outcome, QStringLiteral("the cell is not visible after scrolling to it"));
+        return std::nullopt;
+    }
+    return rect.center();
+}
+
+bool quickViewCellExists(const QQuickItem *view, const ViewCellRequest &request,
+                         ActionOutcome &outcome) noexcept
+{
+    Q_ASSERT_X(view != nullptr, "quickViewCellExists", "no view");
+    if (request.text.has_value()) {
+        setInvalid(outcome, QStringLiteral("a QML view is addressed by position, "
+                                           "a text lookup is not supported"));
+        return false;
+    }
+    if (!request.position.has_value()) {
+        outcome.errorCode = qtiva::ipc::playback::Error::InvalidRequest;
+        outcome.diagnostic = QStringLiteral("no position was provided");
+        return false;
+    }
+    if (request.column.has_value()) {
+        setInvalid(outcome, QStringLiteral("only a widget tree takes a separate column"));
+        return false;
+    }
+
+    const auto &position = *request.position;
+    const auto where = describe(request);
+    if (isTableView(view)) {
+        const auto cell = position.toArray();
+        if (!position.isArray() || cell.size() != 2) {
+            setInvalid(outcome,
+                       QStringLiteral("a TableView takes [row, column], got %1").arg(where));
+            return false;
+        }
+        const auto row = cell.at(0).toInt();
+        const auto column = cell.at(1).toInt();
+        const auto rows = view->property("rows").toInt();
+        const auto columns = view->property("columns").toInt();
+        if (row >= rows) {
+            setMissing(
+                outcome,
+                QStringLiteral("%1: row %2 is out of range [0, %3)").arg(where).arg(row).arg(rows));
+            return false;
+        }
+        if (column >= columns) {
+            setMissing(outcome, QStringLiteral("%1: column %2 is out of range [0, %3)")
+                                    .arg(where)
+                                    .arg(column)
+                                    .arg(columns));
+            return false;
+        }
+        return true;
+    }
+
+    if (!position.isDouble()) {
+        setInvalid(outcome,
+                   QStringLiteral("a ListView or GridView takes an index, got %1").arg(where));
+        return false;
+    }
+    const auto index = position.toInt();
+    const auto count = view->property("count").toInt();
+    if (index >= count) {
+        setMissing(outcome,
+                   QStringLiteral("index %1 is out of range [0, %2)").arg(index).arg(count));
+        return false;
+    }
+    return true;
+}
+
+std::optional<QPointF> showQuickViewCell(QQuickItem *view, const ViewCellRequest &request,
+                                         ActionOutcome &outcome) noexcept
+{
+    if (!quickViewCellExists(view, request, outcome)) {
+        // The cell was there at the readiness check and is gone now
+        if (outcome.ok()) {
+            outcome.errorCode = qtiva::ipc::playback::Error::ActionFailed;
+        }
+        return std::nullopt;
+    }
+
+    QQuickItem *delegate = nullptr;
+    if (isTableView(view)) {
+        const auto rowColumn = request.position->toArray();
+        // TableView cells are (column, row)
+        const QPoint cell(rowColumn.at(1).toInt(), rowColumn.at(0).toInt());
+        if (!positionViewAtCell(view, cell, outcome)) {
+            return std::nullopt;
+        }
+        // A scroll past the loaded rows rebuilds the table at the next
+        // polish, which a person would wait a frame for
+        if (!QMetaObject::invokeMethod(view, "forceLayout")) {
+            setNoMethod(outcome, "forceLayout");
+            return std::nullopt;
+        }
+        if (!QMetaObject::invokeMethod(view, "itemAtCell", Q_RETURN_ARG(QQuickItem *, delegate),
+                                       Q_ARG(QPoint, cell))) {
+            setNoMethod(outcome, "itemAtCell");
+            return std::nullopt;
+        }
+    }
+    else {
+        const auto index = request.position->toInt();
+        if (!QMetaObject::invokeMethod(view, "positionViewAtIndex", Q_ARG(int, index),
+                                       Q_ARG(int, positionMode(view, "Contain")))) {
+            setNoMethod(outcome, "positionViewAtIndex");
+            return std::nullopt;
+        }
+        if (!QMetaObject::invokeMethod(view, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, delegate),
+                                       Q_ARG(int, index))) {
+            setNoMethod(outcome, "itemAtIndex");
+            return std::nullopt;
+        }
+    }
+
+    const auto where = describe(request);
+    if (delegate == nullptr || !delegate->isVisible()) {
+        setInvalid(outcome,
+                   QStringLiteral("%1 has no visible delegate after scrolling to it").arg(where));
+        return std::nullopt;
+    }
+    // The view clips its content: only the part of the delegate inside it
+    // can be clicked
+    const auto rect
+        = delegate->mapRectToItem(view, delegate->boundingRect()).intersected(view->boundingRect());
+    if (rect.isEmpty()) {
+        setInvalid(outcome, QStringLiteral("%1 is not visible after scrolling to it").arg(where));
+        return std::nullopt;
+    }
+    return rect.center();
 }
 } // namespace qtiva::agent::playback::handlers
