@@ -1,5 +1,6 @@
 import QtQuick
-import QtQuick.Controls
+// The native macOS style of Qt 6.5 warns about its own TreeViewDelegate
+import QtQuick.Controls.Basic
 
 Item {
     TreeView {
