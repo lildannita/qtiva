@@ -12,9 +12,15 @@
 #include <QMouseEvent>
 #include <QQuickItem>
 #include <QScrollArea>
+#include <QStyle>
+#include <QStyleOptionTabBarBase>
+#include <QTabBar>
 #include <QTouchEvent>
+#include <QTreeView>
 #include <QWheelEvent>
 #include <QWidget>
+
+#include <memory>
 
 #include "action_builder.hpp"
 #include "analyzer_utils.hpp"
@@ -33,6 +39,30 @@ bool isQQuickFlickable(QObject *obj) noexcept
 {
     // QtQuick scroll containers inherit from QQuickFlickable
     return obj != nullptr && obj->inherits("QQuickFlickable");
+}
+
+// Some widgets act on a click in their own mouseReleaseEvent() when the
+// style says so (the macOS one does), after the recorder has seen the
+// release: QTreeView expands or collapses a node, QTabBar selects a tab.
+// True for a release on such a tab bar or on the viewport of such a tree.
+bool actsOnRelease(QObject *receiver) noexcept
+{
+    auto *widget = qobject_cast<QWidget *>(receiver);
+    if (widget == nullptr) {
+        return false;
+    }
+    if (auto *tabBar = qobject_cast<QTabBar *>(widget)) {
+        // QTabBar asks the style with an option that carries its document mode
+        QStyleOptionTabBarBase option;
+        option.initFrom(tabBar);
+        option.documentMode = tabBar->documentMode();
+        return tabBar->style()->styleHint(QStyle::SH_TabBar_SelectMouseType, &option, tabBar)
+               == QEvent::MouseButtonRelease;
+    }
+    auto *tree = qobject_cast<QTreeView *>(widget->parentWidget());
+    return tree != nullptr && tree->viewport() == widget
+           && tree->style()->styleHint(QStyle::SH_ListViewExpand_SelectMouseType, nullptr, tree)
+                  == QEvent::MouseButtonRelease;
 }
 
 bool wheelTargetShouldBeIgnored(QObject *receiver) noexcept
@@ -204,7 +234,12 @@ void ActionRecorder::handleEvent(QObject *watched, QEvent *event) noexcept
         handleMousePress(watched, static_cast<QMouseEvent *>(event), kind);
         break;
     case QEvent::MouseButtonRelease:
-        handleMouseRelease(watched, static_cast<QMouseEvent *>(event), kind, false);
+        if (actsOnRelease(watched)) {
+            deferMouseRelease(watched, static_cast<QMouseEvent *>(event), kind);
+        }
+        else {
+            handleMouseRelease(watched, static_cast<QMouseEvent *>(event), kind, false);
+        }
         break;
     case QEvent::MouseButtonDblClick:
         handleMouseDblClick(watched, static_cast<QMouseEvent *>(event), kind);
@@ -353,6 +388,20 @@ void ActionRecorder::handleMouseDblClick(QObject *receiver, QMouseEvent *event,
     doubleClickDetected_ = true;
     delayedMouseEvent_ = utils::cloneMouseEvent(event);
     lastRelease_ = {};
+}
+
+// The release is analysed once the receiver has handled it, so what it does
+// in its handler, a QTreeView expanding a node or a QTabBar selecting a tab,
+// has happened
+void ActionRecorder::deferMouseRelease(QObject *receiver, const QMouseEvent *event,
+                                       TargetKind kind) noexcept
+{
+    std::shared_ptr<QMouseEvent> release = utils::cloneMouseEvent(event);
+    QTimer::singleShot(0, this, [this, target = QPointer<QObject>(receiver), release, kind] {
+        if (target != nullptr) {
+            handleMouseRelease(target, release.get(), kind, false);
+        }
+    });
 }
 
 // Qt 6 delivers a release only to the item with the exclusive grab. A

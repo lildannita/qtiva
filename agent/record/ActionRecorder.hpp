@@ -57,6 +57,7 @@ private:
     void handleMouseRelease(QObject *receiver, QMouseEvent *event, TargetKind kind,
                             bool sourceIsTouch) noexcept;
     void handleMouseDblClick(QObject *receiver, QMouseEvent *event, TargetKind kind) noexcept;
+    void deferMouseRelease(QObject *receiver, const QMouseEvent *event, TargetKind kind) noexcept;
     void deferWindowRelease(const QMouseEvent *event) noexcept;
     void handleKeyEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept;
     void handleCloseEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept;
