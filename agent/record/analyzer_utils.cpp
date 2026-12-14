@@ -3,12 +3,15 @@
 #include <QAbstractItemModel>
 #include <QItemSelectionModel>
 #include <QListView>
-#include <QMap>
-#include <QSet>
-#include <QStringList>
+#include <QJsonObject>
 #include <QTreeView>
 
+#include <map>
+#include <set>
 #include <utility>
+#include <vector>
+
+#include "common/ipc_playback_protocol.hpp"
 
 namespace {
 using namespace qtiva::agent::record;
@@ -33,6 +36,35 @@ static const std::pair<qtiva::common::ChangeType, QLatin1String> kChangeTypes[] 
     { qtiva::common::ChangeType::ToMinimum, QLatin1String("ToMinimum") },
     { qtiva::common::ChangeType::ToMaximum, QLatin1String("ToMaximum") },
 };
+
+// A range of rows or columns as a script writes it: "ALL" when it covers all
+// `count` of them, a number for one, [first, last] for more
+QJsonValue cellSpan(int first, int last, int count) noexcept
+{
+    if (first == 0 && last == count - 1) {
+        return QLatin1String(qtiva::ipc::playback::key::kRangeAll);
+    }
+    if (first == last) {
+        return first;
+    }
+    return QJsonArray{ first, last };
+}
+
+// Splits sorted numbers into runs of consecutive ones: {1, 2, 3, 7} gives
+// [1, 3] and [7, 7]
+std::vector<std::pair<int, int>> consecutiveRuns(const std::set<int> &numbers) noexcept
+{
+    std::vector<std::pair<int, int>> runs;
+    for (const auto number : numbers) {
+        if (!runs.empty() && runs.back().second + 1 == number) {
+            runs.back().second = number;
+        }
+        else {
+            runs.emplace_back(number, number);
+        }
+    }
+    return runs;
+}
 } // namespace
 
 namespace qtiva::agent::record::utils {
@@ -99,72 +131,87 @@ ViewPosition viewPosition(const QAbstractItemView *view, const QModelIndex &inde
     return { QJsonArray{ index.row(), index.column() } };
 }
 
-QString selectedCellsData(const QItemSelectionModel *selectionModel) noexcept
+QJsonArray selectedCellRanges(const QAbstractItemView *view) noexcept
 {
-    if (selectionModel == nullptr) {
+    const auto *selectionModel = view->selectionModel();
+    const auto *model = view->model();
+    if (selectionModel == nullptr || model == nullptr) {
         return {};
     }
-    const auto *model = selectionModel->model();
-    if (model == nullptr) {
-        return {};
-    }
+    const auto root = view->rootIndex();
+    const auto isTree = qobject_cast<const QTreeView *>(view) != nullptr;
+    const auto *list = qobject_cast<const QListView *>(view);
 
-    QMap<int, QSet<int>> rowsToColumns;
-    const auto indexes = selectionModel->selectedIndexes();
-    for (const auto &idx : indexes) {
-        rowsToColumns[idx.row()].insert(idx.column());
-    }
-
-    QSet<int> fullRows;
-    for (auto it = rowsToColumns.constBegin(); it != rowsToColumns.constEnd(); ++it) {
-        if (it.value().size() == model->columnCount()) {
-            fullRows.insert(it.key());
-        }
-    }
-
-    QSet<int> fullColumns;
-    const auto columnCount = model->columnCount();
-    for (auto column = 0; column < columnCount; ++column) {
-        bool isFull = true;
-        for (int row = 0; row < model->rowCount(); ++row) {
-            auto rowIt = rowsToColumns.find(row);
-            if (rowIt == rowsToColumns.end() || !rowIt.value().contains(column)) {
-                isFull = false;
-                break;
-            }
-        }
-        if (isFull) {
-            fullColumns.insert(column);
-        }
-    }
-
-    if (fullRows.size() == model->rowCount() && fullColumns.size() == model->columnCount()) {
-        return QStringLiteral("{row: 'ALL', column: 'ALL'}");
-    }
-
-    QStringList parts;
-    for (auto row : fullRows) {
-        parts.push_back(QStringLiteral("{row: %1, column: 'ALL'}").arg(row));
-    }
-    for (auto column : fullColumns) {
-        parts.push_back(QStringLiteral("{row: 'ALL', column: %1}").arg(column));
-    }
-    for (auto it = rowsToColumns.constBegin(); it != rowsToColumns.constEnd(); ++it) {
-        if (fullRows.contains(it.key())) {
+    // The selected columns of each row, by parent. A path key keeps the
+    // parents, and so the script, in the order of the model.
+    struct Parent {
+        QModelIndex index;
+        std::map<int, std::set<int>> columnsByRow;
+    };
+    std::map<std::vector<int>, Parent> parents;
+    for (const auto &index : selectionModel->selectedIndexes()) {
+        // A list shows a single model column (modelColumn), the row is enough
+        if (list != nullptr && index.column() != list->modelColumn()) {
             continue;
         }
-        QStringList columns;
-        for (auto column : it.value()) {
-            if (!fullColumns.contains(column)) {
-                columns.push_back(QString::number(column));
-            }
+        std::vector<int> path;
+        for (const auto row : treeIndexPath(index.parent(), root)) {
+            path.push_back(row.toInt());
         }
-        if (!columns.isEmpty()) {
-            parts.push_back(QStringLiteral("{row: %1, column: [%2]}")
-                                .arg(it.key())
-                                .arg(columns.join(QLatin1String(", "))));
+        auto &parent = parents[path];
+        parent.index = index.parent();
+        auto &columns = parent.columnsByRow[index.row()];
+        if (list == nullptr) {
+            columns.insert(index.column());
         }
     }
-    return parts.join(QLatin1String(", "));
+
+    // Consecutive rows with the same columns make one rectangle per run of
+    // consecutive columns, as QItemSelectionRange does
+    QJsonArray ranges;
+    for (const auto &entry : parents) {
+        // Named apart: a lambda cannot capture a structured binding in C++17
+        const auto &path = entry.first;
+        const auto &parent = entry.second;
+        const auto rowCount = model->rowCount(parent.index);
+        const auto columnCount = model->columnCount(parent.index);
+        auto addRanges = [&](int firstRow, int lastRow, const std::set<int> &columns) {
+            QJsonObject base;
+            if (isTree && !path.empty()) {
+                QJsonArray parentPath;
+                for (const auto row : path) {
+                    parentPath.append(row);
+                }
+                base.insert(QLatin1String(qtiva::ipc::playback::key::kRangeParent), parentPath);
+            }
+            base.insert(QLatin1String(qtiva::ipc::playback::key::kRangeRows),
+                        cellSpan(firstRow, lastRow, rowCount));
+            if (list != nullptr) {
+                ranges.append(base);
+                return;
+            }
+            for (const auto &[first, last] : consecutiveRuns(columns)) {
+                auto range = base;
+                range.insert(QLatin1String(qtiva::ipc::playback::key::kRangeColumns),
+                             cellSpan(first, last, columnCount));
+                ranges.append(range);
+            }
+        };
+
+        auto it = parent.columnsByRow.cbegin();
+        while (it != parent.columnsByRow.cend()) {
+            const auto firstRow = it->first;
+            auto lastRow = firstRow;
+            const auto &columns = it->second;
+            ++it;
+            while (it != parent.columnsByRow.cend() && it->first == lastRow + 1
+                   && it->second == columns) {
+                lastRow = it->first;
+                ++it;
+            }
+            addRanges(firstRow, lastRow, columns);
+        }
+    }
+    return ranges;
 }
 } // namespace qtiva::agent::record::utils

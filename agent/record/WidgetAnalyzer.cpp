@@ -508,9 +508,16 @@ FilterResult qItemViewSelectionFilter(const QWidget *widget, const QMouseEvent *
     if (!click.isEmpty()) {
         return FilterResult(std::move(click));
     }
-    const auto cells = utils::selectedCellsData(view->selectionModel());
-    return FilterResult(cells.isEmpty() ? builder::clearSelection(view)
-                                        : builder::setSelection(view, cells));
+    const auto ranges = utils::selectedCellRanges(view);
+    if (ranges.isEmpty()) {
+        return FilterResult(builder::clearSelection(view));
+    }
+    // A Ctrl+click makes the clicked cell current, select() in playback does not
+    std::optional<ViewPosition> current;
+    if (view->currentIndex().isValid()) {
+        current = utils::viewPosition(view, view->currentIndex());
+    }
+    return FilterResult(builder::setSelection(view, ranges, current));
 }
 
 FilterResult qMenuBarFilter(const QWidget *widget, const QMouseEvent *event) noexcept

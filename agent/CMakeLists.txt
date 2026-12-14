@@ -166,6 +166,7 @@ set(agent_HEADERS
     playback/handlers/WindowHandlers.hpp
     playback/handlers/view_cell.hpp
     playback/handlers/DelegateHandlers.hpp
+    playback/handlers/ViewSelectionHandlers.hpp
     playback/gestures/gesture_target.hpp
     playback/gestures/mouse_gesture.hpp
     playback/gestures/touch_gesture.hpp
@@ -214,6 +215,7 @@ set(agent_SOURCES
     playback/handlers/WindowHandlers.cpp
     playback/handlers/view_cell.cpp
     playback/handlers/DelegateHandlers.cpp
+    playback/handlers/ViewSelectionHandlers.cpp
     playback/gestures/gesture_target.cpp
     playback/gestures/mouse_gesture.cpp
     playback/gestures/touch_gesture.cpp

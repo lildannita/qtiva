@@ -4,6 +4,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QJsonArray>
+#include <QJSValueIterator>
 #include <QTimer>
 
 #include <cmath>
@@ -222,6 +223,102 @@ namespace {
             out.insert(QLatin1String(ipc::playback::key::kColumn), column.toInt());
         }
         return std::nullopt;
+    }
+
+    // One side of a cell range: "ALL", a number, or [first, last]
+    std::optional<QJsonValue> unwrapCellSpan(const QJSValue &raw) noexcept
+    {
+        if (raw.isString()) {
+            if (raw.toString() != QLatin1String(ipc::playback::key::kRangeAll)) {
+                return std::nullopt;
+            }
+            return QJsonValue(QLatin1String(ipc::playback::key::kRangeAll));
+        }
+        if (isViewNumber(raw)) {
+            return QJsonValue(raw.toInt());
+        }
+        if (!raw.isArray() || raw.property(QStringLiteral("length")).toInt() != 2) {
+            return std::nullopt;
+        }
+        const auto first = raw.property(static_cast<quint32>(0));
+        const auto last = raw.property(static_cast<quint32>(1));
+        if (!isViewNumber(first) || !isViewNumber(last) || first.toInt() > last.toInt()) {
+            return std::nullopt;
+        }
+        return QJsonValue(QJsonArray{ first.toInt(), last.toInt() });
+    }
+
+    // A cell range of setSelection(): {parent: [0, 2], rows: [1, 4],
+    // columns: "ALL"}. Rows are required, the parent is a tree path, and
+    // whether the keys fit the view is checked by the agent.
+    std::optional<QJsonObject> unwrapCellRange(const QJSValue &raw) noexcept
+    {
+        if (!raw.isObject() || raw.isArray() || raw.isCallable()) {
+            return std::nullopt;
+        }
+        const auto parentKey = QLatin1String(ipc::playback::key::kRangeParent);
+        const auto rowsKey = QLatin1String(ipc::playback::key::kRangeRows);
+        const auto columnsKey = QLatin1String(ipc::playback::key::kRangeColumns);
+        QJsonObject range;
+        QJSValueIterator it(raw);
+        while (it.hasNext()) {
+            it.next();
+            const auto name = it.name();
+            std::optional<QJsonValue> value;
+            if (name == parentKey) {
+                // The path of a parent is an array even for one level
+                if (it.value().isArray()) {
+                    value = unwrapViewPosition(it.value());
+                }
+            }
+            else if (name == rowsKey || name == columnsKey) {
+                value = unwrapCellSpan(it.value());
+            }
+            if (!value.has_value()) {
+                return std::nullopt;
+            }
+            range.insert(name, *value);
+        }
+        if (!range.contains(rowsKey)) {
+            return std::nullopt;
+        }
+        return range;
+    }
+
+    // setSelection(cells[, current[, column]]): a non-empty array of cell
+    // ranges, then the current cell, a position as in delegateClick()
+    JsOptError buildSelectionParams(const QJSValueList &args, QJsonObject &out) noexcept
+    {
+        Q_ASSERT(args.size() == 3);
+        const auto &cells = args.at(0);
+        if (!cells.isArray()) {
+            return getApiUsageError();
+        }
+        const auto length = cells.property(QStringLiteral("length")).toInt();
+        if (length <= 0) {
+            return getApiUsageError();
+        }
+        QJsonArray ranges;
+        for (int i = 0; i < length; ++i) {
+            const auto range = unwrapCellRange(cells.property(static_cast<quint32>(i)));
+            if (!range.has_value()) {
+                return getApiUsageError();
+            }
+            ranges.append(*range);
+        }
+        out.insert(QLatin1String(ipc::playback::key::kCells), ranges);
+
+        // The current cell is given by its position only, never by a text
+        if (!argPassed(args.at(1))) {
+            if (argPassed(args.at(2))) {
+                return getApiUsageError();
+            }
+            return std::nullopt;
+        }
+        if (args.at(1).isString()) {
+            return getApiUsageError();
+        }
+        return buildViewCellParams({ args.at(1), args.at(2), QJSValue() }, out);
     }
 
     JsOptError buildTreeNodeParams(const QJSValueList &args, QJsonObject &out) noexcept
@@ -941,6 +1038,30 @@ void JsBridge::collapseDelegate(const QJSValue &target, const QJSValue &arg1, co
     };
     static const ParamsBuilder buildParams = &buildTreeNodeParams;
     ActionRunner::run(runner_, spec, target, { arg1, arg2, arg3 }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::setSelection(const QJSValue &target, const QJSValue &cells, const QJSValue &arg2,
+                            const QJSValue &arg3) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::SetSelection,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams = &buildSelectionParams;
+    ActionRunner::run(runner_, spec, target, { cells, arg2, arg3 }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::clearSelection(const QJSValue &target) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::ClearSelection,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    ActionRunner::run(runner_, spec, target, {}, QJSValue(), {}, {});
 }
 
 // ============================================================================

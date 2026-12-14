@@ -32,7 +32,6 @@
 
 QT_BEGIN_NAMESPACE
 class QAbstractItemView;
-class QItemSelectionModel;
 QT_END_NAMESPACE
 
 namespace qtiva::agent::record::utils {
@@ -295,5 +294,8 @@ inline QString modifiersToString(Qt::KeyboardModifiers modifiers) noexcept
 /// Rows from `root` (the view's root index) down to `index`
 QJsonArray treeIndexPath(const QModelIndex &index, const QModelIndex &root) noexcept;
 ViewPosition viewPosition(const QAbstractItemView *view, const QModelIndex &index) noexcept;
-QString selectedCellsData(const QItemSelectionModel *selectionModel) noexcept;
+/// The selection of `view` as a script gives it to setSelection(): rectangles
+/// of cells, each within one parent, sorted as in the model. Empty when
+/// nothing is selected.
+QJsonArray selectedCellRanges(const QAbstractItemView *view) noexcept;
 } // namespace qtiva::agent::record::utils

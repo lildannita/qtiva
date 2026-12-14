@@ -145,6 +145,9 @@ enum JsArg {
     EnumExpr(&'static str),
     /// A JSON value written as a JS literal (for example: an item view position ([0, 1]))
     Data(Value),
+    /// The cell ranges of setSelection(), each with the keys in the order a
+    /// person reads them: [{parent: [0], rows: [1, 4], columns: "ALL"}]
+    CellRanges(Vec<Map<String, Value>>),
 }
 
 impl JsArg {
@@ -155,8 +158,30 @@ impl JsArg {
             JsArg::Bool(value) => value.to_string(),
             JsArg::EnumExpr(value) => (*value).to_string(),
             JsArg::Data(value) => render_data(value),
+            JsArg::CellRanges(ranges) => render_cell_ranges(ranges),
         }
     }
+}
+
+/// The keys of a cell range of setSelection(), in the order they are written
+const CELL_RANGE_KEYS: [&str; 3] = ["parent", "rows", "columns"];
+
+fn render_cell_ranges(ranges: &[Map<String, Value>]) -> String {
+    let ranges: Vec<String> = ranges
+        .iter()
+        .map(|range| {
+            let fields: Vec<String> = CELL_RANGE_KEYS
+                .iter()
+                .filter_map(|key| {
+                    range
+                        .get(*key)
+                        .map(|value| format!("{}: {}", key, render_data(value)))
+                })
+                .collect();
+            format!("{{{}}}", fields.join(", "))
+        })
+        .collect();
+    format!("[{}]", ranges.join(", "))
 }
 
 fn render_data(value: &Value) -> String {
@@ -513,11 +538,11 @@ fn render_action(
             false
         }
         "setSelection" => {
-            args.push(JsArg::String(get_required_string(
-                params,
-                &action.action,
-                "cells",
-            )?));
+            args.push(get_required_cell_ranges(params, &action.action)?);
+            if let Some(current) = get_optional_position(params, &action.action, "indexPath")? {
+                args.push(current);
+                push_column_arg(&mut args, params, &action.action)?;
+            }
             false
         }
         "setValue" => {
@@ -642,6 +667,44 @@ fn get_optional_position(
         }),
         None => Ok(None),
     }
+}
+
+/// The selection of setSelection(): a non-empty array of cell ranges, which
+/// the agent has already put in the form a script takes. Every range has
+/// rows, and no key a script does not know.
+fn get_required_cell_ranges(
+    params: &Map<String, Value>,
+    action: &str,
+) -> Result<JsArg, RecordError> {
+    let invalid = || RecordError::InvalidParamType {
+        action: action.into(),
+        param: "cells",
+    };
+    let items = match params.get("cells") {
+        Some(Value::Array(items)) if !items.is_empty() => items,
+        Some(_) => return Err(invalid()),
+        None => {
+            return Err(RecordError::MissingParam {
+                action: action.into(),
+                param: "cells",
+            })
+        }
+    };
+    items
+        .iter()
+        .map(|item| match item {
+            Value::Object(range)
+                if range.contains_key("rows")
+                    && range
+                        .keys()
+                        .all(|key| CELL_RANGE_KEYS.contains(&key.as_str())) =>
+            {
+                Ok(range.clone())
+            }
+            _ => Err(invalid()),
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(JsArg::CellRanges)
 }
 
 /// The tree column goes after the position it belongs to; it is recorded
@@ -1441,6 +1504,48 @@ mod tests {
         assert!(text.contains("delegateClick(\"Tree\", [0, 1], 1);"));
         assert!(text.contains("expandDelegate(\"Tree\", [0]);"));
         assert!(text.contains("setText(\"Tree\", \"New\", [0, 1], 2);"));
+    }
+
+    #[test]
+    fn selection_renders_as_ranges() {
+        let mut data = RecordData::new();
+        data.add_event(EventType::Launch, "main", "app", "linux");
+        data.add_action(
+            "main",
+            "setSelection",
+            "Main/Table",
+            r#"{"target_hint":"Table","cells":[{"rows":[1,5],"columns":"ALL"},{"rows":7,"columns":[0,2]}],"indexPath":[7,2]}"#,
+        );
+        data.add_action(
+            "main",
+            "setSelection",
+            "Main/Tree",
+            r#"{"target_hint":"Tree","cells":[{"parent":[0,2],"rows":1,"columns":"ALL"}],"indexPath":[0,2,1],"column":1}"#,
+        );
+        data.add_action(
+            "main",
+            "setSelection",
+            "Main/List",
+            r#"{"target_hint":"List","cells":[{"rows":"ALL"}]}"#,
+        );
+        data.add_action(
+            "main",
+            "clearSelection",
+            "Main/List",
+            r#"{"target_hint":"List"}"#,
+        );
+        let dir = tempdir().unwrap();
+        let (text, _) =
+            render_script_with_mappings(&data, &make_options(dir.path().to_path_buf(), false))
+                .unwrap();
+        assert!(text.contains(
+            "setSelection(\"Table\", [{rows: [1, 5], columns: \"ALL\"}, {rows: 7, columns: [0, 2]}], [7, 2]);"
+        ));
+        assert!(text.contains(
+            "setSelection(\"Tree\", [{parent: [0, 2], rows: 1, columns: \"ALL\"}], [0, 2, 1], 1);"
+        ));
+        assert!(text.contains("setSelection(\"List\", [{rows: \"ALL\"}]);"));
+        assert!(text.contains("clearSelection(\"List\");"));
     }
 
     #[test]

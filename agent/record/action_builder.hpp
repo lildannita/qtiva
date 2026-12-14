@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
 #include <Qt>
@@ -50,7 +51,8 @@ QJsonObject expandDelegate(const QObject *target, const ViewPosition &position,
 QJsonObject collapseDelegate(const QObject *target, const ViewPosition &position,
                              const QString &text = QString()) noexcept;
 QJsonObject undoCommand(const QObject *target, int index, const QString &text = QString()) noexcept;
-QJsonObject setSelection(const QObject *target, const QString &cells) noexcept;
+QJsonObject setSelection(const QObject *target, const QJsonArray &ranges,
+                         const std::optional<ViewPosition> &current) noexcept;
 QJsonObject clearSelection(const QObject *target) noexcept;
 
 // ---------------------------------------------------------------------------

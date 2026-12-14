@@ -3,9 +3,11 @@
 #include <QAbstractItemModel>
 #include <QAbstractItemView>
 #include <QHeaderView>
+#include <QItemSelectionModel>
 #include <QJSEngine>
 #include <QJSValue>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QLatin1String>
 #include <QListView>
 #include <QMetaEnum>
@@ -21,6 +23,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 #include "common/ipc_playback_protocol.hpp"
@@ -652,6 +655,121 @@ QModelIndex findTreeIndex(const QQuickItem *view, const ViewCellRequest &request
     }
     return model->index(rows.last().toInt(), column, parent);
 }
+
+// Widget selections
+
+QString describeRange(const QJsonObject &range) noexcept
+{
+    return QString::fromUtf8(QJsonDocument(range).toJson(QJsonDocument::Compact));
+}
+
+// One side of a cell range as [first, last] among `count` rows or columns.
+// Empty when it does not fit: "ALL" of none, or past the last one.
+std::optional<std::pair<int, int>> spanBounds(const QJsonValue &span, int count) noexcept
+{
+    // The daemon has checked the form: "ALL", a number or [first, last]
+    if (span.isString()) {
+        if (count == 0) {
+            return std::nullopt;
+        }
+        return std::make_pair(0, count - 1);
+    }
+    const auto first = span.isArray() ? span.toArray().at(0).toInt() : span.toInt();
+    const auto last = span.isArray() ? span.toArray().at(1).toInt() : first;
+    if (last >= count) {
+        return std::nullopt;
+    }
+    return std::make_pair(first, last);
+}
+
+// The parent of a cell range: the root of the view, or the node at a tree
+// path. The model decides, not the screen: a selected row stays selected
+// inside a collapsed node, which a person may have collapsed after selecting.
+std::optional<QModelIndex> findRangeParent(const QAbstractItemView *view, const QJsonObject &range,
+                                           const QString &where, ActionOutcome &outcome) noexcept
+{
+    const auto root = view->rootIndex();
+    const auto path = range.value(QLatin1String(qtiva::ipc::playback::key::kRangeParent));
+    if (path.isUndefined()) {
+        return root;
+    }
+    if (viewKind(view) != ViewKind::Tree) {
+        setInvalid(outcome, QStringLiteral("%1: only a tree takes a parent").arg(where));
+        return std::nullopt;
+    }
+    const auto *model = view->model();
+    auto parent = root;
+    const auto rows = path.toArray();
+    for (int level = 0; level < rows.size(); ++level) {
+        const auto row = rows.at(level).toInt();
+        const auto count = model->rowCount(parent);
+        if (row >= count) {
+            setMissing(outcome, QStringLiteral("%1: parent %2 is out of range [0, %3)")
+                                    .arg(where, rowName(row, level))
+                                    .arg(count));
+            return std::nullopt;
+        }
+        // The rows under a node belong to its first column
+        parent = model->index(row, 0, parent);
+    }
+    return parent;
+}
+
+std::optional<QItemSelectionRange> findSelectionRange(const QAbstractItemView *view,
+                                                      const QJsonObject &range,
+                                                      ActionOutcome &outcome) noexcept
+{
+    using namespace qtiva::ipc::playback;
+    const auto where = describeRange(range);
+    const auto parent = findRangeParent(view, range, where, outcome);
+    if (!parent.has_value()) {
+        return std::nullopt;
+    }
+    const auto *model = view->model();
+    const auto rowCount = model->rowCount(*parent);
+    const auto rows = spanBounds(range.value(QLatin1String(key::kRangeRows)), rowCount);
+    if (!rows.has_value()) {
+        setMissing(
+            outcome,
+            QStringLiteral("%1: the rows are out of range [0, %2)").arg(where).arg(rowCount));
+        return std::nullopt;
+    }
+
+    const auto columnsSpan = range.value(QLatin1String(key::kRangeColumns));
+    std::pair<int, int> columns;
+    switch (viewKind(view)) {
+    case ViewKind::List: {
+        if (!columnsSpan.isUndefined()) {
+            setInvalid(outcome, QStringLiteral("%1: a list takes rows only").arg(where));
+            return std::nullopt;
+        }
+        // A list shows a single model column
+        const auto column = static_cast<const QListView *>(view)->modelColumn();
+        columns = { column, column };
+        break;
+    }
+    case ViewKind::Table:
+    case ViewKind::Tree: {
+        if (columnsSpan.isUndefined()) {
+            setInvalid(outcome,
+                       QStringLiteral("%1: a table or a tree takes columns as well").arg(where));
+            return std::nullopt;
+        }
+        const auto columnCount = model->columnCount(*parent);
+        const auto bounds = spanBounds(columnsSpan, columnCount);
+        if (!bounds.has_value()) {
+            setMissing(outcome, QStringLiteral("%1: the columns are out of range [0, %2)")
+                                    .arg(where)
+                                    .arg(columnCount));
+            return std::nullopt;
+        }
+        columns = *bounds;
+        break;
+    }
+    }
+    return QItemSelectionRange(model->index(rows->first, columns.first, *parent),
+                               model->index(rows->second, columns.second, *parent));
+}
 } // namespace
 
 namespace qtiva::agent::playback::handlers {
@@ -732,6 +850,26 @@ std::optional<QPoint> showWidgetCell(QAbstractItemView *view, const ViewCellRequ
         return std::nullopt;
     }
     return rect.center();
+}
+
+std::optional<QItemSelection> findWidgetSelection(const QAbstractItemView *view,
+                                                  const QJsonArray &ranges,
+                                                  ActionOutcome &outcome) noexcept
+{
+    Q_ASSERT_X(view != nullptr, "findWidgetSelection", "no view");
+    if (view->model() == nullptr || view->selectionModel() == nullptr) {
+        setMissing(outcome, QStringLiteral("the view has no model"));
+        return std::nullopt;
+    }
+    QItemSelection selection;
+    for (const auto &range : ranges) {
+        const auto found = findSelectionRange(view, range.toObject(), outcome);
+        if (!found.has_value()) {
+            return std::nullopt;
+        }
+        selection.append(*found);
+    }
+    return selection;
 }
 
 bool checkQuickCell(const QQuickItem *view, const ViewCellRequest &request,

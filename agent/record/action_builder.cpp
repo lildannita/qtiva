@@ -267,10 +267,14 @@ QJsonObject undoCommand(const QObject *target, int index, const QString &text) n
     return action;
 }
 
-QJsonObject setSelection(const QObject *target, const QString &cells) noexcept
+QJsonObject setSelection(const QObject *target, const QJsonArray &ranges,
+                         const std::optional<ViewPosition> &current) noexcept
 {
     auto action = makeShell(QStringLiteral("setSelection"), target);
-    setParam(action, QLatin1String("cells"), cells);
+    setParam(action, QLatin1String("cells"), ranges);
+    if (current.has_value()) {
+        setPosition(action, *current);
+    }
     return action;
 }
 

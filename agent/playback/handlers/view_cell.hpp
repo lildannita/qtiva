@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QItemSelection>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QModelIndex>
@@ -53,6 +55,15 @@ QModelIndex findWidgetCell(const QAbstractItemView *view, const ViewCellRequest 
 /// such point.
 std::optional<QPoint> showWidgetCell(QAbstractItemView *view, const ViewCellRequest &request,
                                      ActionOutcome &outcome) noexcept;
+
+/// GUI thread only. Builds the selection a script gives to setSelection():
+/// cell ranges, each with rows, columns (not for a list) and a parent (tree
+/// only). The ranges address the model rather than the screen: rows inside a
+/// collapsed tree node and hidden rows or columns count. Empty, with the
+/// split of findWidgetCell() in `outcome`, when a range does not fit.
+std::optional<QItemSelection> findWidgetSelection(const QAbstractItemView *view,
+                                                  const QJsonArray &ranges,
+                                                  ActionOutcome &outcome) noexcept;
 
 /// GUI thread only. Checks that the requested cell is in the model of a QML
 /// item view (ListView, GridView, TableView, TreeView), with the split of
