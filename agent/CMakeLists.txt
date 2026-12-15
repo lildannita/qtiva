@@ -159,7 +159,6 @@ set(agent_HEADERS
     playback/handlers/MouseAreaHandlers.hpp
     playback/handlers/TouchHandlers.hpp
     playback/handlers/ItemSelectorHandlers.hpp
-    playback/handlers/KeyHandlers.hpp
     playback/handlers/TextHandlers.hpp
     playback/handlers/ValueHandlers.hpp
     playback/handlers/MetaHandlers.hpp
@@ -209,7 +208,6 @@ set(agent_SOURCES
     playback/handlers/MouseAreaHandlers.cpp
     playback/handlers/TouchHandlers.cpp
     playback/handlers/ItemSelectorHandlers.cpp
-    playback/handlers/KeyHandlers.cpp
     playback/handlers/TextHandlers.cpp
     playback/handlers/ValueHandlers.cpp
     playback/handlers/MetaHandlers.cpp

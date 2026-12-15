@@ -5,6 +5,7 @@
 #include <QLatin1String>
 #include <QObject>
 #include <QQuickItem>
+#include <QStringLiteral>
 
 #include <memory>
 #include <optional>
@@ -51,18 +52,16 @@ DecomposedChord platformSelectAllChord() noexcept
     return out;
 }
 
-// A cell position makes the target an item view: the text goes to the
-// editor open on that cell
-bool textTargetReady(const qtiva::agent::playback::handlers::ActionContext &ctx,
+// The readiness of a command whose request has a cell position: the target
+// is an item view, a widget or a QML one, and the editor of that cell is open
+bool cellEditorReady(const qtiva::agent::playback::handlers::ActionContext &ctx,
                      qtiva::agent::playback::ActionOutcome &outcome) noexcept
 {
     using namespace qtiva::agent::playback::handlers;
     // Called on the dispatcher's GUI step right after it set the target
     auto *target = ctx.target.has_value() ? ctx.target->get() : nullptr;
     const auto request = readViewCellRequest(ctx.params);
-    if (!request.position.has_value()) {
-        return requireClass(target, kTextEditClasses, outcome);
-    }
+    Q_ASSERT_X(request.position.has_value(), "cellEditorReady", "a request without a cell");
     if (!requireClass(target, kItemViewClasses, outcome)) {
         return false;
     }
@@ -72,13 +71,14 @@ bool textTargetReady(const qtiva::agent::playback::handlers::ActionContext &ctx,
         return findWidgetCellEditor(view, request, outcome) != nullptr;
     }
     const auto *view = qobject_cast<const QQuickItem *>(target);
-    Q_ASSERT_X(view != nullptr, "textTargetReady", "an item view class that is not a QQuickItem");
+    Q_ASSERT_X(view != nullptr, "cellEditorReady", "an item view class that is not a QQuickItem");
     return findQuickCellEditor(view, request, outcome) != nullptr;
 }
 
-// The object the keys go to: the target, or the editor open on the cell
-// when the request has a cell position. Empty, with an error in `outcome`,
-// when the editor has gone since textTargetReady() found it.
+// The object the keys of a command go to: the target, or with a cell
+// position the editor open on that cell, scrolled into sight first. Empty,
+// with an error in `outcome`, when the editor has gone since
+// cellEditorReady() found it.
 std::optional<qtiva::agent::playback::LiveTarget>
 keysTarget(const qtiva::agent::playback::handlers::ActionContext &ctx,
            qtiva::agent::playback::ActionOutcome &outcome) noexcept
@@ -109,7 +109,7 @@ keysTarget(const qtiva::agent::playback::handlers::ActionContext &ctx,
                 }
             }
             else {
-                // textTargetReady() has checked the class
+                // cellEditorReady() has checked the class
                 auto *quickView = qobject_cast<QQuickItem *>(target);
                 Q_ASSERT_X(quickView != nullptr, "keysTarget",
                            "an item view class that is not a QQuickItem");
@@ -143,6 +143,20 @@ keysTarget(const qtiva::agent::playback::handlers::ActionContext &ctx,
         outcome.diagnostic = QStringLiteral("the editor of the cell was not found");
     }
     return *editor;
+}
+
+// A cell position makes the target an item view: the text goes to the
+// editor open on that cell
+bool textTargetReady(const qtiva::agent::playback::handlers::ActionContext &ctx,
+                     qtiva::agent::playback::ActionOutcome &outcome) noexcept
+{
+    using namespace qtiva::agent::playback::handlers;
+    if (!readViewCellRequest(ctx.params).position.has_value()) {
+        // Called on the dispatcher's GUI step right after it set the target
+        auto *target = ctx.target.has_value() ? ctx.target->get() : nullptr;
+        return requireClass(target, kTextEditClasses, outcome);
+    }
+    return cellEditorReady(ctx, outcome);
 }
 } // namespace
 
@@ -203,5 +217,52 @@ ActionOutcome TypeTextHandler::perform(const ActionContext &ctx) noexcept
         return gr;
     }
     return gestures::typeText(ctx.guiBridge, *keys, text, ctx.remainingMs());
+}
+
+// ---------------------------------------------------------------------------
+// KeyEventHandler
+// ---------------------------------------------------------------------------
+
+bool KeyEventHandler::isReady(const ActionContext &ctx, ActionOutcome *outcome) const noexcept
+{
+    // A key goes to any object; with a cell position, to the editor of a cell
+    if (!readViewCellRequest(ctx.params).position.has_value()) {
+        return true;
+    }
+    return cellEditorReady(ctx, *outcome);
+}
+
+ActionOutcome KeyEventHandler::perform(const ActionContext &ctx) noexcept
+{
+    const auto keyText
+        = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kKey)).toString();
+
+    // QKeySequence::fromString understands platform-neutral notation like
+    // "Ctrl+S", "Shift+F5", "Esc", "Return". The daemon already enforced
+    // non-empty; the post-parse check below covers strings that look syntactic
+    // but Qt rejects ("Foo+Bar"), in which case we surface a structured error
+    // instead of silently sending Qt::Key_unknown.
+    const auto seq = QKeySequence::fromString(keyText);
+    if (seq.isEmpty()) {
+        ActionOutcome outcome;
+        outcome.errorCode = qtiva::ipc::playback::Error::InvalidRequest;
+        outcome.diagnostic = QStringLiteral("invalid key sequence: '%1'").arg(keyText);
+        return outcome;
+    }
+
+    // Decompose the sequence's first chord into key + modifiers, in a way
+    // that compiles against both Qt 5 (operator[] returns int) and Qt 6
+    // (returns QKeyCombination). We round-trip via int for portability.
+    const int chord = static_cast<int>(seq[0]);
+    const int key = chord & ~Qt::KeyboardModifierMask;
+    const Qt::KeyboardModifiers mods
+        = static_cast<Qt::KeyboardModifiers>(chord & Qt::KeyboardModifierMask);
+
+    ActionOutcome outcome;
+    const auto keys = keysTarget(ctx, outcome);
+    if (!keys.has_value()) {
+        return outcome;
+    }
+    return gestures::keyClick(ctx.guiBridge, *keys, key, mods, ctx.remainingMs());
 }
 } // namespace qtiva::agent::playback::handlers

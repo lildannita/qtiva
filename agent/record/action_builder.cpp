@@ -345,10 +345,14 @@ QJsonObject setText(const QObject *target, const QString &text,
     return action;
 }
 
-QJsonObject keyEvent(const QObject *target, const QString &keySequence) noexcept
+QJsonObject keyEvent(const QObject *target, const QString &keySequence,
+                     const std::optional<ViewPosition> &position) noexcept
 {
     auto action = makeShell(QStringLiteral("keyEvent"), target);
     setParam(action, QLatin1String("key"), keySequence);
+    if (position.has_value()) {
+        setPosition(action, *position);
+    }
     return action;
 }
 

@@ -682,7 +682,8 @@ void JsBridge::typeText(const QJSValue &target, const QJSValue &text, const QJSV
                       {});
 }
 
-void JsBridge::keyEvent(const QJSValue &target, const QJSValue &key) noexcept
+void JsBridge::keyEvent(const QJSValue &target, const QJSValue &key, const QJSValue &position,
+                        const QJSValue &column) noexcept
 {
     static const CallSpec spec{
         ipc::playback::Command::KeyEvent,
@@ -690,17 +691,20 @@ void JsBridge::keyEvent(const QJSValue &target, const QJSValue &key) noexcept
         TimeoutPolicy::NotAccepted,
         ResultShape::None,
     };
+    // A cell position makes the target an item view: the key goes to the
+    // editor open on that cell
     static const ParamsBuilder buildParams
         = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
-        Q_ASSERT(args.size() == 1);
+        Q_ASSERT(args.size() == 3);
         auto unwrapRes = unwrapString(args.at(0), /*nonEmpty=*/true);
         if (unwrapRes.second.has_value()) {
             return unwrapRes.second;
         }
         out.insert(QLatin1String(ipc::playback::key::kKey), unwrapRes.first);
-        return std::nullopt;
+        return buildOptionalViewPosition(args.at(1), args.at(2), out);
     };
-    ActionRunner::run(runner_, spec, target, { key }, QJSValue(), buildParams, {});
+    ActionRunner::run(runner_, spec, target, { key, position, column }, QJSValue(), buildParams,
+                      {});
 }
 
 void JsBridge::setValue(const QJSValue &target, const QJSValue &value,

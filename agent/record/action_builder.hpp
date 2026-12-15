@@ -70,7 +70,10 @@ QJsonObject setDelayProgress(const QObject *target, double progress) noexcept;
 // ---------------------------------------------------------------------------
 QJsonObject setText(const QObject *target, const QString &text,
                     const std::optional<ViewPosition> &position = std::nullopt) noexcept;
-QJsonObject keyEvent(const QObject *target, const QString &keySequence) noexcept;
+/// With a position the target is an item view and the key went to the editor
+/// of that cell
+QJsonObject keyEvent(const QObject *target, const QString &keySequence,
+                     const std::optional<ViewPosition> &position = std::nullopt) noexcept;
 
 // ---------------------------------------------------------------------------
 // Menus / actions

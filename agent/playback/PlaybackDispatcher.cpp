@@ -19,7 +19,6 @@
 #include "handlers/MouseAreaHandlers.hpp"
 #include "handlers/MouseHandlers.hpp"
 #include "handlers/TouchHandlers.hpp"
-#include "handlers/KeyHandlers.hpp"
 #include "handlers/TextHandlers.hpp"
 #include "handlers/TriggerActionHandler.hpp"
 #include "handlers/ViewSelectionHandlers.hpp"

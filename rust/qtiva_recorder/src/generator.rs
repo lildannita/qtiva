@@ -588,6 +588,11 @@ fn render_action(
                 &action.action,
                 "key",
             )?));
+            // A key pressed in the editor of a cell goes to the view and the cell
+            if let Some(position) = get_optional_position(params, &action.action, "indexPath")? {
+                args.push(position);
+                push_column_arg(&mut args, params, &action.action)?;
+            }
             false
         }
         "triggerAction" => {
@@ -1504,6 +1509,37 @@ mod tests {
         assert!(text.contains("delegateClick(\"Tree\", [0, 1], 1);"));
         assert!(text.contains("expandDelegate(\"Tree\", [0]);"));
         assert!(text.contains("setText(\"Tree\", \"New\", [0, 1], 2);"));
+    }
+
+    #[test]
+    fn key_in_cell_editor_renders_with_position() {
+        let mut data = RecordData::new();
+        data.add_event(EventType::Launch, "main", "app", "linux");
+        data.add_action(
+            "main",
+            "keyEvent",
+            "Main/Table",
+            r#"{"target_hint":"Table","key":"Return","indexPath":[2,3]}"#,
+        );
+        data.add_action(
+            "main",
+            "keyEvent",
+            "Main/Tree",
+            r#"{"target_hint":"Tree","key":"Esc","indexPath":[0,1],"column":2}"#,
+        );
+        data.add_action(
+            "main",
+            "keyEvent",
+            "Main/Name",
+            r#"{"target_hint":"Name","key":"Tab"}"#,
+        );
+        let dir = tempdir().unwrap();
+        let (text, _) =
+            render_script_with_mappings(&data, &make_options(dir.path().to_path_buf(), false))
+                .unwrap();
+        assert!(text.contains("keyEvent(\"Table\", \"Return\", [2, 3]);"));
+        assert!(text.contains("keyEvent(\"Tree\", \"Esc\", [0, 1], 2);"));
+        assert!(text.contains("keyEvent(\"Name\", \"Tab\");"));
     }
 
     #[test]

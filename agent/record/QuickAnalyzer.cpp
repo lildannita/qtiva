@@ -470,29 +470,57 @@ fieldViewCell(const QQuickItem *field) noexcept
     return std::nullopt;
 }
 
-// Build a setText action for an armed Quick editor. Inner text inputs of
-// QQuickSpinBox/QQuickComboBox retarget setText to the enclosing component
-// (setting text on contentItem breaks those widgets).
-FilterResult buildArmedEditorSetText(const QQuickItem *editor, QuickClass cls) noexcept
+// The target of an action on a field. A field in a cell, a TableView edit
+// delegate among them, goes by the view and the cell: the view makes its
+// delegates anew or reuses them for other cells, so a path to the field
+// finds no field or another cell's. Inner text inputs of
+// QQuickSpinBox/QQuickComboBox retarget to the enclosing component (setting
+// text on contentItem breaks those widgets); the cell goes first, as those
+// can be edit delegates too.
+std::pair<const QObject *, std::optional<ViewPosition>>
+fieldTarget(const QQuickItem *field) noexcept
 {
-    const auto text = pullCurrentText(editor, cls);
-    // A field in a cell, a TableView edit delegate among them, goes by the
-    // view and the cell: the view makes its delegates anew or reuses them for
-    // other cells, so a path to the field finds no field or another cell's.
-    // Before the SpinBox and ComboBox retarget: those can be edit delegates
-    // too.
-    if (const auto cell = fieldViewCell(editor); cell.has_value()) {
-        return FilterResult(builder::setText(cell->first, text, cell->second));
+    if (const auto cell = fieldViewCell(field); cell.has_value()) {
+        return { cell->first, cell->second };
     }
     const auto &comboExt = quickMetaMap().at(QuickClass::ExtComboBox);
     const auto &spinExt = quickMetaMap().at(QuickClass::ExtSpinBox);
-    auto comboSearch = utils::searchSpecificComponentWithIteration(editor, comboExt);
-    auto spinSearch = utils::searchSpecificComponentWithIteration(editor, spinExt);
+    auto comboSearch = utils::searchSpecificComponentWithIteration(field, comboExt);
+    auto spinSearch = utils::searchSpecificComponentWithIteration(field, spinExt);
     const auto useParent
         = (comboSearch.first != nullptr || spinSearch.first != nullptr)
           && (comboSearch.second == comboExt.second || spinSearch.second == spinExt.second);
-    const auto *target = useParent ? editor->parent() : qobject_cast<const QObject *>(editor);
-    return FilterResult(builder::setText(target, text));
+    return { useParent ? field->parent() : qobject_cast<const QObject *>(field), std::nullopt };
+}
+
+// Build a setText action for an armed Quick editor
+FilterResult buildArmedEditorSetText(const QQuickItem *editor, QuickClass cls) noexcept
+{
+    const auto target = fieldTarget(editor);
+    return FilterResult(
+        builder::setText(target.first, pullCurrentText(editor, cls), target.second));
+}
+
+// A key that does not edit the text of a field but ends or leaves the
+// editing: it is recorded as itself, after the text typed so far. A
+// multi-line field takes Enter and Tab as text.
+// TODO: a TextEdit may move the focus on Tab; check when it does.
+bool isLeavingKey(const QKeyEvent *event, QuickClass cls) noexcept
+{
+    const auto isMultiLine = cls == QuickClass::TextEdit;
+    const auto modifiers = event->modifiers() & ~Qt::KeypadModifier;
+    switch (event->key()) {
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+        return modifiers == Qt::NoModifier && !isMultiLine;
+    case Qt::Key_Tab:
+    case Qt::Key_Backtab:
+        return (modifiers & ~Qt::ShiftModifier) == Qt::NoModifier && !isMultiLine;
+    case Qt::Key_Escape:
+        return modifiers == Qt::NoModifier;
+    default:
+        return false;
+    }
 }
 } // anonymous namespace
 
@@ -765,18 +793,26 @@ void QuickAnalyzer::handleKeyEvent(QObject *obj, const QEvent *event) noexcept
         flushPendingText();
     }
 
+    auto *keyEvent = static_cast<const QKeyEvent *>(event);
+    const auto keySequence = utils::keyToString(keyEvent->key(), keyEvent->modifiers());
     for (auto cls : processedTextItems()) {
         if (auto *found = utils::searchSpecificComponent(item, quickMetaMap().at(cls))) {
-            keyWatchDog_->armForQuickItem(found, cls);
+            if (!isLeavingKey(keyEvent, cls) || keySequence.isEmpty()) {
+                keyWatchDog_->armForQuickItem(found, cls);
+                return;
+            }
+            // The field is not armed again: its editingFinished on this key
+            // would record the text once more. A TableView takes Enter from
+            // its edit delegate and drops the delegate, which then has no
+            // editingFinished at all: the text goes now.
+            flushPendingText();
+            const auto target = fieldTarget(found);
+            emit keyResultReady(
+                FilterResult(builder::keyEvent(target.first, keySequence, target.second)));
             return;
         }
     }
 
-    auto *keyEvent = static_cast<const QKeyEvent *>(event);
-    if (keyEvent == nullptr) {
-        return;
-    }
-    const auto keySequence = utils::keyToString(keyEvent->key(), keyEvent->modifiers());
     if (keySequence.isEmpty()) {
         return;
     }

@@ -687,26 +687,65 @@ QString pullCurrentText(const QObject *editor, WidgetClass cls) noexcept
     return {};
 }
 
-// Build a setText action for the currently-armed editor, resolving the
-// target path to the enclosing view + index when the editor is a delegate
-FilterResult buildArmedEditorSetText(const KeyWatchDog *keyWatchDog) noexcept
+// The target of an action on a field: the field itself, or for the editor
+// of an item view cell the view with the position of the current cell
+std::pair<const QWidget *, std::optional<ViewPosition>> fieldTarget(const QWidget *field) noexcept
 {
-    const auto *editor = keyWatchDog->armedEditor();
-    const auto cls = keyWatchDog->widgetClass();
-    const auto text = pullCurrentText(editor, cls);
-
-    std::optional<ViewPosition> position;
-    const QWidget *textTarget = qobject_cast<const QWidget *>(editor);
     auto *view = qobject_cast<const QAbstractItemView *>(
-        utils::searchSpecificComponent(textTarget, widgetMetaMap().at(WidgetClass::ItemView)));
+        utils::searchSpecificComponent(field, widgetMetaMap().at(WidgetClass::ItemView)));
     if (view != nullptr) {
         const auto idx = view->currentIndex();
         if (idx.isValid()) {
-            position = utils::viewPosition(view, idx);
-            textTarget = view;
+            return { view, utils::viewPosition(view, idx) };
         }
     }
-    return FilterResult(builder::setText(textTarget, text, position));
+    return { field, std::nullopt };
+}
+
+// Build a setText action for the currently-armed editor
+FilterResult buildArmedEditorSetText(const KeyWatchDog *keyWatchDog) noexcept
+{
+    const auto *editor = keyWatchDog->armedEditor();
+    const auto text = pullCurrentText(editor, keyWatchDog->widgetClass());
+    const auto target = fieldTarget(qobject_cast<const QWidget *>(editor));
+    return FilterResult(builder::setText(target.first, text, target.second));
+}
+
+// A key that does not edit the text of a field but ends or leaves the
+// editing: it is recorded as itself, after the text typed so far. A
+// multi-line field takes Enter and Tab as text, unless Tab moves the
+// focus there; a key sequence editor takes every key as text. A key in a
+// popup of the field, the list of a combo box, chooses in it.
+bool isLeavingKey(const QKeyEvent *event, const QWidget *receiver, const QWidget *field,
+                  WidgetClass cls) noexcept
+{
+    if (cls == WidgetClass::KeySequenceEdit || receiver->window() != field->window()) {
+        return false;
+    }
+    const auto isMultiLine = cls == WidgetClass::TextEdit || cls == WidgetClass::PlainTextEdit;
+    const auto modifiers = event->modifiers() & ~Qt::KeypadModifier;
+    switch (event->key()) {
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+        return modifiers == Qt::NoModifier && !isMultiLine;
+    case Qt::Key_Tab:
+    case Qt::Key_Backtab: {
+        if ((modifiers & ~Qt::ShiftModifier) != Qt::NoModifier) {
+            return false;
+        }
+        if (const auto *edit = qobject_cast<const QTextEdit *>(field)) {
+            return edit->tabChangesFocus();
+        }
+        if (const auto *edit = qobject_cast<const QPlainTextEdit *>(field)) {
+            return edit->tabChangesFocus();
+        }
+        return true;
+    }
+    case Qt::Key_Escape:
+        return modifiers == Qt::NoModifier;
+    default:
+        return false;
+    }
 }
 } // anonymous namespace
 
@@ -942,18 +981,24 @@ void WidgetAnalyzer::handleKeyEvent(QObject *obj, const QEvent *event) noexcept
         flushPendingText();
     }
 
+    auto *keyEvent = static_cast<const QKeyEvent *>(event);
+    const auto keySequence = utils::keyToString(keyEvent->key(), keyEvent->modifiers());
     for (auto cls : processedTextWidgets()) {
         if (auto *found = utils::searchSpecificComponent(widget, widgetMetaMap().at(cls))) {
-            keyWatchDog_->armForWidget(found, cls);
+            if (!isLeavingKey(keyEvent, widget, found, cls) || keySequence.isEmpty()) {
+                keyWatchDog_->armForWidget(found, cls);
+                return;
+            }
+            // The field is not armed again: its editingFinished on this key
+            // would record the text once more
+            flushPendingText();
+            const auto target = fieldTarget(found);
+            emit keyResultReady(
+                FilterResult(builder::keyEvent(target.first, keySequence, target.second)));
             return;
         }
     }
 
-    auto *keyEvent = static_cast<const QKeyEvent *>(event);
-    if (keyEvent == nullptr) {
-        return;
-    }
-    const auto keySequence = utils::keyToString(keyEvent->key(), keyEvent->modifiers());
     if (keySequence.isEmpty()) {
         return;
     }

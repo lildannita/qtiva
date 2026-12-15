@@ -26,4 +26,16 @@ public:
     bool isReady(const ActionContext &ctx, ActionOutcome *outcome) const noexcept override;
     ActionOutcome perform(const ActionContext &ctx) noexcept override;
 };
+
+/// Maps to Command::KeyEvent. With a cell position the target is an item
+/// view and the key goes to the editor open on that cell.
+class KeyEventHandler final : public ActionHandler {
+public:
+    ConditionKind conditionKind() const noexcept override
+    {
+        return ConditionKind::Accessible;
+    }
+    bool isReady(const ActionContext &ctx, ActionOutcome *outcome) const noexcept override;
+    ActionOutcome perform(const ActionContext &ctx) noexcept override;
+};
 } // namespace qtiva::agent::playback::handlers
