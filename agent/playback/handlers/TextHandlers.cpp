@@ -16,8 +16,11 @@
 #include "view_cell.hpp"
 
 namespace {
+// A combo box and a QML spin box take text only when they are editable; a
+// widget spin box takes the keys into its field itself
 constexpr auto kTextEditClasses = {
-    "QLineEdit", "QTextEdit", "QPlainTextEdit", "QQuickTextInput", "QQuickTextEdit",
+    "QLineEdit",       "QTextEdit",      "QPlainTextEdit", "QAbstractSpinBox", "QComboBox",
+    "QQuickTextInput", "QQuickTextEdit", "QQuickComboBox", "QQuickSpinBox",
 };
 
 // The views a cell position addresses, as for delegateClick()
@@ -75,10 +78,11 @@ bool cellEditorReady(const qtiva::agent::playback::handlers::ActionContext &ctx,
     return findQuickCellEditor(view, request, outcome) != nullptr;
 }
 
-// The object the keys of a command go to: the target, or with a cell
-// position the editor open on that cell, scrolled into sight first. Empty,
-// with an error in `outcome`, when the editor has gone since
-// cellEditorReady() found it.
+// The object the keys of a command go to: the target or the field inside an
+// editable QML ComboBox or SpinBox, or with a cell position the editor open
+// on that cell, scrolled into sight first. Empty, with an error in
+// `outcome`, when the target or the editor has gone since the readiness
+// check.
 std::optional<qtiva::agent::playback::LiveTarget>
 keysTarget(const qtiva::agent::playback::handlers::ActionContext &ctx,
            qtiva::agent::playback::ActionOutcome &outcome) noexcept
@@ -86,9 +90,6 @@ keysTarget(const qtiva::agent::playback::handlers::ActionContext &ctx,
     using namespace qtiva::agent::playback;
     using namespace qtiva::agent::playback::handlers;
     const auto request = readViewCellRequest(ctx.params);
-    if (!request.position.has_value()) {
-        return *ctx.target;
-    }
     const auto liveTarget = *ctx.target;
     // Shared: the GUI step may outlive this call when it times out
     auto editor = std::make_shared<std::optional<LiveTarget>>();
@@ -97,6 +98,19 @@ keysTarget(const qtiva::agent::playback::handlers::ActionContext &ctx,
             auto *target = liveTarget.get();
             if (target == nullptr) {
                 inner.setTargetGone();
+                return;
+            }
+            if (!request.position.has_value()) {
+                // An editable QML ComboBox or SpinBox leaves the keys to the
+                // field inside it, where a person types: sent to the control,
+                // they would not reach the field
+                const auto isQuickEditable
+                    = (target->inherits("QQuickComboBox") || target->inherits("QQuickSpinBox"))
+                      && target->property("editable").toBool();
+                auto *field = isQuickEditable
+                                  ? target->property("contentItem").value<QQuickItem *>()
+                                  : nullptr;
+                editor->emplace(field != nullptr ? field : target);
                 return;
             }
             // Keys reach an editor scrolled out of sight too, but a person
@@ -137,10 +151,10 @@ keysTarget(const qtiva::agent::playback::handlers::ActionContext &ctx,
     if (!outcome.ok()) {
         return std::nullopt;
     }
-    Q_ASSERT_X(editor->has_value(), "keysTarget", "the GUI step found no editor yet succeeded");
+    Q_ASSERT_X(editor->has_value(), "keysTarget", "the GUI step found no receiver yet succeeded");
     if (!editor->has_value()) {
         outcome.errorCode = qtiva::ipc::playback::Error::InternalError;
-        outcome.diagnostic = QStringLiteral("the editor of the cell was not found");
+        outcome.diagnostic = QStringLiteral("the receiver of the keys was not found");
     }
     return *editor;
 }
@@ -154,7 +168,21 @@ bool textTargetReady(const qtiva::agent::playback::handlers::ActionContext &ctx,
     if (!readViewCellRequest(ctx.params).position.has_value()) {
         // Called on the dispatcher's GUI step right after it set the target
         auto *target = ctx.target.has_value() ? ctx.target->get() : nullptr;
-        return requireClass(target, kTextEditClasses, outcome);
+        if (!requireClass(target, kTextEditClasses, outcome)) {
+            return false;
+        }
+        const auto isCombo = target->inherits("QComboBox") || target->inherits("QQuickComboBox");
+        const auto mayBeReadOnly = isCombo || target->inherits("QQuickSpinBox");
+        if (mayBeReadOnly && !target->property("editable").toBool()) {
+            outcome.errorCode = qtiva::ipc::playback::Error::UnsupportedObject;
+            outcome.objectClass = QString::fromUtf8(target->metaObject()->className());
+            outcome.diagnostic
+                = isCombo ? QStringLiteral(
+                                "the combo box is not editable: choose an item with selectItem()")
+                          : QStringLiteral("the spin box is not editable");
+            return false;
+        }
+        return true;
     }
     return cellEditorReady(ctx, outcome);
 }

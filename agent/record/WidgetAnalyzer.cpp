@@ -668,16 +668,15 @@ QString pullCurrentText(const QObject *editor, WidgetClass cls) noexcept
         }
         break;
     case WidgetClass::SpinBox:
-        if (editor->inherits("QDateEdit")) {
-            return qobject_cast<const QDateTimeEdit *>(editor)->date().toString(Qt::ISODate);
-        }
-        if (editor->inherits("QTimeEdit")) {
-            return qobject_cast<const QDateTimeEdit *>(editor)->time().toString(Qt::ISODate);
-        }
-        if (editor->inherits("QDateTimeEdit")) {
-            return qobject_cast<const QDateTimeEdit *>(editor)->dateTime().toString(Qt::ISODate);
-        }
+        // Typed back key by key: a date in the format the field shows, a
+        // number without the prefix and suffix the field adds itself
         if (auto *e = qobject_cast<const QAbstractSpinBox *>(editor)) {
+            if (auto *spin = qobject_cast<const QSpinBox *>(e)) {
+                return spin->cleanText();
+            }
+            if (auto *dspin = qobject_cast<const QDoubleSpinBox *>(e)) {
+                return dspin->cleanText();
+            }
             return e->text();
         }
         break;
@@ -702,13 +701,41 @@ std::pair<const QWidget *, std::optional<ViewPosition>> fieldTarget(const QWidge
     return { field, std::nullopt };
 }
 
-// Build a setText action for the currently-armed editor
-FilterResult buildArmedEditorSetText(const KeyWatchDog *keyWatchDog) noexcept
+// The actions for what was typed into the armed field, to be typed again
+// on playback: setText() with its text, or the chords of a key sequence
+// editor as keys, or for a combo box that cannot be edited the item its
+// keys chose
+FilterResult buildArmedEditorAction(const KeyWatchDog *keyWatchDog) noexcept
 {
-    const auto *editor = keyWatchDog->armedEditor();
-    const auto text = pullCurrentText(editor, keyWatchDog->widgetClass());
-    const auto target = fieldTarget(qobject_cast<const QWidget *>(editor));
-    return FilterResult(builder::setText(target.first, text, target.second));
+    const auto *editor = qobject_cast<const QWidget *>(keyWatchDog->armedEditor());
+    const auto cls = keyWatchDog->widgetClass();
+    const auto target = fieldTarget(editor);
+    if (cls == WidgetClass::KeySequenceEdit) {
+        // keyEvent() plays one chord
+        FilterResult result;
+        const auto sequence = qobject_cast<const QKeySequenceEdit *>(editor)->keySequence();
+        for (int i = 0; i < sequence.count(); ++i) {
+            const int chord = static_cast<int>(sequence[i]);
+            const auto key = utils::keyToString(
+                chord & ~Qt::KeyboardModifierMask,
+                static_cast<Qt::KeyboardModifiers>(chord & Qt::KeyboardModifierMask));
+            if (!key.isEmpty()) {
+                result.actions.append(builder::keyEvent(target.first, key, target.second));
+            }
+        }
+        return result;
+    }
+    if (cls == WidgetClass::ComboBox && !target.second.has_value()) {
+        // TODO: a person chose the item with keys; playing them back
+        // depends on the pause between letters, selectItem() does not
+        auto *combo = qobject_cast<const QComboBox *>(editor);
+        if (!combo->isEditable()) {
+            return FilterResult(
+                builder::selectItem(combo, combo->currentIndex(), combo->currentText()));
+        }
+    }
+    return FilterResult(
+        builder::setText(target.first, pullCurrentText(editor, cls), target.second));
 }
 
 // A key that does not edit the text of a field but ends or leaves the
@@ -1010,7 +1037,7 @@ void WidgetAnalyzer::flushPendingText() noexcept
     if (!keyWatchDog_->isArmed()) {
         return;
     }
-    emit keyResultReady(buildArmedEditorSetText(keyWatchDog_));
+    emit keyResultReady(buildArmedEditorAction(keyWatchDog_));
     keyWatchDog_->disarm();
 }
 
@@ -1056,7 +1083,7 @@ std::vector<FilterResult> WidgetAnalyzer::reset() noexcept
     delayed_.clear();
 
     if (keyWatchDog_ != nullptr && keyWatchDog_->isArmed()) {
-        out.push_back(buildArmedEditorSetText(keyWatchDog_));
+        out.push_back(buildArmedEditorAction(keyWatchDog_));
         keyWatchDog_->disarm();
     }
 
