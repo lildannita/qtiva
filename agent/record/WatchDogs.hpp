@@ -48,6 +48,10 @@ template <typename GuiComponent> struct DelayedWatchDog {
     ExtraInfoForDelayed extra;
 
     FilterResult specificResult;
+    /// The release has taken specificResult. It stays for a double click,
+    /// whose second release takes it again, but reset() must not hand it
+    /// over once more.
+    bool specificResultReturned = false;
 
     void disconnectAll() noexcept
     {
@@ -96,6 +100,7 @@ template <typename GuiComponent> struct DelayedWatchDog {
     {
         init(c, ev);
         specificResult = std::move(result);
+        specificResultReturned = false;
     }
 
     bool specificResultReady(const GuiComponent *component) const noexcept
@@ -135,6 +140,7 @@ template <typename GuiComponent> struct DelayedWatchDog {
     void clear() noexcept
     {
         specificResult = FilterResult{};
+        specificResultReturned = false;
         causedEventType = QEvent::None;
         causedComponent = nullptr;
         causedEvent = nullptr;

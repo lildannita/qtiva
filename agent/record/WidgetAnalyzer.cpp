@@ -870,6 +870,7 @@ std::pair<FilterResult, bool> WidgetAnalyzer::callMouseFilters(QObject *obj, con
     flushPendingText();
 
     if (delayed_.specificResultReady(widget)) {
+        delayed_.specificResultReturned = true;
         return { delayed_.specificResult, false };
     }
 
@@ -978,6 +979,15 @@ std::optional<FilterResult> WidgetAnalyzer::handleCloseEvent(QObject *obj,
     if (widget == nullptr) {
         return std::nullopt;
     }
+    // A popup (a menu, the list of a combo box) closes on its own after the
+    // action that closed it, which is what gets recorded: a choice in it, Esc,
+    // or a press outside it.
+    // TODO: check what a press outside a popup records. If it is lost, the
+    // popup stays open on playback and takes the next input: record the
+    // close here instead.
+    if (widget->windowType() == Qt::Popup) {
+        return std::nullopt;
+    }
     if (utils::searchSpecificComponent(widget, widgetMetaMap().at(WidgetClass::Dialog))) {
         return FilterResult(builder::closeDialog(widget));
     }
@@ -994,7 +1004,8 @@ std::vector<FilterResult> WidgetAnalyzer::reset() noexcept
 {
     std::vector<FilterResult> out;
 
-    if (!delayed_.specificResult.isEmpty()) {
+    // Only a press that got no release: a released one is recorded already
+    if (!delayed_.specificResult.isEmpty() && !delayed_.specificResultReturned) {
         out.push_back(delayed_.specificResult);
     }
     delayed_.clear();
