@@ -15,6 +15,7 @@
 QT_BEGIN_NAMESPACE
 class QEvent;
 class QMouseEvent;
+class QShortcutEvent;
 QT_END_NAMESPACE
 
 namespace qtiva::agent::record {
@@ -52,6 +53,8 @@ private:
 
     TargetKind classify(QObject *receiver) const noexcept;
     bool isContinuousPressRelease() const noexcept;
+    void emitDelayedClick() noexcept;
+    void flushPendingMouse() noexcept;
 
     void handleMousePress(QObject *receiver, QMouseEvent *event, TargetKind kind) noexcept;
     void handleMouseRelease(QObject *receiver, QMouseEvent *event, TargetKind kind,
@@ -62,6 +65,7 @@ private:
     void deferWindowDblClick(const QMouseEvent *event) noexcept;
     void handleKeyEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept;
     void handleCloseEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept;
+    void handleShortcutEvent(QObject *owner, const QShortcutEvent *event) noexcept;
     void handleTouchEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept;
     void handleWheelEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept;
 

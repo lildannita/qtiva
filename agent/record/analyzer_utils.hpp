@@ -267,6 +267,24 @@ inline QString keyToString(int key, Qt::KeyboardModifiers modifiers) noexcept
     return sequence;
 }
 
+/// The chords of a key sequence as keyToString() writes them, one per
+/// keyEvent(), which plays a single chord. Chords Qt has no name for are
+/// left out.
+inline QStringList keySequenceChords(const QKeySequence &sequence) noexcept
+{
+    QStringList chords;
+    for (int i = 0; i < sequence.count(); ++i) {
+        const int chord = static_cast<int>(sequence[i]);
+        const auto key
+            = keyToString(chord & ~Qt::KeyboardModifierMask,
+                          static_cast<Qt::KeyboardModifiers>(chord & Qt::KeyboardModifierMask));
+        if (!key.isEmpty()) {
+            chords.push_back(key);
+        }
+    }
+    return chords;
+}
+
 /// Portable names of the modifiers held during a mouse action ("Ctrl+Shift"),
 /// in the order keyToString() writes them. Empty when none is held.
 inline QString modifiersToString(Qt::KeyboardModifiers modifiers) noexcept

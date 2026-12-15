@@ -14,6 +14,8 @@ env:
   TEST_QT515_WINDOWS_MINGW: ${QTIVA_TEST_QT_DIR}/MinGW/Qt-5.15.18/bin
   TEST_QT65_WINDOWS_MINGW: ${QTIVA_TEST_QT_DIR}/MinGW/Qt-6.5.8/bin
   TEST_QT68_WINDOWS_MINGW: ${QTIVA_TEST_QT_DIR}/MinGW/Qt-6.8.3/bin
+
+  QT_LOGGING_RULES: "qt.gui.shortcutmap=true"
   
 apps:
   # ========== Qt 5.15 ==========

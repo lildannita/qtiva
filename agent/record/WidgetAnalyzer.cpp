@@ -711,17 +711,10 @@ FilterResult buildArmedEditorAction(const KeyWatchDog *keyWatchDog) noexcept
     const auto cls = keyWatchDog->widgetClass();
     const auto target = fieldTarget(editor);
     if (cls == WidgetClass::KeySequenceEdit) {
-        // keyEvent() plays one chord
         FilterResult result;
         const auto sequence = qobject_cast<const QKeySequenceEdit *>(editor)->keySequence();
-        for (int i = 0; i < sequence.count(); ++i) {
-            const int chord = static_cast<int>(sequence[i]);
-            const auto key = utils::keyToString(
-                chord & ~Qt::KeyboardModifierMask,
-                static_cast<Qt::KeyboardModifiers>(chord & Qt::KeyboardModifierMask));
-            if (!key.isEmpty()) {
-                result.actions.append(builder::keyEvent(target.first, key, target.second));
-            }
+        for (const auto &chord : utils::keySequenceChords(sequence)) {
+            result.actions.append(builder::keyEvent(target.first, chord, target.second));
         }
         return result;
     }
@@ -754,6 +747,16 @@ bool isLeavingKey(const QKeyEvent *event, const QWidget *receiver, const QWidget
     switch (event->key()) {
     case Qt::Key_Return:
     case Qt::Key_Enter:
+        // A line break the platform types with a modifier stays text:
+        // Shift+Enter, and Meta+Enter on macOS
+        if (isMultiLine && event->matches(QKeySequence::InsertLineSeparator)) {
+            return false;
+        }
+        // With Ctrl, Alt or Meta otherwise it is no text even in a multi-line
+        // field: an application takes it as a command, "send" for one
+        if ((modifiers & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) != 0) {
+            return true;
+        }
         return modifiers == Qt::NoModifier && !isMultiLine;
     case Qt::Key_Tab:
     case Qt::Key_Backtab: {
@@ -1030,6 +1033,18 @@ void WidgetAnalyzer::handleKeyEvent(QObject *obj, const QEvent *event) noexcept
         return;
     }
     emit keyResultReady(FilterResult(builder::keyEvent(widget, keySequence)));
+}
+
+std::pair<const QObject *, std::optional<ViewPosition>>
+WidgetAnalyzer::keysTarget(const QWidget *focus) const noexcept
+{
+    for (auto cls : processedTextWidgets()) {
+        if (auto *found = utils::searchSpecificComponent(focus, widgetMetaMap().at(cls))) {
+            const auto target = fieldTarget(found);
+            return { target.first, target.second };
+        }
+    }
+    return { focus, std::nullopt };
 }
 
 void WidgetAnalyzer::flushPendingText() noexcept

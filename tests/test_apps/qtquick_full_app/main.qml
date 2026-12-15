@@ -12,6 +12,18 @@ ApplicationWindow {
     visible: true
     title: qsTr("Hello World")
 
+    Shortcut {
+        objectName: "refreshShortcut"
+        sequence: "Ctrl+R"
+        onActivated: main.title = "Ctrl+R Shortcut Activated"
+    }
+
+    Shortcut {
+        objectName: "chordShortcut"
+        sequence: "Ctrl+K, Ctrl+C"
+        onActivated: main.title = "Ctrl+K, Ctrl+C Shortcut Activated"
+    }
+
     StackLayout {
         id: content
 
@@ -41,6 +53,8 @@ ApplicationWindow {
             Action {
                 objectName: "simpleAction"
                 text: "Action"
+                shortcut: "Ctrl+S"
+                onTriggered: main.title = "Ctrl+S Action Triggered"
             }
 
             MenuSeparator {

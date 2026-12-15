@@ -512,6 +512,16 @@ bool isLeavingKey(const QKeyEvent *event, QuickClass cls) noexcept
     switch (event->key()) {
     case Qt::Key_Return:
     case Qt::Key_Enter:
+        // A line break the platform types with a modifier stays text:
+        // Shift+Enter, and Meta+Enter on macOS
+        if (isMultiLine && event->matches(QKeySequence::InsertLineSeparator)) {
+            return false;
+        }
+        // With Ctrl, Alt or Meta otherwise it is no text even in a multi-line
+        // field: an application takes it as a command, "send" for one
+        if ((modifiers & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) != 0) {
+            return true;
+        }
         return modifiers == Qt::NoModifier && !isMultiLine;
     case Qt::Key_Tab:
     case Qt::Key_Backtab:
@@ -817,6 +827,19 @@ void QuickAnalyzer::handleKeyEvent(QObject *obj, const QEvent *event) noexcept
         return;
     }
     emit keyResultReady(FilterResult(builder::keyEvent(item, keySequence)));
+}
+
+std::pair<const QObject *, std::optional<ViewPosition>>
+QuickAnalyzer::keysTarget(const QQuickItem *focus) const noexcept
+{
+    // TODO: an item of a delegate that is no field goes by its path, which
+    // the view's reuse of delegates breaks
+    for (auto cls : processedTextItems()) {
+        if (auto *found = utils::searchSpecificComponent(focus, quickMetaMap().at(cls))) {
+            return fieldTarget(found);
+        }
+    }
+    return { focus, std::nullopt };
 }
 
 void QuickAnalyzer::flushPendingText() noexcept

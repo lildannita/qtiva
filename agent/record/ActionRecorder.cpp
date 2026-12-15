@@ -3,6 +3,7 @@
 #include <QAbstractItemView>
 #include <QAbstractSlider>
 #include <QAbstractSpinBox>
+#include <QAction>
 #include <QApplication>
 #include <QGuiApplication>
 #include <QDateTime>
@@ -11,7 +12,9 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <QScrollArea>
+#include <QShortcutEvent>
 #include <QStyle>
 #include <QStyleOptionTabBarBase>
 #include <QTabBar>
@@ -123,14 +126,26 @@ ActionRecorder::ActionRecorder(QObject *parent) noexcept
     connect(wheelAggregator_, &WheelAggregator::actionReady, this, &ActionRecorder::emitAction);
 
     doubleClickTimer_.setSingleShot(true);
-    connect(&doubleClickTimer_, &QTimer::timeout, this, [this] {
-        if (delayedResult_.has_value()) {
-            emitFilterResult(*delayedResult_);
-        }
-        delayedResult_.reset();
-        delayedMouseEvent_.reset();
-        doubleClickDetected_ = false;
-    });
+    connect(&doubleClickTimer_, &QTimer::timeout, this, &ActionRecorder::emitDelayedClick);
+}
+
+void ActionRecorder::emitDelayedClick() noexcept
+{
+    if (delayedResult_.has_value()) {
+        emitFilterResult(*delayedResult_);
+    }
+    delayedResult_.reset();
+    delayedMouseEvent_.reset();
+    doubleClickDetected_ = false;
+}
+
+void ActionRecorder::flushPendingMouse() noexcept
+{
+    if (doubleClickTimer_.isActive()) {
+        doubleClickTimer_.stop();
+        emitDelayedClick();
+    }
+    wheelAggregator_->flush();
 }
 
 void ActionRecorder::resetAll() noexcept
@@ -230,6 +245,11 @@ void ActionRecorder::handleEvent(QObject *watched, QEvent *event) noexcept
         return;
     }
 
+    if (type == QEvent::Shortcut) {
+        handleShortcutEvent(watched, static_cast<QShortcutEvent *>(event));
+        return;
+    }
+
     if (type == QEvent::MouseButtonRelease && watched->inherits("QQuickWindow")) {
         deferWindowRelease(static_cast<QMouseEvent *>(event));
     }
@@ -258,6 +278,10 @@ void ActionRecorder::handleEvent(QObject *watched, QEvent *event) noexcept
         handleMouseDblClick(watched, static_cast<QMouseEvent *>(event), kind);
         break;
     case QEvent::KeyPress:
+        // A modifier alone may be held for a Ctrl+click or a Ctrl+wheel
+        if (!utils::isModifierOrLockKey(static_cast<QKeyEvent *>(event)->key())) {
+            flushPendingMouse();
+        }
         handleKeyEvent(watched, event, kind);
         break;
     case QEvent::KeyRelease:
@@ -510,6 +534,54 @@ void ActionRecorder::handleKeyEvent(QObject *receiver, QEvent *event, TargetKind
     case TargetKind::Neither:
         break;
     }
+}
+
+void ActionRecorder::handleShortcutEvent(QObject *owner, const QShortcutEvent *event) noexcept
+{
+    // The mouse actions and the text before go first: a row clicked and
+    // copied with Ctrl+C, a form saved with Ctrl+S
+    flushPendingMouse();
+    widgetAnalyzer_->flushPendingText();
+    quickAnalyzer_->flushPendingText();
+
+    const auto sequence = event->key().toString(QKeySequence::PortableText);
+    QString name;
+    if (auto *action = qobject_cast<QAction *>(owner)) {
+        name = action->iconText();
+    }
+    else {
+        name = owner->property("text").toString();
+    }
+    if (name.isEmpty()) {
+        name = owner->objectName();
+    }
+    const auto comment = name.isEmpty() ? QStringLiteral("Shortcut %1").arg(sequence)
+                                        : QStringLiteral("Shortcut %1: %2").arg(sequence, name);
+
+    // A QQuickWindow is the focus object when no item has the focus
+    QObject *focus = QGuiApplication::focusObject();
+    if (auto *window = qobject_cast<QQuickWindow *>(focus)) {
+        focus = window->contentItem();
+    }
+    if (focus == nullptr) {
+        focus = QApplication::activeWindow();
+    }
+    if (focus == nullptr
+        || (!focus->isWidgetType() && qobject_cast<QQuickItem *>(focus) == nullptr)) {
+        emit commentRecorded(
+            comment + QStringLiteral(": no focused widget or item to press it in, not recorded"));
+        return;
+    }
+
+    // A field in an item view cell goes by the view and the cell
+    const auto target = focus->isWidgetType()
+                            ? widgetAnalyzer_->keysTarget(static_cast<QWidget *>(focus))
+                            : quickAnalyzer_->keysTarget(qobject_cast<QQuickItem *>(focus));
+    FilterResult result(comment);
+    for (const auto &chord : utils::keySequenceChords(event->key())) {
+        result.actions.append(builder::keyEvent(target.first, chord, target.second));
+    }
+    emitFilterResult(result);
 }
 
 // ---------------------------------------------------------------------------

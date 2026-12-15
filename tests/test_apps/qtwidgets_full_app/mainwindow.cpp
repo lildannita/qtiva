@@ -1,6 +1,9 @@
 #include "mainwindow.h"
 
 #include <QToolButton>
+#include <QAction>
+#include <QKeySequence>
+#include <QShortcut>
 #include <QUndoCommand>
 #include <QLabel>
 #include <QStandardItemModel>
@@ -55,6 +58,20 @@ MainWindow::MainWindow(QWidget *parent) noexcept
     ui->setupUi(this);
 
     ui->menuBar->addAction("Dynamic");
+
+    // Keys that only a shortcut takes: a menu action, standalone shortcuts
+    // and a button mnemonic (off on macOS)
+    auto *saveAction = ui->menuMenu->addAction("Save");
+    saveAction->setShortcut(QKeySequence("Ctrl+S"));
+    connect(saveAction, &QAction::triggered, this,
+            [this] { ui->label->setText("Save Action Triggered"); });
+    auto *refreshShortcut = new QShortcut(QKeySequence(Qt::Key_F5), this);
+    connect(refreshShortcut, &QShortcut::activated, this,
+            [this] { ui->label->setText("F5 Shortcut Activated"); });
+    auto *chordShortcut = new QShortcut(QKeySequence("Ctrl+K, Ctrl+C"), this);
+    connect(chordShortcut, &QShortcut::activated, this,
+            [this] { ui->label->setText("Ctrl+K, Ctrl+C Shortcut Activated"); });
+    ui->simplePushButton->setText("&Simple Button");
 
     // Инициализация QToolButtons
     for (int i = 0; i < 15; i++) {

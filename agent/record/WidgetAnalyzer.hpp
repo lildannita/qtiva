@@ -5,6 +5,7 @@
 
 #include <map>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "RecordTypes.hpp"
@@ -32,6 +33,14 @@ public:
     void handleKeyEvent(QObject *obj, const QEvent *event) noexcept;
     std::optional<FilterResult> handleCloseEvent(QObject *obj, const QEvent *event) noexcept;
 
+    // Records the text typed into the armed field, if any, and disarms it
+    void flushPendingText() noexcept;
+
+    // The target of keys pressed while `focus` has the focus: a field in an
+    // item view cell goes by the view and the cell, as its setText() does
+    std::pair<const QObject *, std::optional<ViewPosition>>
+    keysTarget(const QWidget *focus) const noexcept;
+
     // Drop all in-flight state, returning any results that should still be
     // emitted. Called on pause / mode switch / shutdown.
     std::vector<FilterResult> reset() noexcept;
@@ -49,6 +58,5 @@ private:
 
     std::pair<FilterResult, bool> callMouseFilters(QObject *obj, const QEvent *event,
                                                    bool isContinuous) noexcept;
-    void flushPendingText() noexcept;
 };
 } // namespace qtiva::agent::record
