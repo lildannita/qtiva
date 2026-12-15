@@ -46,4 +46,15 @@ public:
     bool isReady(const ActionContext &ctx, ActionOutcome *outcome) const noexcept override;
     ActionOutcome perform(const ActionContext &ctx) noexcept override;
 };
+
+/// Maps to Command::UndoCommand.
+class UndoCommandHandler final : public ActionHandler {
+public:
+    ConditionKind conditionKind() const noexcept override
+    {
+        return ConditionKind::Accessible;
+    }
+    bool isReady(const ActionContext &ctx, ActionOutcome *outcome) const noexcept override;
+    ActionOutcome perform(const ActionContext &ctx) noexcept override;
+};
 } // namespace qtiva::agent::playback::handlers

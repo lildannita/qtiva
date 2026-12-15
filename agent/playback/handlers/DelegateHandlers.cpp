@@ -7,6 +7,8 @@
 #include <QObject>
 #include <QQuickItem>
 #include <QTreeView>
+#include <QUndoStack>
+#include <QUndoView>
 #include <QWidget>
 
 #include <optional>
@@ -28,6 +30,9 @@ constexpr auto kDelegateClasses = {
 constexpr auto kTreeNodeClasses = {
     "QTreeView",
     "QQuickTreeView",
+};
+constexpr auto kUndoListClasses = {
+    "QUndoView",
 };
 
 bool delegateReady(const ActionContext &ctx, ActionOutcome &outcome) noexcept
@@ -209,6 +214,24 @@ ActionOutcome performSetExpanded(const ActionContext &ctx, bool expand) noexcept
             inner.diagnostic = QStringLiteral("the target is neither a QTreeView nor a TreeView");
         });
 }
+
+// undoCommand addresses a row of the undo list as selectItem does an item:
+// by kIndex, kTextMatch or both. Row 0 is the state before any command, row
+// r the state after command r: the row is the index of the undo stack.
+ViewCellRequest readUndoRowRequest(const QJsonObject &params) noexcept
+{
+    using namespace qtiva::ipc::playback;
+    ViewCellRequest request;
+    const auto index = params.value(QLatin1String(key::kIndex));
+    if (index.isDouble()) {
+        request.position = QJsonValue(index.toInt());
+    }
+    const auto text = params.value(QLatin1String(key::kTextMatch));
+    if (text.isString()) {
+        request.text = text.toString();
+    }
+    return request;
+}
 } // namespace
 
 namespace qtiva::agent::playback::handlers {
@@ -268,5 +291,74 @@ bool CollapseDelegateHandler::isReady(const ActionContext &ctx,
 ActionOutcome CollapseDelegateHandler::perform(const ActionContext &ctx) noexcept
 {
     return performSetExpanded(ctx, false);
+}
+
+// ---------------------------------------------------------------------------
+// UndoCommandHandler
+// ---------------------------------------------------------------------------
+
+bool UndoCommandHandler::isReady(const ActionContext &ctx, ActionOutcome *outcome) const noexcept
+{
+    // Called on the dispatcher's GUI step right after it set the target
+    auto *target = ctx.target.has_value() ? ctx.target->get() : nullptr;
+    if (!requireClass(target, kUndoListClasses, *outcome)) {
+        return false;
+    }
+    const auto request = readUndoRowRequest(ctx.params);
+    if (request.position.has_value() && request.position->toInt() < 0) {
+        outcome->errorCode = qtiva::ipc::playback::Error::ActionFailed;
+        outcome->diagnostic
+            = QStringLiteral("row %1 of the undo list is negative").arg(request.position->toInt());
+        return false;
+    }
+    const auto *view = qobject_cast<const QUndoView *>(target);
+    // A QUndoView over a QUndoGroup shows no stack until one is active
+    if (view->stack() == nullptr) {
+        outcome->diagnostic = QStringLiteral("the view shows no undo stack");
+        return false;
+    }
+    return findWidgetCell(view, request, *outcome).isValid();
+}
+
+ActionOutcome UndoCommandHandler::perform(const ActionContext &ctx) noexcept
+{
+    const auto request = readUndoRowRequest(ctx.params);
+    const auto liveTarget = *ctx.target;
+    return ActionOutcome::dispatch(
+        ctx.guiBridge, ctx.remainingMs(), [liveTarget, request](ActionOutcome &inner) {
+            // isReady() has checked the class
+            auto *view = qobject_cast<QUndoView *>(liveTarget.get());
+            if (view == nullptr) {
+                inner.setTargetGone();
+                return;
+            }
+            const auto row = findWidgetCell(view, request, inner).row();
+            if (row < 0) {
+                // The row was there at the readiness check and is gone now
+                if (inner.ok()) {
+                    inner.errorCode = qtiva::ipc::playback::Error::ActionFailed;
+                }
+                return;
+            }
+            // A person clicks the row and the view moves the stack there. A
+            // click that did not reach the row leaves the stack where it was.
+            clickWidgetCell(view, request, false, inner);
+            if (!inner.ok()) {
+                return;
+            }
+            const auto *stack = view->stack();
+            if (stack == nullptr) {
+                inner.errorCode = qtiva::ipc::playback::Error::ActionFailed;
+                inner.diagnostic = QStringLiteral("the view shows no undo stack after the click");
+                return;
+            }
+            if (stack->index() != row) {
+                inner.errorCode = qtiva::ipc::playback::Error::ActionFailed;
+                inner.diagnostic
+                    = QStringLiteral("the undo stack is at %1 after the click, expected %2")
+                          .arg(stack->index())
+                          .arg(row);
+            }
+        });
 }
 } // namespace qtiva::agent::playback::handlers

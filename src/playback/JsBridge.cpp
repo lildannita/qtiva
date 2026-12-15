@@ -112,7 +112,7 @@ namespace {
 
     JsOptError buildSelectByIndexOrText(const QJSValueList &args, QJsonObject &out) noexcept
     {
-        // Shared params builder for selectItem / selectTabItem. Accepts:
+        // Shared params builder for selectItem / selectTabItem / undoCommand. Accepts:
         //   (target, number)            -> kIndex
         //   (target, string)            -> kTextMatch
         //   (target, string, number)    -> kTextMatch + kIndex (double-check pair)
@@ -1038,6 +1038,19 @@ void JsBridge::collapseDelegate(const QJSValue &target, const QJSValue &arg1, co
     };
     static const ParamsBuilder buildParams = &buildTreeNodeParams;
     ActionRunner::run(runner_, spec, target, { arg1, arg2, arg3 }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::undoCommand(const QJSValue &target, const QJSValue &arg1,
+                           const QJSValue &arg2) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::UndoCommand,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams = &buildSelectByIndexOrText;
+    ActionRunner::run(runner_, spec, target, { arg1, arg2 }, QJSValue(), buildParams, {});
 }
 
 void JsBridge::setSelection(const QJSValue &target, const QJSValue &cells, const QJSValue &arg2,

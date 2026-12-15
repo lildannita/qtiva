@@ -86,6 +86,7 @@ PlaybackDispatcher::PlaybackDispatcher(GuiBridge *guiBridge, QObject *parent) no
     handlers_.insert(Command::DelegateDblClick, new handlers::DelegateDblClickHandler);
     handlers_.insert(Command::ExpandDelegate, new handlers::ExpandDelegateHandler);
     handlers_.insert(Command::CollapseDelegate, new handlers::CollapseDelegateHandler);
+    handlers_.insert(Command::UndoCommand, new handlers::UndoCommandHandler);
     handlers_.insert(Command::SetSelection, new handlers::SetSelectionHandler);
     handlers_.insert(Command::ClearSelection, new handlers::ClearSelectionHandler);
 }

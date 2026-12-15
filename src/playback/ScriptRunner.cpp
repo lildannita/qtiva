@@ -133,6 +133,7 @@ void ScriptRunner::registerApi() noexcept
         var delegateDblClick = function(){ return __qtiva.delegateDblClick.apply(__qtiva, arguments); };
         var expandDelegate = function(){ return __qtiva.expandDelegate.apply(__qtiva, arguments); };
         var collapseDelegate = function(){ return __qtiva.collapseDelegate.apply(__qtiva, arguments); };
+        var undoCommand = function(){ return __qtiva.undoCommand.apply(__qtiva, arguments); };
         var setSelection = function(){ return __qtiva.setSelection.apply(__qtiva, arguments); };
         var clearSelection = function(){ return __qtiva.clearSelection.apply(__qtiva, arguments); };
 

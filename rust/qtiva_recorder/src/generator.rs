@@ -527,14 +527,14 @@ fn render_action(
             true
         }
         "undoCommand" => {
-            push_text_index_args(
-                &mut args,
-                params,
-                &action.action,
-                "index",
-                "text",
-                profile.text_index_behavior,
-            )?;
+            // A text alone picks the first row with it on playback, and an undo
+            // list repeats texts (one "Add item" for each item added): where the
+            // profile writes the text alone, the row goes with it
+            let behavior = match profile.text_index_behavior {
+                TextIndexBehavior::OnlyText => TextIndexBehavior::TextIndex,
+                behavior => behavior,
+            };
+            push_text_index_args(&mut args, params, &action.action, "index", "text", behavior)?;
             false
         }
         "setSelection" => {
@@ -1572,6 +1572,28 @@ mod tests {
         options.record_profile = profile;
         let (text, _) = render_script_with_mappings(&data, &options).unwrap();
         assert!(text.contains("delegateClick(\"Tree\", \"Leaf\");"));
+    }
+
+    #[test]
+    fn undo_command_keeps_row_with_text() {
+        let mut data = RecordData::new();
+        data.add_event(EventType::Launch, "main", "app", "linux");
+        data.add_action(
+            "main",
+            "undoCommand",
+            "Main/Undo",
+            r#"{"target_hint":"Undo","index":3,"text":"Add item"}"#,
+        );
+        let dir = tempdir().unwrap();
+        let mut options = make_options(dir.path().to_path_buf(), false);
+        let (text, _) = render_script_with_mappings(&data, &options).unwrap();
+        assert!(text.contains("undoCommand(\"Undo\", 3);"));
+
+        let profile = Box::leak(Box::new(options.record_profile.clone()));
+        profile.text_index_behavior = TextIndexBehavior::OnlyText;
+        options.record_profile = profile;
+        let (text, _) = render_script_with_mappings(&data, &options).unwrap();
+        assert!(text.contains("undoCommand(\"Undo\", \"Add item\", 3);"));
     }
 
     #[test]
