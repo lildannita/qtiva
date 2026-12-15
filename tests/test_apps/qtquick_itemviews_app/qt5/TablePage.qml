@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import QtQuick.Controls 2.15
 
 Item {
     TableView {
@@ -17,6 +18,18 @@ Item {
             Text {
                 anchors.centerIn: parent
                 text: display
+                visible: column !== 0
+            }
+
+            // Qt 5 has no edit delegate: the first column edits in a field
+            // of the delegate itself
+            TextField {
+                anchors.fill: parent
+                anchors.margins: 2
+                visible: column === 0
+                text: display
+                horizontalAlignment: TextInput.AlignHCenter
+                onEditingFinished: model.display = text
             }
 
         }

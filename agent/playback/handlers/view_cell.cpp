@@ -1019,15 +1019,36 @@ QQuickItem *findQuickCellEditor(const QQuickItem *view, const ViewCellRequest &r
             = tableItemAtCell(view, treeCellAtIndex(view, findTreeIndex(view, request, outcome)));
         break;
     }
+    if (delegate == nullptr) {
+        setEditorNotOpen(outcome, request);
+        return nullptr;
+    }
     // There is no public way to the edit item of a TableView: it is the
     // item that has the focus, inside the delegate it edits
     auto *window = view->window();
     auto *focus = window != nullptr ? window->activeFocusItem() : nullptr;
-    if (delegate == nullptr || focus == nullptr || !delegate->isAncestorOf(focus)) {
-        setEditorNotOpen(outcome, request);
-        return nullptr;
+    if (focus != nullptr && delegate->isAncestorOf(focus)) {
+        return focus;
     }
-    return focus;
+    // A visible field of the delegate itself takes the text without a click,
+    // as a field outside a view does: the keys give it the focus. An edit
+    // delegate is there only while it is open. The delegate itself may be
+    // the field.
+    std::vector<QQuickItem *> pending{ delegate };
+    while (!pending.empty()) {
+        auto *item = pending.back();
+        pending.pop_back();
+        if (!item->isVisible()) {
+            continue;
+        }
+        if (item->inherits("QQuickTextInput") || item->inherits("QQuickTextEdit")) {
+            return item;
+        }
+        const auto children = item->childItems();
+        pending.insert(pending.end(), children.begin(), children.end());
+    }
+    setEditorNotOpen(outcome, request);
+    return nullptr;
 }
 
 std::optional<QuickTreeNode> findQuickTreeNode(const QQuickItem *view,

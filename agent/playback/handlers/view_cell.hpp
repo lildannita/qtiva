@@ -90,8 +90,9 @@ std::optional<QPointF> showQuickCell(QQuickItem *view, const ViewCellRequest &re
 
 /// GUI thread only. The QML counterpart of findWidgetCellEditor(): the item
 /// with the active focus when it is inside the delegate of the requested
-/// cell. That is the edit delegate of a TableView or TreeView, which the view
-/// puts into the delegate it edits, or a field of the delegate itself.
+/// cell, else a visible text field inside that delegate. That is the edit
+/// delegate of a TableView or TreeView, which the view puts into the
+/// delegate it edits, or a field of the delegate itself.
 QQuickItem *findQuickCellEditor(const QQuickItem *view, const ViewCellRequest &request,
                                 ActionOutcome &outcome) noexcept;
 
