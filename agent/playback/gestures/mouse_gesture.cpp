@@ -47,7 +47,9 @@ void runMouseOperation(const MouseOperation op, QObject *object, Qt::MouseButton
         break;
     case MouseOperation::DblClick:
         if (target.isWidgetValid()) {
+            QTest::mouseClick(target.widget.data(), button, modifiers, target.localPos, -1);
             QTest::mouseDClick(target.widget.data(), button, modifiers, target.localPos, -1);
+            QTest::mouseRelease(target.widget.data(), button, modifiers, target.localPos, -1);
             return;
         }
         else if (target.isWindowValid()) {
@@ -157,9 +159,9 @@ ActionOutcome wheelEvent(GuiBridge *bridge, const LiveTarget &object, QPoint pix
             QWheelEvent event(posF, globalPosF, pixelDelta, angleDelta, Qt::NoButton, modifiers,
                               Qt::NoScrollPhase, /*inverted=*/false, Qt::MouseEventNotSynthesized);
 #else
-            QWheelEvent event(posF, globalPosF, pixelDelta, angleDelta,
-                              /*qt4Delta=*/0, Qt::Vertical, Qt::NoButton, modifiers,
-                              Qt::NoScrollPhase, Qt::MouseEventNotSynthesized);
+        QWheelEvent event(posF, globalPosF, pixelDelta, angleDelta,
+                          /*qt4Delta=*/0, Qt::Vertical, Qt::NoButton, modifiers, Qt::NoScrollPhase,
+                          Qt::MouseEventNotSynthesized);
 #endif
 
             if (target.isWidgetValid()) {
