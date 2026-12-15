@@ -5,6 +5,7 @@
 #include <QAbstractSlider>
 #include <QAbstractSpinBox>
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QCalendarWidget>
 #include <QCheckBox>
@@ -520,6 +521,19 @@ FilterResult qItemViewSelectionFilter(const QWidget *widget, const QMouseEvent *
     return FilterResult(builder::setSelection(view, ranges, current));
 }
 
+std::optional<bool> checkedAfterClick(const QAction *action) noexcept
+{
+    if (!action->isCheckable()) {
+        return std::nullopt;
+    }
+    const auto *group = action->actionGroup();
+    if (action->isChecked() && group != nullptr
+        && group->exclusionPolicy() == QActionGroup::ExclusionPolicy::Exclusive) {
+        return std::nullopt;
+    }
+    return !action->isChecked();
+}
+
 FilterResult qMenuBarFilter(const QWidget *widget, const QMouseEvent *event) noexcept
 {
     if (!utils::mouseEventCanBeFiltered(widget, event, /*shouldBePressEvent=*/true)) {
@@ -537,9 +551,9 @@ FilterResult qMenuBarFilter(const QWidget *widget, const QMouseEvent *event) noe
     if (action == nullptr) {
         return {};
     }
-    return FilterResult(builder::triggerAction(
-        action, action->text(), action->isSeparator(), action->menu() != nullptr,
-        action->isCheckable() ? std::make_optional(action->isChecked()) : std::nullopt));
+    return FilterResult(builder::triggerAction(action, action->text(), action->isSeparator(),
+                                               action->menu() != nullptr,
+                                               checkedAfterClick(action)));
 }
 
 FilterResult qMenuFilter(const QWidget *widget, const QMouseEvent *event) noexcept
@@ -557,14 +571,14 @@ FilterResult qMenuFilter(const QWidget *widget, const QMouseEvent *event) noexce
     }
     auto *action = menu->actionAt(widget->mapFromGlobal(mouseGlobalPos(event)));
     if (action != nullptr) {
-        return FilterResult(builder::triggerAction(
-            action, action->text(), action->isSeparator(), action->menu() != nullptr,
-            action->isCheckable() ? std::make_optional(action->isChecked()) : std::nullopt));
+        return FilterResult(builder::triggerAction(action, action->text(), action->isSeparator(),
+                                                   action->menu() != nullptr,
+                                                   checkedAfterClick(action)));
     }
     auto *menuAction = menu->menuAction();
-    return FilterResult(builder::triggerAction(
-        menuAction, menuAction->text(), menuAction->isSeparator(), /*isMenu=*/true,
-        menuAction->isCheckable() ? std::make_optional(menuAction->isChecked()) : std::nullopt));
+    return FilterResult(builder::triggerAction(menuAction, menuAction->text(),
+                                               menuAction->isSeparator(), /*isMenu=*/true,
+                                               checkedAfterClick(menuAction)));
 }
 
 FilterResult qTabBarFilter(const QWidget *widget, const QMouseEvent *event) noexcept

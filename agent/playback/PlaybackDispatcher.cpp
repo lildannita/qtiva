@@ -21,6 +21,7 @@
 #include "handlers/TouchHandlers.hpp"
 #include "handlers/KeyHandlers.hpp"
 #include "handlers/TextHandlers.hpp"
+#include "handlers/TriggerActionHandler.hpp"
 #include "handlers/ViewSelectionHandlers.hpp"
 #include "handlers/ValueHandlers.hpp"
 #include "handlers/MetaHandlers.hpp"
@@ -87,6 +88,7 @@ PlaybackDispatcher::PlaybackDispatcher(GuiBridge *guiBridge, QObject *parent) no
     handlers_.insert(Command::ExpandDelegate, new handlers::ExpandDelegateHandler);
     handlers_.insert(Command::CollapseDelegate, new handlers::CollapseDelegateHandler);
     handlers_.insert(Command::UndoCommand, new handlers::UndoCommandHandler);
+    handlers_.insert(Command::TriggerAction, new handlers::TriggerActionHandler);
     handlers_.insert(Command::SetSelection, new handlers::SetSelectionHandler);
     handlers_.insert(Command::ClearSelection, new handlers::ClearSelectionHandler);
 }

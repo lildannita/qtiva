@@ -1,0 +1,87 @@
+#include "TriggerActionHandler.hpp"
+
+#include <QAction>
+#include <QLatin1String>
+#include <QObject>
+
+#include <optional>
+
+#include "class_check.hpp"
+#include "common/ipc_playback_protocol.hpp"
+
+namespace {
+using namespace qtiva::agent::playback;
+
+constexpr auto kActionClasses = {
+    "QAction",
+};
+
+// The state to leave a checkable action in, when the script gives one
+std::optional<bool> readChecked(const QJsonObject &params) noexcept
+{
+    const auto checked = params.value(QLatin1String(qtiva::ipc::playback::key::kChecked));
+    if (!checked.isBool()) {
+        return std::nullopt;
+    }
+    return checked.toBool();
+}
+
+QString checkedName(bool checked) noexcept
+{
+    return checked ? QStringLiteral("checked") : QStringLiteral("unchecked");
+}
+} // namespace
+
+namespace qtiva::agent::playback::handlers {
+bool TriggerActionHandler::isReady(const ActionContext &ctx, ActionOutcome *outcome) const noexcept
+{
+    // Called on the dispatcher's GUI step right after it set the target.
+    // The dispatcher has waited for the action to be enabled.
+    auto *target = ctx.target.has_value() ? ctx.target->get() : nullptr;
+    if (!requireClass(target, kActionClasses, *outcome)) {
+        return false;
+    }
+    const auto *action = qobject_cast<const QAction *>(target);
+    if (readChecked(ctx.params).has_value() && !action->isCheckable()) {
+        outcome->errorCode = qtiva::ipc::playback::Error::ActionFailed;
+        outcome->diagnostic = QStringLiteral("the action is not checkable");
+        return false;
+    }
+    // trigger() works on a hidden action too, a person cannot reach one
+    if (!action->isVisible()) {
+        outcome->diagnostic = QStringLiteral("the action is hidden");
+        return false;
+    }
+    return true;
+}
+
+ActionOutcome TriggerActionHandler::perform(const ActionContext &ctx) noexcept
+{
+    const auto checked = readChecked(ctx.params);
+    const auto liveTarget = *ctx.target;
+    return ActionOutcome::dispatch(
+        ctx.guiBridge, ctx.remainingMs(), [liveTarget, checked](ActionOutcome &inner) {
+            // isReady() has checked the class
+            auto *action = qobject_cast<QAction *>(liveTarget.get());
+            if (action == nullptr) {
+                inner.setTargetGone();
+                return;
+            }
+            // A click on a checkable item flips it: one already in the
+            // requested state is left as it is
+            if (checked.has_value() && action->isChecked() == *checked) {
+                return;
+            }
+            // TODO: open the menus and click the item, as a person does.
+            // The menus that hold the action get its triggered() either way.
+            action->trigger();
+            // The application may check it back in a slot
+            if (checked.has_value() && action->isChecked() != *checked) {
+                inner.errorCode = qtiva::ipc::playback::Error::ActionFailed;
+                inner.diagnostic
+                    = QStringLiteral("the action is %1 after the trigger, expected %2")
+                          .arg(checkedName(action->isChecked()), checkedName(*checked));
+            }
+        });
+}
+} // namespace qtiva::agent::playback::handlers

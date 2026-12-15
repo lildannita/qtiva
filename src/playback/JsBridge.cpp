@@ -1040,6 +1040,31 @@ void JsBridge::collapseDelegate(const QJSValue &target, const QJSValue &arg1, co
     ActionRunner::run(runner_, spec, target, { arg1, arg2, arg3 }, QJSValue(), buildParams, {});
 }
 
+void JsBridge::triggerAction(const QJSValue &target, const QJSValue &checked) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::TriggerAction,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    // The state to leave a checkable action in, when given
+    static const ParamsBuilder buildParams
+        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
+        Q_ASSERT(args.size() == 1);
+        const auto &checked = args.at(0);
+        if (!argPassed(checked)) {
+            return std::nullopt;
+        }
+        if (!checked.isBool()) {
+            return getApiUsageError();
+        }
+        out.insert(QLatin1String(ipc::playback::key::kChecked), checked.toBool());
+        return std::nullopt;
+    };
+    ActionRunner::run(runner_, spec, target, { checked }, QJSValue(), buildParams, {});
+}
+
 void JsBridge::undoCommand(const QJSValue &target, const QJSValue &arg1,
                            const QJSValue &arg2) noexcept
 {

@@ -365,9 +365,7 @@ QJsonObject triggerAction(const QObject *action, const QString &text, bool isSep
         markHint(msg, text);
     }
     if (checked.has_value()) {
-        // At release time the checked state has not yet flipped, so we emit
-        // the *incoming* state (inverse of current)
-        setParam(msg, QLatin1String("checked"), !*checked);
+        setParam(msg, QLatin1String("checked"), *checked);
     }
     if (isSeparator || isMenu) {
         markCommented(msg);
