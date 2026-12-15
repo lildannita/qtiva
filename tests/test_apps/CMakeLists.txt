@@ -138,6 +138,7 @@ function(qtiva_deploy_windows_test_app target)
     )
 endfunction()
 
+add_subdirectory(widgets_app)
 add_subdirectory(qtwidgets_app)
 add_subdirectory(qtwidgets_full_app)
 add_subdirectory(qtquick_app)
