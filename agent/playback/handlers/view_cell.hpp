@@ -88,6 +88,13 @@ bool checkQuickCell(const QQuickItem *view, const ViewCellRequest &request,
 std::optional<QPointF> showQuickCell(QQuickItem *view, const ViewCellRequest &request,
                                      ActionOutcome &outcome) noexcept;
 
+/// GUI thread only. The QML counterpart of findWidgetCellEditor(): the item
+/// with the active focus when it is inside the delegate of the requested
+/// cell. That is the edit delegate of a TableView or TreeView, which the view
+/// puts into the delegate it edits, or a field of the delegate itself.
+QQuickItem *findQuickCellEditor(const QQuickItem *view, const ViewCellRequest &request,
+                                ActionOutcome &outcome) noexcept;
+
 /// A node of a QML TreeView: its column 0 index and the row of the view
 /// that shows it.
 struct QuickTreeNode {

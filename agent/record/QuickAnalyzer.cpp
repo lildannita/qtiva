@@ -13,6 +13,9 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 
+#include <optional>
+#include <utility>
+
 #include "action_builder.hpp"
 #include "analyzer_utils.hpp"
 #include "utils/qt_compat.hpp"
@@ -416,12 +419,71 @@ QString pullCurrentText(const QQuickItem *editor, QuickClass cls) noexcept
     }
 }
 
+// The QML item view whose cell holds a field, and the position of that cell.
+// The edit delegate of a TableView is put into the delegate it edits, a
+// field of a delegate is inside it: either way the walk up from the field
+// reaches a delegate, a child of the view's contentItem. Empty for a field
+// outside any view, or when its cell cannot be told.
+std::optional<std::pair<const QQuickItem *, ViewPosition>>
+fieldViewCell(const QQuickItem *field) noexcept
+{
+    const auto &listClass = quickMetaMap().at(QuickClass::ItemView).first;
+    const auto &tableClass = quickMetaMap().at(QuickClass::TableView).first;
+    for (const auto *delegate = field; delegate != nullptr; delegate = delegate->parentItem()) {
+        const auto *content = delegate->parentItem();
+        const auto *view = content != nullptr ? content->parentItem() : nullptr;
+        if (view == nullptr) {
+            return std::nullopt;
+        }
+        const auto isList = metaObjectInherits(view->metaObject(), listClass);
+        const auto isTable = metaObjectInherits(view->metaObject(), tableClass);
+        if ((!isList && !isTable)
+            || view->property("contentItem").value<QQuickItem *>() != content) {
+            continue;
+        }
+        // indexAt() and cellAtPosition() take the content coordinates
+        const auto centre = delegate->mapToItem(content, delegate->boundingRect().center());
+        if (isList) {
+            int index = -1;
+            QMetaObject::invokeMethod(const_cast<QQuickItem *>(view), "indexAt",
+                                      Q_RETURN_ARG(int, index), Q_ARG(double, centre.x()),
+                                      Q_ARG(double, centre.y()));
+            if (index < 0) {
+                return std::nullopt;
+            }
+            return std::make_pair(view, ViewPosition{ index });
+        }
+        const auto cell = tableCellAtPosition(view, centre).value_or(QPoint(-1, -1));
+        if (cell.x() < 0 || cell.y() < 0) {
+            return std::nullopt;
+        }
+        if (isQuickTreeView(view)) {
+            const auto index = treeIndexAtCell(view, cell);
+            if (!index.isValid()) {
+                return std::nullopt;
+            }
+            return std::make_pair(
+                view, ViewPosition{ utils::treeIndexPath(index, QModelIndex()), cell.x() });
+        }
+        return std::make_pair(view, ViewPosition{ QJsonArray{ cell.y(), cell.x() } });
+    }
+    return std::nullopt;
+}
+
 // Build a setText action for an armed Quick editor. Inner text inputs of
 // QQuickSpinBox/QQuickComboBox retarget setText to the enclosing component
 // (setting text on contentItem breaks those widgets).
 FilterResult buildArmedEditorSetText(const QQuickItem *editor, QuickClass cls) noexcept
 {
     const auto text = pullCurrentText(editor, cls);
+    // A field in a cell, a TableView edit delegate among them, goes by the
+    // view and the cell: the view makes its delegates anew or reuses them for
+    // other cells, so a path to the field finds no field or another cell's.
+    // Before the SpinBox and ComboBox retarget: those can be edit delegates
+    // too.
+    if (const auto cell = fieldViewCell(editor); cell.has_value()) {
+        return FilterResult(builder::setText(cell->first, text, cell->second));
+    }
     const auto &comboExt = quickMetaMap().at(QuickClass::ExtComboBox);
     const auto &spinExt = quickMetaMap().at(QuickClass::ExtSpinBox);
     auto comboSearch = utils::searchSpecificComponentWithIteration(editor, comboExt);

@@ -13,6 +13,7 @@
 #include <QMetaObject>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <QRect>
 #include <QRectF>
 #include <QStringList>
@@ -81,6 +82,14 @@ QString describe(const ViewCellRequest &request) noexcept
         out += QStringLiteral(" column %1").arg(*request.column);
     }
     return out;
+}
+
+// The cell is there and no editor is open on it (yet)
+void setEditorNotOpen(ActionOutcome &outcome, const ViewCellRequest &request) noexcept
+{
+    setMissing(outcome, QStringLiteral("the editor of cell %1 is not open: open it first, "
+                                       "for example with delegateDblClick()")
+                            .arg(describe(request)));
 }
 
 // The same text the recorder takes
@@ -875,9 +884,7 @@ QWidget *findWidgetCellEditor(const QAbstractItemView *view, const ViewCellReque
     // index always has its model.
     auto *editor = view->indexWidget(index.model()->buddy(index));
     if (editor == nullptr) {
-        setMissing(outcome, QStringLiteral("the editor of cell %1 is not open: open it first, "
-                                           "for example with delegateDblClick()")
-                                .arg(describe(request)));
+        setEditorNotOpen(outcome, request);
     }
     return editor;
 }
@@ -986,6 +993,41 @@ std::optional<QPointF> showQuickCell(QQuickItem *view, const ViewCellRequest &re
         return std::nullopt;
     }
     return rect.center();
+}
+
+QQuickItem *findQuickCellEditor(const QQuickItem *view, const ViewCellRequest &request,
+                                ActionOutcome &outcome) noexcept
+{
+    if (!checkQuickCell(view, request, outcome)) {
+        return nullptr;
+    }
+    QQuickItem *delegate = nullptr;
+    switch (quickViewKind(view)) {
+    case QuickViewKind::List:
+        if (!QMetaObject::invokeMethod(const_cast<QQuickItem *>(view), "itemAtIndex",
+                                       Q_RETURN_ARG(QQuickItem *, delegate),
+                                       Q_ARG(int, request.position->toInt()))) {
+            setNoMethod(outcome, "itemAtIndex");
+            return nullptr;
+        }
+        break;
+    case QuickViewKind::Table:
+        delegate = tableItemAtCell(view, requestedTableCell(*request.position));
+        break;
+    case QuickViewKind::Tree:
+        delegate
+            = tableItemAtCell(view, treeCellAtIndex(view, findTreeIndex(view, request, outcome)));
+        break;
+    }
+    // There is no public way to the edit item of a TableView: it is the
+    // item that has the focus, inside the delegate it edits
+    auto *window = view->window();
+    auto *focus = window != nullptr ? window->activeFocusItem() : nullptr;
+    if (delegate == nullptr || focus == nullptr || !delegate->isAncestorOf(focus)) {
+        setEditorNotOpen(outcome, request);
+        return nullptr;
+    }
+    return focus;
 }
 
 std::optional<QuickTreeNode> findQuickTreeNode(const QQuickItem *view,

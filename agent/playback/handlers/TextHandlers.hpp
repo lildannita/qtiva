@@ -4,7 +4,8 @@
 
 namespace qtiva::agent::playback::handlers {
 /// Maps to Command::SetText. With a cell position the target is an item
-/// view and the text goes to the editor open on that cell.
+/// view, a widget or a QML one, and the text goes to the editor open on
+/// that cell.
 class SetTextHandler final : public ActionHandler {
 public:
     ConditionKind conditionKind() const noexcept override

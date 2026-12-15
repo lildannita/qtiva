@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/">
         <file alias="TreePage.qml">qt5/TreePage.qml</file>
+        <file alias="TablePage.qml">qt5/TablePage.qml</file>
     </qresource>
     <qresource prefix="/qttreeview">
         <file alias="TreeView.qml">../../3rdparty/qttreeview/src/qt5/TreeView.qml</file>

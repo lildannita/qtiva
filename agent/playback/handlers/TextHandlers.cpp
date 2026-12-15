@@ -4,6 +4,7 @@
 #include <QKeySequence>
 #include <QLatin1String>
 #include <QObject>
+#include <QQuickItem>
 
 #include <memory>
 #include <optional>
@@ -16,6 +17,13 @@
 namespace {
 constexpr auto kTextEditClasses = {
     "QLineEdit", "QTextEdit", "QPlainTextEdit", "QQuickTextInput", "QQuickTextEdit",
+};
+
+// The views a cell position addresses, as for delegateClick()
+constexpr auto kItemViewClasses = {
+    "QAbstractItemView",
+    "QQuickItemView",
+    "QQuickTableView",
 };
 
 struct DecomposedChord {
@@ -55,13 +63,17 @@ bool textTargetReady(const qtiva::agent::playback::handlers::ActionContext &ctx,
     if (!request.position.has_value()) {
         return requireClass(target, kTextEditClasses, outcome);
     }
-    if (!requireClass(target, { "QAbstractItemView" }, outcome)) {
+    if (!requireClass(target, kItemViewClasses, outcome)) {
         return false;
     }
     // A cell or an editor that is not there yet leaves only a diagnostic:
     // the dispatcher keeps waiting and reports it on timeout
-    const auto *view = qobject_cast<const QAbstractItemView *>(target);
-    return findWidgetCellEditor(view, request, outcome) != nullptr;
+    if (const auto *view = qobject_cast<const QAbstractItemView *>(target)) {
+        return findWidgetCellEditor(view, request, outcome) != nullptr;
+    }
+    const auto *view = qobject_cast<const QQuickItem *>(target);
+    Q_ASSERT_X(view != nullptr, "textTargetReady", "an item view class that is not a QQuickItem");
+    return findQuickCellEditor(view, request, outcome) != nullptr;
 }
 
 // The object the keys go to: the target, or the editor open on the cell
@@ -82,22 +94,42 @@ keysTarget(const qtiva::agent::playback::handlers::ActionContext &ctx,
     auto editor = std::make_shared<std::optional<LiveTarget>>();
     outcome = ActionOutcome::dispatch(
         ctx.guiBridge, ctx.remainingMs(), [liveTarget, request, editor](ActionOutcome &inner) {
-            auto *view = qobject_cast<QAbstractItemView *>(liveTarget.get());
-            if (view == nullptr) {
-                // textTargetReady() has checked the class
+            auto *target = liveTarget.get();
+            if (target == nullptr) {
                 inner.setTargetGone();
-                return;
-            }
-            auto *found = findWidgetCellEditor(view, request, inner);
-            if (found == nullptr) {
-                if (inner.ok()) {
-                    inner.errorCode = qtiva::ipc::playback::Error::ActionFailed;
-                }
                 return;
             }
             // Keys reach an editor scrolled out of sight too, but a person
             // sees the field they type in
-            if (!showWidgetCell(view, request, inner).has_value()) {
+            QObject *found = nullptr;
+            if (auto *view = qobject_cast<QAbstractItemView *>(target)) {
+                found = findWidgetCellEditor(view, request, inner);
+                if (found != nullptr && !showWidgetCell(view, request, inner).has_value()) {
+                    return;
+                }
+            }
+            else {
+                // textTargetReady() has checked the class
+                auto *quickView = qobject_cast<QQuickItem *>(target);
+                Q_ASSERT_X(quickView != nullptr, "keysTarget",
+                           "an item view class that is not a QQuickItem");
+                if (quickView == nullptr) {
+                    inner.errorCode = qtiva::ipc::playback::Error::InternalError;
+                    inner.diagnostic
+                        = QStringLiteral("the target is neither a widget nor a QML view");
+                    return;
+                }
+                // A QML view may rebuild its delegates as it scrolls: the
+                // editor is looked up after the scroll
+                if (!showQuickCell(quickView, request, inner).has_value()) {
+                    return;
+                }
+                found = findQuickCellEditor(quickView, request, inner);
+            }
+            if (found == nullptr) {
+                if (inner.ok()) {
+                    inner.errorCode = qtiva::ipc::playback::Error::ActionFailed;
+                }
                 return;
             }
             editor->emplace(found);
