@@ -163,6 +163,7 @@ void ActionRecorder::resetAll() noexcept
     delayedMouseEvent_.reset();
     doubleClickDetected_ = false;
     windowRelease_.reset();
+    windowDblClick_.reset();
     lastPress_ = {};
     lastRelease_ = {};
     lastTouchEndMs_ = 0;
@@ -231,6 +232,9 @@ void ActionRecorder::handleEvent(QObject *watched, QEvent *event) noexcept
 
     if (type == QEvent::MouseButtonRelease && watched->inherits("QQuickWindow")) {
         deferWindowRelease(static_cast<QMouseEvent *>(event));
+    }
+    if (type == QEvent::MouseButtonDblClick && watched->inherits("QQuickWindow")) {
+        deferWindowDblClick(static_cast<QMouseEvent *>(event));
     }
 
     if (!dedup_.shouldProcess(watched, event)) {
@@ -445,6 +449,30 @@ void ActionRecorder::deferWindowRelease(const QMouseEvent *event) noexcept
         if (flickable != nullptr) {
             handleMouseRelease(flickable, windowRelease_.get(), TargetKind::Quick, false);
         }
+    });
+}
+
+// A pointer handler that has the press, the TapHandler of a Qt 6 TableView
+// or TreeView say, takes the double click too, and no item gets it: only the
+// window does, ahead of the items. When no item has got it once the window
+// has delivered it, the double click is handed to the pressed item, which
+// then records a double click rather than a second click.
+void ActionRecorder::deferWindowDblClick(const QMouseEvent *event) noexcept
+{
+    if (qobject_cast<QQuickItem *>(lastPress_.receiver.data()) == nullptr) {
+        return;
+    }
+    windowDblClick_ = utils::cloneMouseEvent(event);
+    const auto pressMs = lastPress_.timestampMs;
+    QTimer::singleShot(0, this, [this, pressMs] {
+        auto *pressed = qobject_cast<QQuickItem *>(lastPress_.receiver.data());
+        // handleMouseDblClick() takes over the press once an item gets the
+        // double click
+        if (windowDblClick_ == nullptr || doubleClickDetected_ || pressed == nullptr
+            || lastPress_.timestampMs != pressMs) {
+            return;
+        }
+        handleMouseDblClick(pressed, windowDblClick_.get(), TargetKind::Quick);
     });
 }
 

@@ -59,6 +59,7 @@ private:
     void handleMouseDblClick(QObject *receiver, QMouseEvent *event, TargetKind kind) noexcept;
     void deferMouseRelease(QObject *receiver, const QMouseEvent *event, TargetKind kind) noexcept;
     void deferWindowRelease(const QMouseEvent *event) noexcept;
+    void deferWindowDblClick(const QMouseEvent *event) noexcept;
     void handleKeyEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept;
     void handleCloseEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept;
     void handleTouchEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept;
@@ -85,6 +86,9 @@ private:
     bool doubleClickDetected_ = false;
     // A release only the window got, kept for deferWindowRelease()
     std::unique_ptr<QMouseEvent> windowRelease_;
+    // A double click only the window got, kept for deferWindowDblClick():
+    // lastPress_ points to it once it is handed to the pressed item
+    std::unique_ptr<QMouseEvent> windowDblClick_;
 
     LastPress lastPress_;
     LastRelease lastRelease_;
