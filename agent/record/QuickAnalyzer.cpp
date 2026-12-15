@@ -804,6 +804,19 @@ void QuickAnalyzer::processDelayedSignal() noexcept
 
 void QuickAnalyzer::handleTreeExpanded(int row) noexcept
 {
+    // A Qt6 TreeView emits expanded() for a node without children too,
+    // which stays as it was: that is no expansion
+    auto *view = qobject_cast<QQuickItem *>(sender());
+    Q_ASSERT_X(view != nullptr, "handleTreeExpanded", "a tree signal not from a TreeView");
+    auto expanded = false;
+    if (view != nullptr) {
+        [[maybe_unused]] const auto called = QMetaObject::invokeMethod(
+            view, "isExpanded", Q_RETURN_ARG(bool, expanded), Q_ARG(int, row));
+        Q_ASSERT_X(called, "handleTreeExpanded", "a TreeView without isExpanded()");
+    }
+    if (!expanded) {
+        return;
+    }
     processTreeSignal(row, ExtraInfoForDelayed::Expanded);
 }
 
