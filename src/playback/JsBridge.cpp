@@ -225,6 +225,24 @@ namespace {
         return std::nullopt;
     }
 
+    // An optional cell position after the other arguments of a command,
+    // (position[, column]) as in delegateClick(). Only numbers: a string
+    // there is a mistake, not a text to look the cell up by.
+    JsOptError buildOptionalViewPosition(const QJSValue &position, const QJSValue &column,
+                                         QJsonObject &out) noexcept
+    {
+        if (!argPassed(position)) {
+            if (argPassed(column)) {
+                return getApiUsageError();
+            }
+            return std::nullopt;
+        }
+        if (position.isString()) {
+            return getApiUsageError();
+        }
+        return buildViewCellParams({ position, column, QJSValue() }, out);
+    }
+
     // One side of a cell range: "ALL", a number, or [first, last]
     std::optional<QJsonValue> unwrapCellSpan(const QJSValue &raw) noexcept
     {
@@ -308,17 +326,7 @@ namespace {
         }
         out.insert(QLatin1String(ipc::playback::key::kCells), ranges);
 
-        // The current cell is given by its position only, never by a text
-        if (!argPassed(args.at(1))) {
-            if (argPassed(args.at(2))) {
-                return getApiUsageError();
-            }
-            return std::nullopt;
-        }
-        if (args.at(1).isString()) {
-            return getApiUsageError();
-        }
-        return buildViewCellParams({ args.at(1), args.at(2), QJSValue() }, out);
+        return buildOptionalViewPosition(args.at(1), args.at(2), out);
     }
 
     JsOptError buildTreeNodeParams(const QJSValueList &args, QJsonObject &out) noexcept
@@ -624,7 +632,8 @@ void JsBridge::touchDblClick(const QJSValue &target, const QJSValue &x, const QJ
     ActionRunner::run(runner_, spec, target, { x, y }, QJSValue(), buildParams, {});
 }
 
-void JsBridge::setText(const QJSValue &target, const QJSValue &text) noexcept
+void JsBridge::setText(const QJSValue &target, const QJSValue &text, const QJSValue &position,
+                       const QJSValue &column) noexcept
 {
     static const CallSpec spec{
         ipc::playback::Command::SetText,
@@ -632,20 +641,24 @@ void JsBridge::setText(const QJSValue &target, const QJSValue &text) noexcept
         TimeoutPolicy::NotAccepted,
         ResultShape::None,
     };
+    // A cell position makes the target an item view: the text goes to the
+    // editor open on that cell
     static const ParamsBuilder buildParams
         = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
-        Q_ASSERT(args.size() == 1);
+        Q_ASSERT(args.size() == 3);
         auto unwrapRes = unwrapString(args.at(0), /*nonEmpty=*/false);
         if (unwrapRes.second.has_value()) {
             return unwrapRes.second;
         }
         out.insert(QLatin1String(ipc::playback::key::kText), unwrapRes.first);
-        return std::nullopt;
+        return buildOptionalViewPosition(args.at(1), args.at(2), out);
     };
-    ActionRunner::run(runner_, spec, target, { text }, QJSValue(), buildParams, {});
+    ActionRunner::run(runner_, spec, target, { text, position, column }, QJSValue(), buildParams,
+                      {});
 }
 
-void JsBridge::typeText(const QJSValue &target, const QJSValue &text) noexcept
+void JsBridge::typeText(const QJSValue &target, const QJSValue &text, const QJSValue &position,
+                        const QJSValue &column) noexcept
 {
     static const CallSpec spec{
         ipc::playback::Command::TypeText,
@@ -653,17 +666,20 @@ void JsBridge::typeText(const QJSValue &target, const QJSValue &text) noexcept
         TimeoutPolicy::NotAccepted,
         ResultShape::None,
     };
+    // A cell position makes the target an item view: the text goes to the
+    // editor open on that cell
     static const ParamsBuilder buildParams
         = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
-        Q_ASSERT(args.size() == 1);
+        Q_ASSERT(args.size() == 3);
         auto unwrapRes = unwrapString(args.at(0), /*nonEmpty=*/false);
         if (unwrapRes.second.has_value()) {
             return unwrapRes.second;
         }
         out.insert(QLatin1String(ipc::playback::key::kText), unwrapRes.first);
-        return std::nullopt;
+        return buildOptionalViewPosition(args.at(1), args.at(2), out);
     };
-    ActionRunner::run(runner_, spec, target, { text }, QJSValue(), buildParams, {});
+    ActionRunner::run(runner_, spec, target, { text, position, column }, QJSValue(), buildParams,
+                      {});
 }
 
 void JsBridge::keyEvent(const QJSValue &target, const QJSValue &key) noexcept

@@ -1,12 +1,17 @@
 #include "TextHandlers.hpp"
 
+#include <QAbstractItemView>
 #include <QKeySequence>
 #include <QLatin1String>
 #include <QObject>
 
+#include <memory>
+#include <optional>
+
 #include "class_check.hpp"
 #include "common/ipc_playback_protocol.hpp"
 #include "playback/gestures/keyboard_gesture.hpp"
+#include "view_cell.hpp"
 
 namespace {
 constexpr auto kTextEditClasses = {
@@ -37,6 +42,76 @@ DecomposedChord platformSelectAllChord() noexcept
     out.modifiers = static_cast<Qt::KeyboardModifiers>(chord & Qt::KeyboardModifierMask);
     return out;
 }
+
+// A cell position makes the target an item view: the text goes to the
+// editor open on that cell
+bool textTargetReady(const qtiva::agent::playback::handlers::ActionContext &ctx,
+                     qtiva::agent::playback::ActionOutcome &outcome) noexcept
+{
+    using namespace qtiva::agent::playback::handlers;
+    // Called on the dispatcher's GUI step right after it set the target
+    auto *target = ctx.target.has_value() ? ctx.target->get() : nullptr;
+    const auto request = readViewCellRequest(ctx.params);
+    if (!request.position.has_value()) {
+        return requireClass(target, kTextEditClasses, outcome);
+    }
+    if (!requireClass(target, { "QAbstractItemView" }, outcome)) {
+        return false;
+    }
+    // A cell or an editor that is not there yet leaves only a diagnostic:
+    // the dispatcher keeps waiting and reports it on timeout
+    const auto *view = qobject_cast<const QAbstractItemView *>(target);
+    return findWidgetCellEditor(view, request, outcome) != nullptr;
+}
+
+// The object the keys go to: the target, or the editor open on the cell
+// when the request has a cell position. Empty, with an error in `outcome`,
+// when the editor has gone since textTargetReady() found it.
+std::optional<qtiva::agent::playback::LiveTarget>
+keysTarget(const qtiva::agent::playback::handlers::ActionContext &ctx,
+           qtiva::agent::playback::ActionOutcome &outcome) noexcept
+{
+    using namespace qtiva::agent::playback;
+    using namespace qtiva::agent::playback::handlers;
+    const auto request = readViewCellRequest(ctx.params);
+    if (!request.position.has_value()) {
+        return *ctx.target;
+    }
+    const auto liveTarget = *ctx.target;
+    // Shared: the GUI step may outlive this call when it times out
+    auto editor = std::make_shared<std::optional<LiveTarget>>();
+    outcome = ActionOutcome::dispatch(
+        ctx.guiBridge, ctx.remainingMs(), [liveTarget, request, editor](ActionOutcome &inner) {
+            auto *view = qobject_cast<QAbstractItemView *>(liveTarget.get());
+            if (view == nullptr) {
+                // textTargetReady() has checked the class
+                inner.setTargetGone();
+                return;
+            }
+            auto *found = findWidgetCellEditor(view, request, inner);
+            if (found == nullptr) {
+                if (inner.ok()) {
+                    inner.errorCode = qtiva::ipc::playback::Error::ActionFailed;
+                }
+                return;
+            }
+            // Keys reach an editor scrolled out of sight too, but a person
+            // sees the field they type in
+            if (!showWidgetCell(view, request, inner).has_value()) {
+                return;
+            }
+            editor->emplace(found);
+        });
+    if (!outcome.ok()) {
+        return std::nullopt;
+    }
+    Q_ASSERT_X(editor->has_value(), "keysTarget", "the GUI step found no editor yet succeeded");
+    if (!editor->has_value()) {
+        outcome.errorCode = qtiva::ipc::playback::Error::InternalError;
+        outcome.diagnostic = QStringLiteral("the editor of the cell was not found");
+    }
+    return *editor;
+}
 } // namespace
 
 namespace qtiva::agent::playback::handlers {
@@ -44,9 +119,9 @@ namespace qtiva::agent::playback::handlers {
 // SetTextHandler
 // ---------------------------------------------------------------------------
 
-bool SetTextHandler::isReady(QObject *target, ActionOutcome *outcome) const noexcept
+bool SetTextHandler::isReady(const ActionContext &ctx, ActionOutcome *outcome) const noexcept
 {
-    return requireClass(target, kTextEditClasses, *outcome);
+    return textTargetReady(ctx, *outcome);
 }
 
 ActionOutcome SetTextHandler::perform(const ActionContext &ctx) noexcept
@@ -54,33 +129,47 @@ ActionOutcome SetTextHandler::perform(const ActionContext &ctx) noexcept
     const auto text = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kText)).toString();
     const auto selectAll = platformSelectAllChord();
 
-    auto gr = gestures::keyClick(ctx.guiBridge, *ctx.target, selectAll.key, selectAll.modifiers,
-                                 ctx.remainingMs());
+    // Only the text is replaced: a cell editor stays open until the keys
+    // that close it, which the script gives as a person pressed them
+    ActionOutcome gr;
+    const auto keys = keysTarget(ctx, gr);
+    if (!keys.has_value()) {
+        return gr;
+    }
+    gr = gestures::keyClick(ctx.guiBridge, *keys, selectAll.key, selectAll.modifiers,
+                            ctx.remainingMs());
     if (!gr.ok()) {
         return gr;
     }
-    gr = gestures::keyClick(ctx.guiBridge, *ctx.target, Qt::Key_Delete, Qt::NoModifier,
+    gr = gestures::keyClick(ctx.guiBridge, *keys, Qt::Key_Delete, Qt::NoModifier,
                             ctx.remainingMs());
     if (!gr.ok()) {
         return gr;
     }
     // Empty text skips the type step inside the gesture, so an empty
     // setText() call is a valid "clear the field" operation
-    return gestures::typeText(ctx.guiBridge, *ctx.target, text, ctx.remainingMs());
+    return gestures::typeText(ctx.guiBridge, *keys, text, ctx.remainingMs());
 }
 
 // ---------------------------------------------------------------------------
 // TypeTextHandler
 // ---------------------------------------------------------------------------
 
-bool TypeTextHandler::isReady(QObject *target, ActionOutcome *outcome) const noexcept
+bool TypeTextHandler::isReady(const ActionContext &ctx, ActionOutcome *outcome) const noexcept
 {
-    return requireClass(target, kTextEditClasses, *outcome);
+    return textTargetReady(ctx, *outcome);
 }
 
 ActionOutcome TypeTextHandler::perform(const ActionContext &ctx) noexcept
 {
     const auto text = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kText)).toString();
-    return gestures::typeText(ctx.guiBridge, *ctx.target, text, ctx.remainingMs());
+    // A view selects the whole text when it opens an editor: typed right
+    // after that, the text replaces it, as it would for a person
+    ActionOutcome gr;
+    const auto keys = keysTarget(ctx, gr);
+    if (!keys.has_value()) {
+        return gr;
+    }
+    return gestures::typeText(ctx.guiBridge, *keys, text, ctx.remainingMs());
 }
 } // namespace qtiva::agent::playback::handlers

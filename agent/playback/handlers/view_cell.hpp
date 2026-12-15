@@ -16,6 +16,7 @@
 QT_BEGIN_NAMESPACE
 class QAbstractItemView;
 class QQuickItem;
+class QWidget;
 QT_END_NAMESPACE
 
 namespace qtiva::agent::playback::handlers {
@@ -46,6 +47,13 @@ ViewCellRequest readViewCellRequest(const QJsonObject &params) noexcept;
 /// not there (yet), which the caller may wait for.
 QModelIndex findWidgetCell(const QAbstractItemView *view, const ViewCellRequest &request,
                            ActionOutcome &outcome) noexcept;
+
+/// GUI thread only. The editor open on the requested cell of `view`, with
+/// the split of findWidgetCell(): nullptr with only a diagnostic while the
+/// cell or its editor is not there (yet). Besides an editor, a widget the
+/// application set on the cell with setIndexWidget() counts.
+QWidget *findWidgetCellEditor(const QAbstractItemView *view, const ViewCellRequest &request,
+                              ActionOutcome &outcome) noexcept;
 
 /// GUI thread only. Scrolls `view` so that the requested cell is in sight,
 /// as a person would, and returns the point to click in viewport

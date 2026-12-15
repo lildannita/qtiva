@@ -52,8 +52,12 @@ public:
                                 const QJSValue &y = QJSValue()) noexcept;
     Q_INVOKABLE void touchDblClick(const QJSValue &target, const QJSValue &x = QJSValue(),
                                    const QJSValue &y = QJSValue()) noexcept;
-    Q_INVOKABLE void setText(const QJSValue &target, const QJSValue &text) noexcept;
-    Q_INVOKABLE void typeText(const QJSValue &target, const QJSValue &text) noexcept;
+    Q_INVOKABLE void setText(const QJSValue &target, const QJSValue &text,
+                             const QJSValue &position = QJSValue(),
+                             const QJSValue &column = QJSValue()) noexcept;
+    Q_INVOKABLE void typeText(const QJSValue &target, const QJSValue &text,
+                              const QJSValue &position = QJSValue(),
+                              const QJSValue &column = QJSValue()) noexcept;
     Q_INVOKABLE void keyEvent(const QJSValue &target, const QJSValue &key) noexcept;
     Q_INVOKABLE void setValue(const QJSValue &target, const QJSValue &value,
                               const QJSValue &second = QJSValue()) noexcept;

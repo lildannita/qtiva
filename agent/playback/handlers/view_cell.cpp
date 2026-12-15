@@ -864,6 +864,24 @@ QModelIndex findWidgetCell(const QAbstractItemView *view, const ViewCellRequest 
     return {};
 }
 
+QWidget *findWidgetCellEditor(const QAbstractItemView *view, const ViewCellRequest &request,
+                              ActionOutcome &outcome) noexcept
+{
+    const auto index = findWidgetCell(view, request, outcome);
+    if (!index.isValid()) {
+        return nullptr;
+    }
+    // A cell edits its buddy, where the view opens the editor. A valid
+    // index always has its model.
+    auto *editor = view->indexWidget(index.model()->buddy(index));
+    if (editor == nullptr) {
+        setMissing(outcome, QStringLiteral("the editor of cell %1 is not open: open it first, "
+                                           "for example with delegateDblClick()")
+                                .arg(describe(request)));
+    }
+    return editor;
+}
+
 std::optional<QPoint> showWidgetCell(QAbstractItemView *view, const ViewCellRequest &request,
                                      ActionOutcome &outcome) noexcept
 {
