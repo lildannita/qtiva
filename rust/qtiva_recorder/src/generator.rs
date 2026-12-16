@@ -636,12 +636,6 @@ fn render_action(
             args.push(JsArg::EnumExpr(change_type.render()));
             true
         }
-        "setDelayProgress" => {
-            args.push(JsArg::Number(
-                get_required_number(params, &action.action, "progress")?.clone(),
-            ));
-            false
-        }
         "setText" => {
             args.push(JsArg::String(get_required_string(
                 params,

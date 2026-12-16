@@ -146,7 +146,6 @@ void ScriptRunner::registerApi() noexcept
         var verify = function(){ return __qtiva.verify.apply(__qtiva, arguments); };
         var closeDialog = function(){ return __qtiva.closeDialog.apply(__qtiva, arguments); };
         var closeWindow = function(){ return __qtiva.closeWindow.apply(__qtiva, arguments); };
-        var setDelayProgress = function(){ return __qtiva.setDelayProgress.apply(__qtiva, arguments); };
         var wheelEvent = function(){ return __qtiva.wheelEvent.apply(__qtiva, arguments); };
         var selectItem = function(){ return __qtiva.selectItem.apply(__qtiva, arguments); };
         var selectTabItem = function(){ return __qtiva.selectTabItem.apply(__qtiva, arguments); };

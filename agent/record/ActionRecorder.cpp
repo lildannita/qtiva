@@ -250,9 +250,7 @@ void ActionRecorder::markHold(std::optional<FilterResult> &result) const noexcep
         }
         action.insert(actionKey, *hold);
         auto params = action.value(paramsKey).toObject();
-        // Rounded: a person does not hold for an exact number of milliseconds
-        params.insert(QLatin1String(qtiva::ipc::playback::key::kHoldMs),
-                      static_cast<int>((heldMs + 50) / 100 * 100));
+        params.insert(QLatin1String(qtiva::ipc::playback::key::kHoldMs), static_cast<int>(heldMs));
         action.insert(paramsKey, params);
     }
 }

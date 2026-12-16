@@ -200,7 +200,6 @@ namespace {
         case Command::UndoCommand:
         case Command::SetSelection:
         case Command::ClearSelection:
-        case Command::SetDelayProgress:
         case Command::TypeText:
         case Command::ButtonHold:
         case Command::MouseAreaHold:

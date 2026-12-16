@@ -993,32 +993,6 @@ void JsBridge::closeWindow(const QJSValue &target) noexcept
     ActionRunner::run(runner_, spec, target, {}, QJSValue(), {}, {});
 }
 
-void JsBridge::setDelayProgress(const QJSValue &target, const QJSValue &progress) noexcept
-{
-    static const CallSpec spec{
-        ipc::playback::Command::SetDelayProgress,
-        TargetSource::TargetRefOrMapping,
-        TimeoutPolicy::NotAccepted,
-        ResultShape::None,
-    };
-    static const ParamsBuilder buildParams
-        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
-        Q_ASSERT(args.size() == 1);
-        const auto rawArg = args.at(0);
-        if (!argPassed(rawArg) || !rawArg.isNumber()) {
-            return getApiUsageError();
-        }
-        const auto value = rawArg.toNumber();
-        if (value < 0.0 || value > 1.0) {
-            return QCoreApplication::translate("JsBridge",
-                                               "Progress value must be in range [0.0, 1.0]");
-        }
-        out.insert(QLatin1String(ipc::playback::key::kProgress), value);
-        return std::nullopt;
-    };
-    ActionRunner::run(runner_, spec, target, { progress }, QJSValue(), buildParams, {});
-}
-
 void JsBridge::wheelEvent(const QJSValue &target, const QJSValue &deltaX, const QJSValue &deltaY,
                           const QJSValue &angleDeltaX, const QJSValue &angleDeltaY,
                           const QJSValue &modifiers) noexcept

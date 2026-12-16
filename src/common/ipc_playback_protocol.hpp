@@ -36,7 +36,6 @@ inline constexpr char kRangeParent[] = "parent";
 inline constexpr char kRangeRows[] = "rows";
 inline constexpr char kRangeColumns[] = "columns";
 inline constexpr char kRangeAll[] = "ALL";
-inline constexpr char kProgress[] = "progress";
 inline constexpr char kExpected[] = "expected";
 inline constexpr char kHoldMs[] = "hold_ms";
 
@@ -96,13 +95,12 @@ enum class Command : int {
     UndoCommand = 31,
     SetSelection = 32,
     ClearSelection = 33,
-    SetDelayProgress = 34,
-    TypeText = 35,
-    Verify = 36,
-    ButtonHold = 37,
-    MouseAreaHold = 38,
-    MouseHold = 39,
-    TouchHold = 40,
+    TypeText = 34,
+    Verify = 35,
+    ButtonHold = 36,
+    MouseAreaHold = 37,
+    MouseHold = 38,
+    TouchHold = 39,
 };
 
 /// QHash<Command, ...> support.
@@ -194,8 +192,6 @@ inline const char *commandName(Command c) noexcept
         return "setSelection";
     case Command::ClearSelection:
         return "clearSelection";
-    case Command::SetDelayProgress:
-        return "setDelayProgress";
     case Command::TypeText:
         return "typeText";
     case Command::Verify:

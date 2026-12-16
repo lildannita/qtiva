@@ -346,13 +346,6 @@ QJsonObject changeValue(const QObject *target, common::ChangeType type) noexcept
     return action;
 }
 
-QJsonObject setDelayProgress(const QObject *target, double progress) noexcept
-{
-    auto action = makeShell(QStringLiteral("setDelayProgress"), target);
-    setParam(action, QLatin1String("progress"), progress);
-    return action;
-}
-
 // ---------------------------------------------------------------------------
 // Text editing
 // ---------------------------------------------------------------------------

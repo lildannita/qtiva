@@ -6,7 +6,6 @@
 #include <QVariant>
 
 #include "class_check.hpp"
-#include "property_writer.hpp"
 #include "common/ipc_playback_protocol.hpp"
 #include "playback/GuiBridge.hpp"
 #include "playback/gestures/mouse_gesture.hpp"
@@ -180,38 +179,5 @@ ActionOutcome CheckButtonHandler::perform(const ActionContext &ctx) noexcept
 
     return gestures::mouseClick(ctx.guiBridge, *ctx.target, Qt::LeftButton, Qt::NoModifier,
                                 std::nullopt, ctx.remainingMs());
-}
-
-// ---------------------------------------------------------------------------
-// SetDelayProgressHandler
-// ---------------------------------------------------------------------------
-
-bool SetDelayProgressHandler::isReady(QObject *target, ActionOutcome *outcome) const noexcept
-{
-    return requireClass(target, { "QQuickDelayButton" }, *outcome);
-}
-
-ActionOutcome SetDelayProgressHandler::perform(const ActionContext &ctx) noexcept
-{
-    const auto progress
-        = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kProgress)).toDouble(-1.0);
-    if (progress < 0.0 || progress > 1.0) {
-        ActionOutcome outcome;
-        outcome.errorCode = qtiva::ipc::playback::Error::InvalidRequest;
-        outcome.diagnostic = QStringLiteral("progress %1 is out of range [0.0, 1.0]").arg(progress);
-        return outcome;
-    }
-
-    const auto liveTarget = *ctx.target;
-    return ActionOutcome::dispatch(ctx.guiBridge, ctx.remainingMs(),
-                                   [liveTarget, progress](ActionOutcome &inner) {
-                                       auto *const target = liveTarget.get();
-                                       if (target == nullptr) {
-                                           inner.setTargetGone();
-                                           return;
-                                       }
-                                       // TODO: needs long tap, not property setting
-                                       writeQuickProperty(target, "progress", progress, inner);
-                                   });
 }
 } // namespace qtiva::agent::playback::handlers

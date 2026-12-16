@@ -38,9 +38,9 @@ FilterResult qButtonsFilter(const QQuickItem *item, const QMouseEvent *event) no
     }
 
     static const std::vector<QuickClass> ordered = {
-        QuickClass::MouseArea, QuickClass::TabButton, QuickClass::RadioButton,
-        QuickClass::CheckBox,  QuickClass::Switch,    QuickClass::MenuBarItem,
-        QuickClass::MenuItem,
+        QuickClass::MouseArea, QuickClass::TabButton,   QuickClass::RadioButton,
+        QuickClass::CheckBox,  QuickClass::Switch,      QuickClass::MenuBarItem,
+        QuickClass::MenuItem,  QuickClass::DelayButton,
         QuickClass::Button, // must stay last
     };
 
@@ -65,8 +65,10 @@ FilterResult qButtonsFilter(const QQuickItem *item, const QMouseEvent *event) no
         return FilterResult(builder::mouseAreaClick(cur, event, rectContains));
     }
 
-    // RadioButton/TabButton: always "checked" on press, so skip checkable path
-    const auto isCheckable = (cls != QuickClass::RadioButton && cls != QuickClass::TabButton)
+    // RadioButton/TabButton: always "checked" on press, so skip checkable path. DelayButton
+    // gets checked by the hold that activates it: a hold, not a check.
+    const auto isCheckable = (cls != QuickClass::RadioButton && cls != QuickClass::TabButton
+                              && cls != QuickClass::DelayButton)
                                  ? utils::fromVariant<bool>(QQmlProperty::read(cur, "checkable"))
                                  : false;
     const auto incomingChecked = !utils::fromVariant<bool>(QQmlProperty::read(cur, "checked"));
@@ -83,25 +85,6 @@ FilterResult qButtonsFilter(const QQuickItem *item, const QMouseEvent *event) no
         return FilterResult(builder::checkButton(cur, incomingChecked, text));
     }
     return FilterResult(builder::buttonClick(cur, event, rectContains, text));
-}
-
-FilterResult qDelayButtonFilter(const QQuickItem *item, const QMouseEvent *event) noexcept
-{
-    if (!utils::mouseEventCanBeFiltered(item, event)) {
-        return {};
-    }
-    item = utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::DelayButton));
-    if (item == nullptr) {
-        return {};
-    }
-
-    const auto rect = item->boundingRect();
-    const auto local = item->mapFromGlobal(mouseGlobalPosF(event));
-    if (rect.contains(local)) {
-        return FilterResult(builder::setDelayProgress(
-            item, utils::fromVariant<double>(QQmlProperty::read(item, "progress"))));
-    }
-    return FilterResult(builder::mouseClick(item, event));
 }
 
 FilterResult qSliderFilter(const QQuickItem *item, const QMouseEvent *event,
@@ -546,9 +529,9 @@ QuickAnalyzer::QuickAnalyzer(QObject *parent) noexcept
     : QObject(parent)
 {
     mouseFilters_ = {
-        qDelayButtonFilter, qScrollBarFilter, qComboBoxContainerFilter, qTumblerFilter,
+        qScrollBarFilter, qComboBoxContainerFilter, qTumblerFilter,
         qButtonsFilter, // must stay in this position
-        qSwipeViewFilter,   qItemViewFilter,  qTableViewFilter,         qTextFocusFilter,
+        qSwipeViewFilter, qItemViewFilter,          qTableViewFilter, qTextFocusFilter,
     };
 
     signalFilters_ = {

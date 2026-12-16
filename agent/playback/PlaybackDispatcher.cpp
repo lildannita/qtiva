@@ -81,7 +81,6 @@ PlaybackDispatcher::PlaybackDispatcher(GuiBridge *guiBridge, QObject *parent) no
     handlers_.insert(Command::Verify, new handlers::VerifyHandler);
     handlers_.insert(Command::CloseDialog, new handlers::CloseDialogHandler);
     handlers_.insert(Command::CloseWindow, new handlers::CloseWindowHandler);
-    handlers_.insert(Command::SetDelayProgress, new handlers::SetDelayProgressHandler);
     handlers_.insert(Command::WheelEvent, new handlers::WheelEventHandler);
     handlers_.insert(Command::SelectItem, new handlers::SelectItemHandler);
     handlers_.insert(Command::SelectTabItem, new handlers::SelectTabItemHandler);

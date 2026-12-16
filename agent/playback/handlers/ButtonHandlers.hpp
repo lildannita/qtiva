@@ -47,17 +47,6 @@ public:
     ActionOutcome perform(const ActionContext &ctx) noexcept override;
 };
 
-/// Maps to Command::SetDelayProgress.
-class SetDelayProgressHandler final : public ActionHandler {
-public:
-    ConditionKind conditionKind() const noexcept override
-    {
-        return ConditionKind::Accessible;
-    }
-    bool isReady(QObject *target, ActionOutcome *outcome) const noexcept override;
-    ActionOutcome perform(const ActionContext &ctx) noexcept override;
-};
-
 /// Maps to Command::ButtonHold.
 class ButtonHoldHandler final : public ActionHandler {
 public:
