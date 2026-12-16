@@ -614,6 +614,15 @@ FilterResult qTextFocusFilter(const QWidget *widget, const QMouseEvent *event) n
 {
     for (auto cls : processedTextWidgets()) {
         if (auto *found = utils::searchSpecificComponent(widget, widgetMetaMap().at(cls))) {
+            // A click in a read-only editor is not a focus click: it may follow
+            // a link in QTextBrowser, so it stays a plain mouseClick
+            if (auto *edit = qobject_cast<const QTextEdit *>(found); edit && edit->isReadOnly()) {
+                return {};
+            }
+            if (auto *edit = qobject_cast<const QPlainTextEdit *>(found);
+                edit && edit->isReadOnly()) {
+                return {};
+            }
             QLatin1String name;
             switch (cls) {
             case WidgetClass::TextEdit:

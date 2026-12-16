@@ -1,6 +1,7 @@
 #include "TextHandlers.hpp"
 
 #include <QAbstractItemView>
+#include <QDateTimeEdit>
 #include <QKeySequence>
 #include <QLatin1String>
 #include <QObject>
@@ -159,6 +160,30 @@ keysTarget(const qtiva::agent::playback::handlers::ActionContext &ctx,
     return *editor;
 }
 
+// The text is read in the field's display format and set as its date, time or both
+void setDateTimeText(QDateTimeEdit *edit, const QString &text,
+                     qtiva::agent::playback::ActionOutcome &outcome) noexcept
+{
+    const auto format = edit->displayFormat();
+    const auto value = edit->locale().toDateTime(text, format);
+    if (!value.isValid()) {
+        outcome.errorCode = qtiva::ipc::playback::Error::InvalidRequest;
+        outcome.diagnostic
+            = QStringLiteral("'%1' does not match the field format '%2'").arg(text, format);
+        return;
+    }
+    const auto sections = edit->displayedSections();
+    if (!(sections & QDateTimeEdit::DateSections_Mask)) {
+        edit->setTime(value.time());
+    }
+    else if (!(sections & QDateTimeEdit::TimeSections_Mask)) {
+        edit->setDate(value.date());
+    }
+    else {
+        edit->setDateTime(value);
+    }
+}
+
 // A cell position makes the target an item view: the text goes to the
 // editor open on that cell
 bool textTargetReady(const qtiva::agent::playback::handlers::ActionContext &ctx,
@@ -210,6 +235,32 @@ ActionOutcome SetTextHandler::perform(const ActionContext &ctx) noexcept
     if (!keys.has_value()) {
         return gr;
     }
+
+    // TODO: type a date/time field as a person does. Select All and typing change nothing
+    // there. Home (Cmd+Left on macOS) or entering the field by Tab selects the first
+    // section; typed digits fill a section and move on to the next one by themselves;
+    // a typed separator skips one more section, so only digits are typed. Sections that
+    // are not full after their digits (formats "h", "d", "M") and month names need more.
+    const auto keysReceiver = *keys;
+    auto isDateTime = std::make_shared<bool>(false);
+    gr = ActionOutcome::dispatch(ctx.guiBridge, ctx.remainingMs(),
+                                 [keysReceiver, text, isDateTime](ActionOutcome &inner) {
+                                     auto *receiver = keysReceiver.get();
+                                     if (receiver == nullptr) {
+                                         inner.setTargetGone();
+                                         return;
+                                     }
+                                     auto *edit = qobject_cast<QDateTimeEdit *>(receiver);
+                                     if (edit == nullptr) {
+                                         return;
+                                     }
+                                     *isDateTime = true;
+                                     setDateTimeText(edit, text, inner);
+                                 });
+    if (!gr.ok() || *isDateTime) {
+        return gr;
+    }
+
     gr = gestures::keyClick(ctx.guiBridge, *keys, selectAll.key, selectAll.modifiers,
                             ctx.remainingMs());
     if (!gr.ok()) {

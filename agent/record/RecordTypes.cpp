@@ -25,8 +25,9 @@ const std::map<WidgetClass, std::pair<QLatin1String, std::size_t>> &widgetMetaMa
         { WidgetClass::Dialog, { QLatin1String("QDialog"), 1 } },
         { WidgetClass::Window, { QLatin1String("QMainWindow"), 1 } },
         { WidgetClass::KeySequenceEdit, { QLatin1String("QKeySequenceEdit"), 1 } },
-        { WidgetClass::TextEdit, { QLatin1String("QTextEdit"), 1 } },
-        { WidgetClass::PlainTextEdit, { QLatin1String("QPlainTextEdit"), 1 } },
+        // depth is 2 because a click lands on the editor's viewport
+        { WidgetClass::TextEdit, { QLatin1String("QTextEdit"), 2 } },
+        { WidgetClass::PlainTextEdit, { QLatin1String("QPlainTextEdit"), 2 } },
         { WidgetClass::LineEdit, { QLatin1String("QLineEdit"), 1 } },
     };
     return map;
