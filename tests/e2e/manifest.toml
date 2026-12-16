@@ -26,3 +26,6 @@ script = "widgets/text.js"
 
 [[tests]]
 script = "widgets/values.js"
+
+[[tests]]
+script = "widgets/menus.js"

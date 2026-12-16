@@ -133,3 +133,38 @@
 - id: Three
   path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/valuesAreaScroll/qt_scrollarea_viewport/valuesArea/valuesPagesGroup/valuesToolBox/qt_toolbox_toolboxbutton_2"
   description: "Three"
+
+- id: Cut
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/menusAreaScroll/qt_scrollarea_viewport/menusArea/menusToolGroup/menusToolBar/QToolButton"
+  description: "Cut"
+
+- id: Copy
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/menusAreaScroll/qt_scrollarea_viewport/menusArea/menusToolGroup/menusToolBar/QToolButton_1"
+  description: "Copy"
+
+- id: Paste
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/menusAreaScroll/qt_scrollarea_viewport/menusArea/menusToolGroup/menusToolBar/QToolButton_2"
+  description: "Paste"
+
+- id: Second
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/menusAreaScroll/qt_scrollarea_viewport/menusArea/menusToolGroup/menusPopupButton/menusPopupMenu/menusPopupSecond"
+  description: "Second"
+
+- id: Rename
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/menusAreaScroll/qt_scrollarea_viewport/menusArea/menusContextGroup/menusContextTarget/menusContextMenu/menusContextRename"
+  description: "Rename"
+
+- id: obj_menusAreaScroll
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/menusAreaScroll"
+
+- id: Save
+  path: "mainWindow/menuBar/menusFileMenu/menusSave"
+  description: "&Save"
+
+- id: first_txt
+  path: "mainWindow/menuBar/menusFileMenu/menusRecentMenu/menusRecentFirst"
+  description: "first.txt"
+
+- id: Word_wrap
+  path: "mainWindow/menuBar/menusFileMenu/menusWordWrap"
+  description: "&Word wrap"
