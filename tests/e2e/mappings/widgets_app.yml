@@ -105,3 +105,31 @@
 
 - id: obj_textCombo
   path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/textAreaScroll/qt_scrollarea_viewport/textArea/textOtherGroup/textCombo"
+
+- id: obj_valuesSlider
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/valuesAreaScroll/qt_scrollarea_viewport/valuesArea/valuesSlidersGroup/valuesSlider"
+
+- id: obj_valuesVerticalSlider
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/valuesAreaScroll/qt_scrollarea_viewport/valuesArea/valuesSlidersGroup/valuesVerticalSlider"
+
+- id: obj_valuesDial
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/valuesAreaScroll/qt_scrollarea_viewport/valuesArea/valuesSlidersGroup/valuesDial"
+
+- id: obj_valuesScrollBar
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/valuesAreaScroll/qt_scrollarea_viewport/valuesArea/valuesSlidersGroup/valuesScrollBar"
+
+- id: obj_valuesSpin
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/valuesAreaScroll/qt_scrollarea_viewport/valuesArea/valuesSpinGroup/valuesSpin"
+
+- id: obj_valuesDoubleSpin
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/valuesAreaScroll/qt_scrollarea_viewport/valuesArea/valuesSpinGroup/valuesDoubleSpin"
+
+- id: obj_valuesCombo
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/valuesAreaScroll/qt_scrollarea_viewport/valuesArea/valuesComboGroup/valuesCombo"
+
+- id: obj_qt_tabwidget_tabbar_2
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/valuesAreaScroll/qt_scrollarea_viewport/valuesArea/valuesPagesGroup/valuesTabs/qt_tabwidget_tabbar"
+
+- id: Three
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/valuesAreaScroll/qt_scrollarea_viewport/valuesArea/valuesPagesGroup/valuesToolBox/qt_toolbox_toolboxbutton_2"
+  description: "Three"

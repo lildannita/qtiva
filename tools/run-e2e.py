@@ -153,6 +153,8 @@ def play(args: argparse.Namespace, target: Target, full_qt: str, qt_path: Path, 
         return Result(FAILED, "no such script")
 
     mode = "--playback-android" if target.platform == "android" else "--playback"
+    if args.slow:
+        mode += "-slow"
     cmd = [str(args.qtiva), str(CONFIG), mode]
     title = f"{target.platform} qt-{full_qt} {script}"
     log_file.write(f"\n=== {title} ===\n$ {' '.join(cmd)}\n")
@@ -258,6 +260,8 @@ def main() -> None:
                         help="Android: adb serial (default: the only connected device)")
     parser.add_argument("--timeout", type=int, default=300,
                         help="seconds per scenario (default: 300)")
+    parser.add_argument("--slow", action="store_true",
+                        help="an action a second, to watch the run")
     args = parser.parse_args()
 
     if args.build_dir is None:

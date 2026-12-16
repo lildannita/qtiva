@@ -73,5 +73,10 @@ playback:
   show_elapsed: true
   scripts: ["${E2E_SCRIPT}"]
   profiles:
+    playback-slow:
+      step_delay: 1s
     playback-android:
       target_platform: android
+    playback-android-slow:
+      copy_of: playback-android
+      step_delay: 1s
