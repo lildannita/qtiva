@@ -12,6 +12,8 @@ EventLog::EventLog(QWidget *parent)
 {
     setObjectName(QStringLiteral("eventLogPanel"));
     lastEvent_->setObjectName(QStringLiteral("lastEvent"));
+    // A long event must not widen the window
+    lastEvent_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     history_->setObjectName(QStringLiteral("eventLog"));
     history_->setReadOnly(true);
     history_->setMaximumHeight(120);
@@ -28,7 +30,12 @@ EventLog::EventLog(QWidget *parent)
 
 void EventLog::add(const QObject *source, const QString &event)
 {
-    const auto line = QStringLiteral("%1: %2").arg(source->objectName(), event);
+    add(source->objectName(), event);
+}
+
+void EventLog::add(const QString &source, const QString &event)
+{
+    const auto line = QStringLiteral("%1: %2").arg(source, event);
     lastEvent_->setText(line);
     history_->appendPlainText(line);
 }

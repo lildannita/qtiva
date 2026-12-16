@@ -9,8 +9,22 @@ set(SOURCES
     areas/AreaUtils.hpp
     areas/ButtonsArea.hpp
     areas/ButtonsArea.cpp
+    areas/ItemViewsArea.hpp
+    areas/ItemViewsArea.cpp
+    areas/MenusArea.hpp
+    areas/MenusArea.cpp
+    areas/MouseArea.hpp
+    areas/MouseArea.cpp
+    areas/PathsArea.hpp
+    areas/PathsArea.cpp
     areas/TextArea.hpp
     areas/TextArea.cpp
+    areas/UndoArea.hpp
+    areas/UndoArea.cpp
+    areas/ValuesArea.hpp
+    areas/ValuesArea.cpp
+    areas/WindowsArea.hpp
+    areas/WindowsArea.cpp
     drivers/Drivers.hpp
     drivers/Drivers.cpp
     drivers/ButtonsDriver.cpp
