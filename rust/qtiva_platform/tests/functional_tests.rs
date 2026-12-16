@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use qtiva_pack::PackInfo;
 use qtiva_platform::{BinaryInfo, PlatformError};
+use qtiva_test_support::BuildDir;
 
 // ==========================================================================
 // API basics
@@ -39,28 +40,14 @@ fn non_binary_file_returns_parse_error() {
 // ==========================================================================
 // Integration tests with real binaries and packs
 // ==========================================================================
-// These tests require QTIVA_PACKS_DIR and QTIVA_TEST_APPS_DIR to be set.
-// Run with:
-//   QTIVA_PACKS_DIR=/path/to/builds/qtiva/packs \
-//   QTIVA_TEST_APPS_DIR=/path/to/builds/qtiva/test_apps \
+// These tests require QTIVA_BUILD_DIR (a build with the test apps) and QTIVA_PACKS_DIR
+// (read by qtiva_pack to find the packs). Run with:
+//   QTIVA_BUILD_DIR=/path/to/builds/<preset> \
+//   QTIVA_PACKS_DIR=/path/to/builds/<preset>/packs \
 //   cargo test --features with_executables
 
-fn resolve_env_dir(env_name: &str) -> PathBuf {
-    let path =
-        PathBuf::from(std::env::var(env_name).unwrap_or_else(|_| panic!("{env_name} is not set")));
-
-    assert!(
-        path.is_dir(),
-        "{env_name} does not point to an existing directory: {}",
-        path.display()
-    );
-
-    path
-}
-
-/// Helper: get test apps dir from env.
 fn test_apps_dir() -> PathBuf {
-    resolve_env_dir("QTIVA_TEST_APPS_DIR")
+    BuildDir::from_env().test_apps_root()
 }
 
 /// Helper: find a desktop binary in test_apps dir.

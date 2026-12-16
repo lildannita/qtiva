@@ -14,5 +14,8 @@ goblin.workspace = true
 qtiva_common.workspace = true
 qtiva_pack.workspace = true
 
+[dev-dependencies]
+qtiva_test_support.workspace = true
+
 [features]
 with_executables = []

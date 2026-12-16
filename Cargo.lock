@@ -735,6 +735,7 @@ dependencies = [
  "log",
  "qtiva_common",
  "qtiva_pack",
+ "qtiva_test_support",
  "tempfile",
  "thiserror",
  "zip",
@@ -810,6 +811,7 @@ dependencies = [
  "log",
  "qtiva_common",
  "qtiva_pack",
+ "qtiva_test_support",
  "serde",
  "thiserror",
  "toml",
@@ -844,10 +846,18 @@ dependencies = [
  "qtiva_pack",
  "qtiva_platform",
  "qtiva_recorder",
+ "qtiva_test_support",
  "serde",
  "serial_test",
  "tempfile",
  "thiserror",
+]
+
+[[package]]
+name = "qtiva_test_support"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]

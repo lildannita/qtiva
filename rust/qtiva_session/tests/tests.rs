@@ -3,33 +3,19 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use qtiva_session::{LaunchInfo, LaunchKind, Session, SessionError};
+use qtiva_test_support::BuildDir;
 
 // ==========================================================================
 // Constants: all Qt versions and app names that must be present
 // ==========================================================================
 
-const QT_VERSIONS: &[&str] = &["5.15.19", "6.5.10", "6.8.5"];
+const QT_VERSIONS: &[&str] = &["5.15", "6.5", "6.8"];
 const APP_NAMES: &[&str] = &["qtwidgets_app", "qtquick_app"];
 const ANDROID_ABIS: &[&str] = &["arm64-v8a", "x86_64"];
 
 // ==========================================================================
 // Helpers: env vars
 // ==========================================================================
-
-fn resolve_env_dir(env_name: &str) -> PathBuf {
-    let path =
-        PathBuf::from(std::env::var(env_name).unwrap_or_else(|_| panic!("{env_name} is not set")));
-    assert!(
-        path.is_dir(),
-        "{env_name} does not point to an existing directory: {}",
-        path.display()
-    );
-    path
-}
-
-fn test_apps_dir() -> PathBuf {
-    resolve_env_dir("QTIVA_TEST_APPS_DIR")
-}
 
 /// Read QTIVA_TEST_ANDROID_DEVICE. Empty string means "auto-detect single device".
 fn android_device_hint() -> String {
@@ -59,29 +45,24 @@ fn host_platform_arch() -> (&'static str, &'static str) {
 // Helpers: test app paths
 // ==========================================================================
 
-/// Desktop binary: `test_apps/qt-{qt}/{platform}-{arch}/bin/{app}`
-fn desktop_app_path(test_apps: &Path, qt: &str, app: &str) -> PathBuf {
+/// Desktop binary: `test_apps/qt-{full version}/{platform}-{arch}/bin/{app}`
+fn desktop_app_path(build: &BuildDir, qt: &str, app: &str) -> PathBuf {
     let (platform, arch) = host_platform_arch();
-    test_apps
-        .join(format!("qt-{qt}"))
-        .join(format!("{platform}-{arch}"))
-        .join("bin")
-        .join(app)
+    build.test_apps(qt, platform, arch).join("bin").join(app)
 }
 
-/// APK: `test_apps/qt-{qt}/android-{abi}/apk/{app}.apk`
-fn apk_path(test_apps: &Path, qt: &str, abi: &str, app: &str) -> PathBuf {
-    test_apps
-        .join(format!("qt-{qt}"))
-        .join(format!("android-{abi}"))
+/// APK: `test_apps/qt-{full version}/android-{abi}/apk/{app}.apk`
+fn apk_path(build: &BuildDir, qt: &str, abi: &str, app: &str) -> PathBuf {
+    build
+        .test_apps(qt, "android", abi)
         .join("apk")
         .join(format!("{app}.apk"))
 }
 
 /// Qt libs directory from the pack matching the given Qt version and ABI.
 /// `packs/{qtiva-pack-android-{abi}-qt{major}{minor}}/lib`
-fn pack_qt_libs_dir(abi: &str, qt: &str) -> String {
-    let packs_dir = resolve_env_dir("QTIVA_PACKS_DIR");
+fn pack_qt_libs_dir(build: &BuildDir, abi: &str, qt: &str) -> String {
+    let packs_dir = build.packs();
     let parts: Vec<&str> = qt.split('.').collect();
     let tag = format!("qt{}{}", parts[0], parts[1]);
     let pack_name = format!("qtiva-pack-android-{abi}-{tag}");
@@ -279,10 +260,10 @@ impl WorkspaceBuilder {
 #[test]
 #[cfg_attr(not(feature = "with_executables"), ignore)]
 fn all_desktop_binaries_present() {
-    let test_apps = test_apps_dir();
+    let build = BuildDir::from_env();
     for qt in QT_VERSIONS {
         for app in APP_NAMES {
-            let path = desktop_app_path(&test_apps, qt, app);
+            let path = desktop_app_path(&build, qt, app);
             assert!(path.is_file(), "Missing desktop binary: {}", path.display());
         }
     }
@@ -291,11 +272,11 @@ fn all_desktop_binaries_present() {
 #[test]
 #[cfg_attr(not(feature = "with_executables"), ignore)]
 fn all_apks_both_abis_present() {
-    let test_apps = test_apps_dir();
+    let build = BuildDir::from_env();
     for qt in QT_VERSIONS {
         for abi in ANDROID_ABIS {
             for app in APP_NAMES {
-                let path = apk_path(&test_apps, qt, abi, app);
+                let path = apk_path(&build, qt, abi, app);
                 assert!(path.is_file(), "Missing APK: {}", path.display());
             }
         }
@@ -305,13 +286,13 @@ fn all_apks_both_abis_present() {
 #[test]
 #[cfg_attr(not(feature = "with_apks"), ignore)]
 fn all_apks_for_device_abi_present() {
-    let test_apps = test_apps_dir();
+    let build = BuildDir::from_env();
     let abi = detect_device_abi();
     println!("  Device ABI: {abi}");
 
     for qt in QT_VERSIONS {
         for app in APP_NAMES {
-            let path = apk_path(&test_apps, qt, &abi, app);
+            let path = apk_path(&build, qt, &abi, app);
             assert!(path.is_file(), "Missing APK for {abi}: {}", path.display());
         }
     }
@@ -324,11 +305,11 @@ fn all_apks_for_device_abi_present() {
 #[test]
 #[cfg_attr(not(feature = "with_executables"), ignore)]
 fn launch_desktop_all_versions_playback() {
-    let test_apps = test_apps_dir();
+    let build = BuildDir::from_env();
 
     for qt in QT_VERSIONS {
         for app_name in APP_NAMES {
-            let bin = desktop_app_path(&test_apps, qt, app_name);
+            let bin = desktop_app_path(&build, qt, app_name);
 
             let ws = WorkspaceBuilder::new("test_desktop")
                 .add_desktop_app("app", &bin)
@@ -365,11 +346,11 @@ fn launch_desktop_all_versions_playback() {
 #[test]
 #[cfg_attr(not(feature = "with_executables"), ignore)]
 fn launch_desktop_all_versions_record() {
-    let test_apps = test_apps_dir();
+    let build = BuildDir::from_env();
 
     for qt in QT_VERSIONS {
         for app_name in APP_NAMES {
-            let bin = desktop_app_path(&test_apps, qt, app_name);
+            let bin = desktop_app_path(&build, qt, app_name);
 
             let ws = WorkspaceBuilder::new("test_record")
                 .add_desktop_app("app", &bin)
@@ -399,10 +380,10 @@ fn launch_desktop_all_versions_record() {
 #[test]
 #[cfg_attr(not(feature = "with_executables"), ignore)]
 fn launch_desktop_multi_app_run_index() {
-    let test_apps = test_apps_dir();
+    let build = BuildDir::from_env();
     let qt = QT_VERSIONS[0];
-    let bin_widgets = desktop_app_path(&test_apps, qt, "qtwidgets_app");
-    let bin_quick = desktop_app_path(&test_apps, qt, "qtquick_app");
+    let bin_widgets = desktop_app_path(&build, qt, "qtwidgets_app");
+    let bin_quick = desktop_app_path(&build, qt, "qtquick_app");
 
     let ws = WorkspaceBuilder::new("test_multi")
         .add_desktop_app("sender", &bin_widgets)
@@ -435,8 +416,8 @@ fn launch_desktop_multi_app_run_index() {
 #[test]
 #[cfg_attr(not(feature = "with_executables"), ignore)]
 fn launch_desktop_app_not_found() {
-    let test_apps = test_apps_dir();
-    let bin = desktop_app_path(&test_apps, QT_VERSIONS[0], APP_NAMES[0]);
+    let build = BuildDir::from_env();
+    let bin = desktop_app_path(&build, QT_VERSIONS[0], APP_NAMES[0]);
 
     let ws = WorkspaceBuilder::new("test_err")
         .add_desktop_app("real_app", &bin)
@@ -459,15 +440,15 @@ fn launch_desktop_app_not_found() {
 #[serial]
 #[cfg_attr(not(feature = "with_apks"), ignore)]
 fn launch_android_all_versions_playback() {
-    let test_apps = test_apps_dir();
+    let build = BuildDir::from_env();
     let device = android_device_hint();
     let abi = detect_device_abi();
     println!("  Device ABI: {abi}");
 
     for qt in QT_VERSIONS {
         for app_name in APP_NAMES {
-            let apk = apk_path(&test_apps, qt, &abi, app_name);
-            let qt_libs = pack_qt_libs_dir(&abi, qt);
+            let apk = apk_path(&build, qt, &abi, app_name);
+            let qt_libs = pack_qt_libs_dir(&build, &abi, qt);
 
             let ws = WorkspaceBuilder::new("test_android")
                 .add_android_app("app", &apk, &abi, &device, &qt_libs)
@@ -505,14 +486,14 @@ fn launch_android_all_versions_playback() {
 #[serial]
 #[cfg_attr(not(feature = "with_apks"), ignore)]
 fn launch_android_all_versions_record() {
-    let test_apps = test_apps_dir();
+    let build = BuildDir::from_env();
     let device = android_device_hint();
     let abi = detect_device_abi();
 
     for qt in QT_VERSIONS {
         for app_name in APP_NAMES {
-            let apk = apk_path(&test_apps, qt, &abi, app_name);
-            let qt_libs = pack_qt_libs_dir(&abi, qt);
+            let apk = apk_path(&build, qt, &abi, app_name);
+            let qt_libs = pack_qt_libs_dir(&build, &abi, qt);
 
             let ws = WorkspaceBuilder::new("test_android_rec")
                 .add_android_app("app", &apk, &abi, &device, &qt_libs)
@@ -542,14 +523,14 @@ fn launch_android_all_versions_record() {
 #[serial]
 #[cfg_attr(not(feature = "with_apks"), ignore)]
 fn launch_android_multi_app() {
-    let test_apps = test_apps_dir();
+    let build = BuildDir::from_env();
     let device = android_device_hint();
     let abi = detect_device_abi();
     let qt = QT_VERSIONS[0];
 
-    let apk_widgets = apk_path(&test_apps, qt, &abi, "qtwidgets_app");
-    let apk_quick = apk_path(&test_apps, qt, &abi, "qtquick_app");
-    let qt_libs = pack_qt_libs_dir(&abi, qt);
+    let apk_widgets = apk_path(&build, qt, &abi, "qtwidgets_app");
+    let apk_quick = apk_path(&build, qt, &abi, "qtquick_app");
+    let qt_libs = pack_qt_libs_dir(&build, &abi, qt);
 
     let ws = WorkspaceBuilder::new("test_multi_android")
         .add_android_app("widgets", &apk_widgets, &abi, &device, &qt_libs)
@@ -592,14 +573,14 @@ fn launch_android_multi_app() {
 #[serial]
 #[cfg_attr(not(all(feature = "with_executables", feature = "with_apks")), ignore)]
 fn launch_mixed_desktop_and_android() {
-    let test_apps = test_apps_dir();
+    let build = BuildDir::from_env();
     let device = android_device_hint();
     let abi = detect_device_abi();
     let qt = QT_VERSIONS[0];
 
-    let bin = desktop_app_path(&test_apps, qt, "qtwidgets_app");
-    let apk = apk_path(&test_apps, qt, &abi, "qtwidgets_app");
-    let qt_libs = pack_qt_libs_dir(&abi, qt);
+    let bin = desktop_app_path(&build, qt, "qtwidgets_app");
+    let apk = apk_path(&build, qt, &abi, "qtwidgets_app");
+    let qt_libs = pack_qt_libs_dir(&build, &abi, qt);
 
     let ws = WorkspaceBuilder::new("test_mixed")
         .add_desktop_app("desktop_app", &bin)

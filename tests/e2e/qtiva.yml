@@ -1,6 +1,7 @@
 # The runner (tools/run-e2e.py) sets, for every Qt version it runs:
 #   E2E_APPS              <build dir>/test_apps
-#   E2E_QT                Qt version of the app, e.g. 6.8.5
+#   E2E_QT                Qt version of the app, e.g. 6.8.5 (from qtiva_qt_installs.json of the build)
+#   E2E_QT_515, _65, _68  Qt versions of the build, for apps with a fixed version
 #   E2E_QT_LIBS_ARM64     Android Qt libs of that version, arm64-v8a ("" if none)
 #   E2E_QT_LIBS_X86_64    Android Qt libs of that version, x86_64 ("" if none)
 
@@ -38,25 +39,25 @@ apps:
         qt_libs: ${E2E_QT_LIBS_X86_64}
 
   # Fixed Qt version, for scenarios with apps on different Qt versions. The app env wins
-  # over the runner's E2E_QT; Android Qt libs of a fixed version come from the runner too
+  # over the runner's E2E_QT. Desktop only: E2E_QT_LIBS_* belong to the runner's E2E_QT
   widgets_app_515:
     copy_of: widgets_app
-    env: { E2E_QT: 5.15.19 }
+    env: { E2E_QT: "${E2E_QT_515}" }
   widgets_app_65:
     copy_of: widgets_app
-    env: { E2E_QT: 6.5.10 }
+    env: { E2E_QT: "${E2E_QT_65}" }
   widgets_app_68:
     copy_of: widgets_app
-    env: { E2E_QT: 6.8.5 }
+    env: { E2E_QT: "${E2E_QT_68}" }
   quick_app_515:
     copy_of: quick_app
-    env: { E2E_QT: 5.15.19 }
+    env: { E2E_QT: "${E2E_QT_515}" }
   quick_app_65:
     copy_of: quick_app
-    env: { E2E_QT: 6.5.10 }
+    env: { E2E_QT: "${E2E_QT_65}" }
   quick_app_68:
     copy_of: quick_app
-    env: { E2E_QT: 6.8.5 }
+    env: { E2E_QT: "${E2E_QT_68}" }
 
 # Recorded by hand: a new scenario lands in scripts/ and is moved to scripts/<app>/<area>.js
 record:

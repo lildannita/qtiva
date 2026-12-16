@@ -4,7 +4,7 @@
 # tests[]:
 #   script     path under scripts/
 #   platforms  linux, macos, windows, android (default: all)
-#   qt         Qt versions of the app (default: all of "qt" below)
+#   qt         Qt versions (major.minor) of the app (default: all of "qt" below)
 #   fixed_qt   true: the apps name their Qt version (widgets_app_515, ...), one run only
 #   reason     printed when the scenario is skipped
 #
@@ -14,7 +14,8 @@
 #   expected   golden scenario under expected/
 #   platforms  as above
 
-qt: [5.15.19, 6.5.10, 6.8.5]
+# major.minor: the runner takes the full version from the build (qtiva_qt_installs.json)
+qt: ["5.15", "6.5", "6.8"]
 
 tests: []
 
