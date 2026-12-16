@@ -160,14 +160,20 @@ ActionOutcome mouseHold(GuiBridge *bridge, const LiveTarget &object, Qt::MouseBu
     if (!outcome.ok()) {
         return outcome;
     }
+    QElapsedTimer held;
+    held.start();
     // The playback thread waits, the application runs its press-and-hold timers meanwhile
     QThread::msleep(static_cast<unsigned long>(holdMs));
     const auto leftMs = std::max(1, timeoutMs - static_cast<int>(timer.elapsed()));
-    return ActionOutcome::dispatch(bridge, leftMs,
-                                   [object, button, modifiers, localPos](ActionOutcome &inner) {
-                                       runMouseOperation(MouseOperation::Release, object.get(),
-                                                         button, modifiers, localPos, inner);
-                                   });
+    return ActionOutcome::dispatch(
+        bridge, leftMs, [object, button, modifiers, localPos, held](ActionOutcome &inner) {
+            // QTest stamps its mouse events with its own clock, a few ms apart. An item that
+            // measures the hold by the stamps, the TapHandler of Qt 5, would take the hold
+            // for a tap: the release carries the time held.
+            QTest::lastMouseTimestamp += static_cast<int>(held.elapsed());
+            runMouseOperation(MouseOperation::Release, object.get(), button, modifiers, localPos,
+                              inner);
+        });
 }
 
 void mouseClickNow(QObject *object, Qt::MouseButton button, Qt::KeyboardModifiers modifiers,
