@@ -238,6 +238,8 @@ bool isWidgetSpinBox(QObject *target) noexcept
 
 void changeSliderValue(QObject *target, qtiva::common::ChangeType ct, ActionOutcome &inner) noexcept
 {
+    // TODO: act as a person does: arrow, Page Up/Down and Home/End keys, or a click on
+    // the groove (a page step with Fusion, but the clicked point on macOS)
     // QAbstractSlider exposes value/singleStep/pageStep/minimum/maximum as
     // properties. Compute the new value and call setValue. The slider clamps
     // out-of-range inputs itself; that clamping is intentional Qt semantics
@@ -311,6 +313,7 @@ void changeSliderValue(QObject *target, qtiva::common::ChangeType ct, ActionOutc
 void changeSpinBoxValue(QObject *target, qtiva::common::ChangeType ct, bool isQuick,
                         ActionOutcome &inner) noexcept
 {
+    // TODO: act as a person does: a click or a double click on the up/down arrow
     const char *upSlot = isQuick ? "increase" : "stepUp";
     const char *downSlot = isQuick ? "decrease" : "stepDown";
 
