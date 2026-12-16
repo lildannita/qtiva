@@ -35,3 +35,6 @@ script = "widgets/item_views.js"
 
 [[tests]]
 script = "widgets/undo.js"
+
+[[tests]]
+script = "widgets/windows.js"

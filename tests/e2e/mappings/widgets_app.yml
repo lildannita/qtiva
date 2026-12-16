@@ -216,3 +216,52 @@
 
 - id: obj_undoView
   path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/undoAreaScroll/qt_scrollarea_viewport/undoArea/undoGroup/undoView"
+
+- id: Dialog
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/windowsAreaScroll/qt_scrollarea_viewport/windowsArea/windowsOpenGroup/windowsOpenDialog"
+  description: "Dialog"
+
+- id: obj_windowsDialogName
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/windowsAreaScroll/qt_scrollarea_viewport/windowsArea/windowsDialog/windowsDialogName"
+
+- id: obj_windowsDialog
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/windowsAreaScroll/qt_scrollarea_viewport/windowsArea/windowsDialog"
+
+- id: OK
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/windowsAreaScroll/qt_scrollarea_viewport/windowsArea/windowsDialog/windowsDialogButtons/QPushButton"
+  description: "OK"
+
+- id: Cancel
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/windowsAreaScroll/qt_scrollarea_viewport/windowsArea/windowsDialog/windowsDialogButtons/QPushButton_1"
+  description: "Cancel"
+
+- id: Message_box
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/windowsAreaScroll/qt_scrollarea_viewport/windowsArea/windowsOpenGroup/windowsOpenMessageBox"
+  description: "Message box"
+
+- id: Second_window
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/windowsAreaScroll/qt_scrollarea_viewport/windowsArea/windowsOpenGroup/windowsOpenWindow"
+  description: "Second window"
+
+- id: Click_me
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/windowsAreaScroll/qt_scrollarea_viewport/windowsArea/windowsSecondWindow/secondWindowButton"
+  description: "Click me"
+
+- id: obj_windowsSecondWindow
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/windowsAreaScroll/qt_scrollarea_viewport/windowsArea/windowsSecondWindow"
+
+- id: Create_a_button_in_2_s
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/windowsAreaScroll/qt_scrollarea_viewport/windowsArea/windowsDelayGroup/windowsStartDelay"
+  description: "Create a button in 2 s"
+
+- id: Delayed
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/windowsAreaScroll/qt_scrollarea_viewport/windowsArea/windowsDelayGroup/windowsDelayedButton"
+  description: "Delayed"
+
+- id: No
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/windowsAreaScroll/qt_scrollarea_viewport/windowsArea/windowsMessageBox/qt_msgbox_buttonbox/QPushButton_1"
+  description: "&No"
+
+- id: Yes
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/windowsAreaScroll/qt_scrollarea_viewport/windowsArea/windowsMessageBox/qt_msgbox_buttonbox/QPushButton"
+  description: "&Yes"
