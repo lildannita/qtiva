@@ -39,6 +39,10 @@ pub fn default_show_elapsed() -> bool {
 pub fn default_show_app_log() -> bool {
     false
 }
+/// Default step_delay for playback profiles: no pause.
+pub fn default_step_delay() -> Duration {
+    Duration::ZERO
+}
 
 /// Text index behavior for record mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

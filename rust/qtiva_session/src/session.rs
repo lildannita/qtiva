@@ -111,6 +111,13 @@ impl Session {
         }
     }
     #[inline]
+    pub fn step_delay_ms(&self) -> u64 {
+        match &self.profile {
+            SessionProfile::Record(_) => unreachable!("playback info requested in record mode"),
+            SessionProfile::Playback(profile) => profile.step_delay.as_millis() as u64,
+        }
+    }
+    #[inline]
     pub fn scripts_len(&self) -> usize {
         match &self.profile {
             SessionProfile::Record(_) => unreachable!("playback info requested in record mode"),
@@ -610,6 +617,7 @@ mod tests {
             timeout: Duration::from_secs(5),
             show_elapsed: false,
             show_app_log: false,
+            step_delay: Duration::ZERO,
             target_platform,
             screenshot_dir: None,
             scripts: Vec::new(),

@@ -87,6 +87,7 @@ private:
     bool used_ = false;
     const bool showElapsed_;
     int defaultTimeoutMs_;
+    const int stepDelayMs_;
 
     QHash<QString, QHash<QString, QString>> mappings_;
 
@@ -100,6 +101,7 @@ private:
 
     void registerApi() noexcept;
     JsOptError finalizeActiveHandles() noexcept;
+    void pauseForObserver() noexcept;
 
     std::pair<quint64, JsOptError> launchImpl(const QString &appId, const QString &profileKey,
                                               int timeoutMs) noexcept;

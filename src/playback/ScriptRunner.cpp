@@ -24,7 +24,19 @@ ScriptRunner::ScriptRunner(core::Session &session) noexcept
     , appManager_(session)
     , showElapsed_(session.showElapsed())
     , defaultTimeoutMs_(static_cast<int>(session_.defaultTimeoutMs()))
+    , stepDelayMs_(static_cast<int>(session_.stepDelayMs()))
 {
+}
+
+void ScriptRunner::pauseForObserver() noexcept
+{
+    if (stepDelayMs_ <= 0) {
+        return;
+    }
+    // The event loop keeps running: the daemon still sees IPC and app events
+    QEventLoop loop;
+    QTimer::singleShot(stepDelayMs_, &loop, &QEventLoop::quit);
+    loop.exec();
 }
 
 bool ScriptRunner::runScript(const QString &path) noexcept
@@ -184,6 +196,11 @@ JsOptError ScriptRunner::finalizeActiveHandles() noexcept
     JsOptError error;
     bool done = !appManager_.hasActiveInstances();
 
+    if (!done) {
+        // The last action of the script, or the state it failed in, stays in sight
+        pauseForObserver();
+        done = !appManager_.hasActiveInstances();
+    }
     if (!done) {
         QObject::connect(&appManager_, &app::AppManager::allAppsClosed, &loop, [&]() {
             if (done) {
@@ -373,6 +390,11 @@ JsOptError ScriptRunner::closeImpl(quint64 handleId) noexcept
     };
 
     if (!state.active || appManager_.instance(state.instanceId) == nullptr) {
+        return finishFromTerminal();
+    }
+    // The last action before close() stays in sight
+    pauseForObserver();
+    if (appManager_.instance(state.instanceId) == nullptr) {
         return finishFromTerminal();
     }
 

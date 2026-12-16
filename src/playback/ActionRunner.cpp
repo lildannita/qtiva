@@ -159,6 +159,58 @@ std::pair<int, JsOptError> unwrapChangeType(const QJSValue &raw) noexcept
 // ActionRunner
 // ---------------------------------------------------------------------------
 
+namespace {
+    // Commands that change the app, as opposed to waiting for it or reading it
+    bool isAppAction(ipc::playback::Command command) noexcept
+    {
+        using ipc::playback::Command;
+        switch (command) {
+        case Command::WaitForCreation:
+        case Command::WaitFor:
+        case Command::GetProperty:
+        case Command::GetEnv:
+        case Command::Verify:
+            return false;
+        case Command::ButtonClick:
+        case Command::CheckButton:
+        case Command::SetText:
+        case Command::MouseClick:
+        case Command::MouseDblClick:
+        case Command::TouchClick:
+        case Command::TouchDblClick:
+        case Command::ButtonPress:
+        case Command::ButtonDblClick:
+        case Command::MouseAreaPress:
+        case Command::MouseAreaClick:
+        case Command::MouseAreaDblClick:
+        case Command::KeyEvent:
+        case Command::TriggerAction:
+        case Command::SelectItem:
+        case Command::SelectTabItem:
+        case Command::SelectViewItem:
+        case Command::SetValue:
+        case Command::ChangeValue:
+        case Command::WheelEvent:
+        case Command::CloseWindow:
+        case Command::CloseDialog:
+        case Command::DelegateClick:
+        case Command::DelegateDblClick:
+        case Command::ExpandDelegate:
+        case Command::CollapseDelegate:
+        case Command::UndoCommand:
+        case Command::SetSelection:
+        case Command::ClearSelection:
+        case Command::SetDelayProgress:
+        case Command::TypeText:
+            return true;
+        case Command::Unknown:
+            Q_ASSERT_X(false, "isAppAction", "a call spec with the Unknown command");
+            return false;
+        }
+        Q_UNREACHABLE();
+    }
+} // namespace
+
 QJSValue ActionRunner::run(ScriptRunner &runner, const CallSpec &spec, const QJSValue &target,
                            const QJSValueList &extraArgs, const QJSValue &timeoutArg,
                            const ParamsBuilder &buildParams, const ResultMapper &mapResult) noexcept
@@ -172,6 +224,11 @@ QJSValue ActionRunner::run(ScriptRunner &runner, const CallSpec &spec, const QJS
     // timeoutArg from its JsBridge stub - this catches a wiring mistake at
     // the call site rather than letting it slip past as a usage error.
     Q_ASSERT(spec.timeoutPolicy != TimeoutPolicy::NotAccepted || !argPassed(timeoutArg));
+
+    // Before the step timer: the pause is not part of the step time
+    if (isAppAction(spec.command)) {
+        runner.pauseForObserver();
+    }
 
     QElapsedTimer timer;
     timer.start();

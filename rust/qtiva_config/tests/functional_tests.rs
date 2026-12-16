@@ -459,7 +459,11 @@ fn playback_copy_of() {
     assert_eq!(derived.timeout, Duration::from_millis(20_000));
     // Inherited from playback-base
     assert!(derived.show_app_log);
+    assert_eq!(derived.step_delay, Duration::from_secs(1));
     assert_eq!(derived.scripts, vec![PathBuf::from("./scripts/base.js")]);
+    // No pause by default
+    let default = config.playback_profiles.get("playback").unwrap();
+    assert_eq!(default.step_delay, Duration::ZERO);
 }
 
 #[test]

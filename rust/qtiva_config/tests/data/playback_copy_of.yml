@@ -15,6 +15,7 @@ playback:
     playback-base:
       timeout: 10s
       show_app_log: true
+      step_delay: 1s
       scripts:
         - ./scripts/base.js
     playback-derived:

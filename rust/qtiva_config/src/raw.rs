@@ -124,6 +124,11 @@ pub(crate) struct RawPlaybackSection {
     pub show_elapsed: bool,
     #[serde(default = "constants::default_show_app_log")]
     pub show_app_log: bool,
+    #[serde(
+        default = "constants::default_step_delay",
+        deserialize_with = "deserialize_duration"
+    )]
+    pub step_delay: Duration,
     #[serde(default, deserialize_with = "Platform::deserialize_opt_platform")]
     pub target_platform: Option<Platform>,
     pub screenshot_dir: Option<String>,
@@ -141,6 +146,8 @@ pub(crate) struct RawPlaybackProfile {
     pub timeout: Option<Duration>,
     pub show_elapsed: Option<bool>,
     pub show_app_log: Option<bool>,
+    #[serde(default, deserialize_with = "deserialize_duration_opt")]
+    pub step_delay: Option<Duration>,
     #[serde(default, deserialize_with = "Platform::deserialize_opt_platform")]
     pub target_platform: Option<Platform>,
     pub screenshot_dir: Option<String>,

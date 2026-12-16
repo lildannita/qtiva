@@ -70,6 +70,7 @@ foreign_class!(
         // Playback mode getters
         fn Session::default_timeout_ms(&self) -> u64;
         fn Session::show_elapsed(&self) -> bool;
+        fn Session::step_delay_ms(&self) -> u64;
         fn Session::scripts_len(&self) -> usize;
         fn Session::script_at(&self, index: usize) -> QFsPathRet;
         fn Session::mapping_len_for(&self, app_id: QRustStrView) -> usize;
