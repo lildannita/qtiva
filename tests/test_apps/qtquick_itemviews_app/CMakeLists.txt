@@ -29,29 +29,7 @@ target_link_libraries(qtquick_itemviews_app PRIVATE
 )
 
 if(QT_VERSION_MAJOR EQUAL 5)
-    # The Qt 5 TreeView from qt-extensions. Its own build is qmake only (a QML
-    # plugin installed into Qt), so its sources are built into the app and
-    # main.cpp registers the types the plugin would.
-    set(QTTREEVIEW_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../3rdparty/qttreeview/src")
-    if(NOT EXISTS "${QTTREEVIEW_SRC_DIR}/qquicktreeview.cpp")
-        message(FATAL_ERROR "qttreeview not found at ${QTTREEVIEW_SRC_DIR}: "
-                            "run 'git submodule update --init tests/3rdparty/qttreeview'")
-    endif()
-    if(NOT TARGET Qt5::QuickPrivate)
-        message(FATAL_ERROR "qttreeview needs the private headers of Qt Quick")
-    endif()
-
-    add_library(qttreeview STATIC
-        "${QTTREEVIEW_SRC_DIR}/qquicktreeview_p.h"
-        "${QTTREEVIEW_SRC_DIR}/qquicktreeview_p_p.h"
-        "${QTTREEVIEW_SRC_DIR}/qquicktreeview.cpp"
-        "${QTTREEVIEW_SRC_DIR}/qquicktreemodeladaptor_p.h"
-        "${QTTREEVIEW_SRC_DIR}/qquicktreemodeladaptor.cpp"
-    )
-    set_target_properties(qttreeview PROPERTIES POSITION_INDEPENDENT_CODE ON)
-    target_include_directories(qttreeview PUBLIC "${QTTREEVIEW_SRC_DIR}")
-    target_link_libraries(qttreeview PUBLIC Qt5::Quick Qt5::QuickPrivate)
-
+    # The qttreeview target is defined in quick_app
     target_link_libraries(qtquick_itemviews_app PRIVATE qttreeview)
 endif()
 

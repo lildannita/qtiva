@@ -1,0 +1,17 @@
+<RCC>
+    <qresource prefix="/">
+        <file>main.qml</file>
+        <file>EventLog.qml</file>
+        <file>pages/AreaPage.qml</file>
+        <file>pages/Section.qml</file>
+        <file>pages/ButtonsPage.qml</file>
+        <file>pages/TextPage.qml</file>
+        <file>pages/ValuesPage.qml</file>
+        <file>pages/ItemViewsPage.qml</file>
+        <file>pages/MenusBar.qml</file>
+        <file>pages/MenusPage.qml</file>
+        <file>pages/PopupsPage.qml</file>
+        <file>pages/MousePage.qml</file>
+        <file>pages/PathsPage.qml</file>
+    </qresource>
+</RCC>

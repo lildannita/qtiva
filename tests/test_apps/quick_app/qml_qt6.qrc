@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="pages/TablesSection.qml">pages/qt6/TablesSection.qml</file>
+    </qresource>
+</RCC>
