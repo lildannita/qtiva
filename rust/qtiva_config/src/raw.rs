@@ -84,6 +84,8 @@ pub(crate) struct RawRecordSection {
     pub generate_cycles: bool,
     #[serde(default = "constants::default_cycle_min_count")]
     pub cycle_min_count: u32,
+    #[serde(default = "constants::default_platform_in_launch")]
+    pub platform_in_launch: bool,
     #[serde(default)]
     pub profiles: BTreeMap<String, RawRecordProfile>,
 }
@@ -103,6 +105,7 @@ pub(crate) struct RawRecordProfile {
     pub text_index_behavior: Option<TextIndexBehavior>,
     pub generate_cycles: Option<bool>,
     pub cycle_min_count: Option<u32>,
+    pub platform_in_launch: Option<bool>,
 }
 
 // ==========================================================================

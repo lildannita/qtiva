@@ -91,6 +91,7 @@ pub struct ValidatedRecordProfile {
     pub text_index_behavior: TextIndexBehavior,
     pub generate_cycles: bool,
     pub cycle_min_count: u32,
+    pub platform_in_launch: bool,
 }
 
 // ==========================================================================

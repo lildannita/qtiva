@@ -265,7 +265,7 @@ enum ScriptItem {
     Launch {
         js_var: String,
         app_id: String,
-        profile_key: String,
+        profile_key: Option<String>,
     },
     Close {
         js_var: String,
@@ -349,10 +349,19 @@ fn render_script_with_mappings(
                             js_var: js_var.clone(),
                         },
                     );
+                    // Without the platform the script plays on any platform: a profile
+                    // suffix is kept ("macos-debug" -> "debug"), a bare platform is dropped
+                    let profile_key = if options.record_profile.platform_in_launch {
+                        Some(event.profile_key.clone())
+                    } else {
+                        Platform::from_profile(&event.profile_key)
+                            .and_then(|(_, suffix)| suffix)
+                            .map(|suffix| suffix.trim_start_matches('-').to_string())
+                    };
                     items.push(ScriptItem::Launch {
                         js_var,
                         app_id: event.app_id.clone(),
-                        profile_key: event.profile_key.clone(),
+                        profile_key,
                     });
                 }
                 EventType::Close => {
@@ -892,14 +901,19 @@ fn render_item_into(item: &ScriptItem, indent_width: u32, output: &mut String) {
             js_var,
             app_id,
             profile_key,
-        } => {
-            output.push_str(&format!(
+        } => match profile_key {
+            Some(profile_key) => output.push_str(&format!(
                 "let {} = launch({}, {});\n",
                 js_var,
                 quoted_str(app_id),
                 quoted_str(profile_key)
-            ));
-        }
+            )),
+            None => output.push_str(&format!(
+                "let {} = launch({});\n",
+                js_var,
+                quoted_str(app_id)
+            )),
+        },
         ScriptItem::Close { js_var } => {
             output.push_str(&format!("close({});\n", js_var));
         }
@@ -1372,6 +1386,7 @@ mod tests {
             text_index_behavior: TextIndexBehavior::OnlyIndex,
             generate_cycles,
             cycle_min_count: 3,
+            platform_in_launch: true,
         }))
     }
 
@@ -1415,6 +1430,21 @@ mod tests {
             "let main = launch(\"app\", \"linux\");\n\nuse(main);\nbuttonClick(\"Login\");\n"
         ));
         assert_eq!(mappings["app"][0].id(), "Login");
+    }
+
+    #[test]
+    fn launch_without_platform() {
+        let mut data = RecordData::new();
+        data.add_event(EventType::Launch, "main", "app", "linux");
+        data.add_event(EventType::Launch, "debug", "app", "linux-debug");
+        let dir = tempdir().unwrap();
+        let mut options = make_options(dir.path().to_path_buf(), false);
+        let mut profile = options.record_profile.clone();
+        profile.platform_in_launch = false;
+        options.record_profile = Box::leak(Box::new(profile));
+        let (text, _) = render_script_with_mappings(&data, &options).unwrap();
+        assert!(text.contains("let main = launch(\"app\");\n"));
+        assert!(text.contains("let debug = launch(\"app\", \"debug\");\n"));
     }
 
     #[test]

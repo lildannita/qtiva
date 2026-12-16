@@ -1,4 +1,4 @@
-let widgets_app = launch("widgets_app", "macos");
+let widgets_app = launch("widgets_app");
 
 use(widgets_app);
 buttonClick("Push");

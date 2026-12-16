@@ -155,30 +155,20 @@ impl Session {
         // Extract and deeply validate the selected profile
         let profile = extract_profile(&mode, &config, config_dir)?;
 
-        // Parse mappings for each app
+        // Record: every app may get new entries, a missing mapping is an empty one.
+        // Playback: a mapping is read at the first launch of its app (`launch`), so apps
+        // the scripts never launch need no mapping.
         let mut mappings = BTreeMap::new();
-        let is_playback = matches!(mode, LaunchMode::Playback(_));
-        for (app_id, app) in &config.apps {
-            let mapping_path = app.mapping();
-            let mapping_path = if mapping_path.is_relative() {
-                &config_dir.join(mapping_path)
-            } else {
-                mapping_path
-            };
-            let entries = if mapping_path.is_file() {
-                qtiva_mapping::parse_and_validate_mapping(mapping_path)?
-            } else if is_playback {
-                return Err(SessionError::Mapping(MappingError::Io {
-                    path: mapping_path.display().to_string(),
-                    source: std::io::Error::new(
-                        std::io::ErrorKind::NotFound,
-                        format!("mapping file not found: {}", mapping_path.display()),
-                    ),
-                }));
-            } else {
-                Vec::new()
-            };
-            mappings.insert(app_id.clone(), entries);
+        if matches!(mode, LaunchMode::Record(_)) {
+            for (app_id, app) in &config.apps {
+                let mapping_path = resolve_mapping_path(app, config_dir);
+                let entries = if mapping_path.is_file() {
+                    qtiva_mapping::parse_and_validate_mapping(&mapping_path)?
+                } else {
+                    Vec::new()
+                };
+                mappings.insert(app_id.clone(), entries);
+            }
         }
 
         let packs = PackInfo::find_all_packs()?;
@@ -229,6 +219,21 @@ impl Session {
 
         let (profile_key, profile) = self.resolve_profile(app_id, app, hint)?;
         debug!("Resolved profile '{}' for app '{}'", profile_key, app_id);
+
+        if !self.mappings.contains_key(app_id) {
+            let mapping_path = resolve_mapping_path(app, &self.config_dir);
+            if !mapping_path.is_file() {
+                return Err(SessionError::Mapping(MappingError::Io {
+                    path: mapping_path.display().to_string(),
+                    source: std::io::Error::new(
+                        std::io::ErrorKind::NotFound,
+                        format!("mapping file not found: {}", mapping_path.display()),
+                    ),
+                }));
+            }
+            let entries = qtiva_mapping::parse_and_validate_mapping(&mapping_path)?;
+            self.mappings.insert(app_id.into(), entries);
+        }
 
         match &profile.kind {
             ProfileKind::Desktop(desktop) => {
@@ -424,12 +429,7 @@ impl Session {
                 .apps
                 .get(app_id)
                 .expect(format!("can't be here, if app_id ({app_id}) unknown").as_str());
-            let mapping = app.mapping();
-            let mapping_path = if mapping.is_relative() {
-                self.config_dir.join(mapping)
-            } else {
-                mapping.to_path_buf()
-            };
+            let mapping_path = resolve_mapping_path(app, &self.config_dir);
             qtiva_mapping::append_mapping_entries(&mapping_path, entries)?;
             // Now there is no need to update Session mappings
             // self.mappings
@@ -476,6 +476,15 @@ impl Session {
                 })?;
 
         Ok((profile_key, profile))
+    }
+}
+
+fn resolve_mapping_path(app: &ValidatedApp, config_dir: &Path) -> PathBuf {
+    let mapping = app.mapping();
+    if mapping.is_relative() {
+        config_dir.join(mapping)
+    } else {
+        mapping.to_path_buf()
     }
 }
 
@@ -584,6 +593,7 @@ mod tests {
                 text_index_behavior: qtiva_config::TextIndexBehavior::OnlyIndex,
                 generate_cycles: false,
                 cycle_min_count: 3,
+                platform_in_launch: true,
             }),
             unsafe_pack_libs_fallback: false,
             apps: BTreeMap::new(),
@@ -737,6 +747,19 @@ mod tests {
     }
 
     #[test]
+    fn playback_launch_without_mapping_file_fails() {
+        let mut session = make_session(make_playback_profile(None));
+        session
+            .apps
+            .insert("app_a".into(), make_app(&[Platform::host().as_ref()]));
+        let err = session.launch("app_a", None).unwrap_err();
+        assert!(matches!(
+            err,
+            SessionError::Mapping(MappingError::Io { .. })
+        ));
+    }
+
+    #[test]
     fn launch_increments_run_count() {
         let mut session = make_session(make_playback_profile(None));
         session.apps.insert("app_a".into(), make_app(&["linux"]));
@@ -815,6 +838,7 @@ mod tests {
                 text_index_behavior: qtiva_config::TextIndexBehavior::OnlyIndex,
                 generate_cycles: false,
                 cycle_min_count: 3,
+                platform_in_launch: true,
             }),
             unsafe_pack_libs_fallback: false,
             apps,

@@ -19,6 +19,10 @@ pub fn default_text_index_behavior() -> TextIndexBehavior {
 pub fn default_generate_cycles() -> bool {
     false
 }
+/// Default platform_in_launch for record profiles.
+pub fn default_platform_in_launch() -> bool {
+    true
+}
 /// Default cycle min count for record profiles.
 pub fn default_cycle_min_count() -> u32 {
     3

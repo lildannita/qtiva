@@ -544,6 +544,7 @@ fn resolve_record_section(
                 text_index_behavior: raw.text_index_behavior,
                 generate_cycles: raw.generate_cycles,
                 cycle_min_count: raw.cycle_min_count,
+                platform_in_launch: raw.platform_in_launch,
             },
         );
     }
@@ -576,6 +577,7 @@ fn resolve_record_section(
                 text_index_behavior: p.text_index_behavior.unwrap_or(raw.text_index_behavior),
                 generate_cycles: p.generate_cycles.unwrap_or(raw.generate_cycles),
                 cycle_min_count: p.cycle_min_count.unwrap_or(raw.cycle_min_count),
+                platform_in_launch: p.platform_in_launch.unwrap_or(raw.platform_in_launch),
             },
         );
     }
@@ -846,6 +848,7 @@ impl CopyOfMerge for RawRecordProfile {
             text_index_behavior: inherit_opt!(self.text_index_behavior, parent.text_index_behavior),
             generate_cycles: inherit_opt!(self.generate_cycles, parent.generate_cycles),
             cycle_min_count: inherit_opt!(self.cycle_min_count, parent.cycle_min_count),
+            platform_in_launch: inherit_opt!(self.platform_in_launch, parent.platform_in_launch),
         }
     }
 }

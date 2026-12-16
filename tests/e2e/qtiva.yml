@@ -65,6 +65,7 @@ record:
   text_index_behavior: TextIndex
   generate_cycles: true
   cycle_min_count: 3
+  platform_in_launch: false
 
 # Scenarios are chosen by the runner from manifest.toml
 playback:
