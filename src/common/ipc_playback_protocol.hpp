@@ -12,6 +12,7 @@ inline constexpr char kElapsedMs[] = "elapsed_ms";
 inline constexpr char kProperty[] = "property";
 inline constexpr char kResult[] = "result";
 inline constexpr char kChecked[] = "checked";
+inline constexpr char kCheckState[] = "check_state";
 inline constexpr char kText[] = "text";
 inline constexpr char kVariable[] = "variable";
 inline constexpr char kButton[] = "button";

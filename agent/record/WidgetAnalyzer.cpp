@@ -110,6 +110,18 @@ FilterResult qButtonsFilter(const QWidget *widget, const QMouseEvent *event) noe
     const bool incomingChecked = !button->isChecked();
     const auto text = button->text();
 
+    auto *checkBox = qobject_cast<const QCheckBox *>(button);
+    if (rectContains && checkBox != nullptr && checkBox->isTristate()) {
+        // Tristate cycles Unchecked -> PartiallyChecked -> Checked, and the state
+        // has not yet changed at release time
+        const auto next = static_cast<Qt::CheckState>((checkBox->checkState() + 1) % 3);
+        if (event->type() == QEvent::MouseButtonDblClick) {
+            const auto afterNext = static_cast<Qt::CheckState>((next + 1) % 3);
+            return FilterResult(builder::checkButton(button, next, text),
+                                builder::checkButton(button, afterNext, text));
+        }
+        return FilterResult(builder::checkButton(button, next, text));
+    }
     if (rectContains && isCheckable) {
         if (event->type() == QEvent::MouseButtonDblClick) {
             // DblClick on a checkable: emit both toggles to faithfully replay user intent

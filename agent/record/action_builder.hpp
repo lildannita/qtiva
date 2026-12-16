@@ -32,6 +32,8 @@ QJsonObject buttonClick(const QObject *target, const QEvent *event, bool isRelea
 QJsonObject mouseAreaClick(const QObject *target, const QEvent *event,
                            bool isReleaseInside) noexcept;
 QJsonObject checkButton(const QObject *target, bool isChecked, const QString &buttonText) noexcept;
+QJsonObject checkButton(const QObject *target, Qt::CheckState state,
+                        const QString &buttonText) noexcept;
 
 // ---------------------------------------------------------------------------
 // Selection / list-like

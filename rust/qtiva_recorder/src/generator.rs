@@ -87,6 +87,36 @@ impl MouseButtonArg {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CheckStateArg {
+    Unchecked,
+    PartiallyChecked,
+    Checked,
+}
+
+impl CheckStateArg {
+    fn parse(action: &str, value: &str) -> Result<Self, RecordError> {
+        match value {
+            "Unchecked" => Ok(Self::Unchecked),
+            "PartiallyChecked" => Ok(Self::PartiallyChecked),
+            "Checked" => Ok(Self::Checked),
+            _ => Err(RecordError::InvalidEnumValue {
+                action: action.into(),
+                param: "check_state",
+                value: value.into(),
+            }),
+        }
+    }
+
+    fn render(self) -> &'static str {
+        match self {
+            Self::Unchecked => "CheckState.Unchecked",
+            Self::PartiallyChecked => "CheckState.PartiallyChecked",
+            Self::Checked => "CheckState.Checked",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ChangeTypeArg {
     Up,
     DblUp,
@@ -497,11 +527,17 @@ fn render_action(
         }
         "clearSelection" | "closeWindow" | "closeDialog" => true,
         "checkButton" => {
-            args.push(JsArg::Bool(get_required_bool(
-                params,
-                &action.action,
-                "checked",
-            )?));
+            // A tristate check box is recorded with its check state instead of `checked`
+            match get_optional_string(params, &action.action, "check_state")? {
+                Some(state) => args.push(JsArg::EnumExpr(
+                    CheckStateArg::parse(&action.action, &state)?.render(),
+                )),
+                None => args.push(JsArg::Bool(get_required_bool(
+                    params,
+                    &action.action,
+                    "checked",
+                )?)),
+            }
             false
         }
         "selectItem" | "selectTabItem" => {
@@ -1430,6 +1466,23 @@ mod tests {
             "let main = launch(\"app\", \"linux\");\n\nuse(main);\nbuttonClick(\"Login\");\n"
         ));
         assert_eq!(mappings["app"][0].id(), "Login");
+    }
+
+    #[test]
+    fn tristate_check_button_renders_check_state() {
+        let mut data = RecordData::new();
+        data.add_event(EventType::Launch, "main", "app", "linux");
+        data.add_action(
+            "main",
+            "checkButton",
+            "Main/Tristate",
+            r#"{"target_hint":"Tristate","check_state":"PartiallyChecked"}"#,
+        );
+        let dir = tempdir().unwrap();
+        let (text, _) =
+            render_script_with_mappings(&data, &make_options(dir.path().to_path_buf(), false))
+                .unwrap();
+        assert!(text.contains("checkButton(\"Tristate\", CheckState.PartiallyChecked);\n"));
     }
 
     #[test]

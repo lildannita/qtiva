@@ -188,6 +188,29 @@ QJsonObject checkButton(const QObject *target, bool isChecked, const QString &bu
     return action;
 }
 
+QJsonObject checkButton(const QObject *target, Qt::CheckState state,
+                        const QString &buttonText) noexcept
+{
+    auto action = makeShell(QStringLiteral("checkButton"), target);
+    QLatin1String name;
+    switch (state) {
+    case Qt::Unchecked:
+        name = QLatin1String("Unchecked");
+        break;
+    case Qt::PartiallyChecked:
+        name = QLatin1String("PartiallyChecked");
+        break;
+    case Qt::Checked:
+        name = QLatin1String("Checked");
+        break;
+    }
+    setParam(action, QLatin1String("check_state"), QString(name));
+    if (!buttonText.isEmpty()) {
+        markHint(action, buttonText);
+    }
+    return action;
+}
+
 // ---------------------------------------------------------------------------
 // Selection / list-like
 // ---------------------------------------------------------------------------

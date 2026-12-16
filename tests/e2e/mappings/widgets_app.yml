@@ -2,9 +2,37 @@
   path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsPushGroup/buttonsPush"
   description: "Push"
 
+- id: Press_and_release
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsPushGroup/buttonsPressRelease"
+  description: "Press and release"
+
 - id: Toggle
   path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsPushGroup/buttonsToggle"
   description: "Toggle"
+
+- id: Mnemonic
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsPushGroup/buttonsMnemonic"
+  description: "&Mnemonic"
+
+- id: First
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsPushGroup/buttonsWithMenu/buttonsMenu/buttonsMenuFirst"
+  description: "First"
+
+- id: Disabled
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsPushGroup/buttonsDisabled"
+  description: "Disabled"
+
+- id: Tool
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsToolGroup/buttonsTool"
+  description: "Tool"
+
+- id: Tool_toggle
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsToolGroup/buttonsToolToggle"
+  description: "Tool toggle"
+
+- id: Command_link
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsToolGroup/buttonsCommandLink"
+  description: "Command link"
 
 - id: Check_box
   path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsCheckGroup/buttonsCheck"
@@ -14,9 +42,21 @@
   path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsCheckGroup/buttonsTristate"
   description: "Tristate check box"
 
+- id: Option_A
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsRadioGroup/buttonsRadioA"
+  description: "Option A"
+
+- id: Option_B
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsRadioGroup/buttonsRadioB"
+  description: "Option B"
+
 - id: Option_C
   path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsRadioGroup/buttonsRadioC"
   description: "Option C"
 
 - id: obj_mainWindow
   path: "mainWindow"
+
+- id: lastEvent
+  path: "mainWindow/central/eventLogPanel/lastEvent"
+  description: "Last event label of the event log"

@@ -43,7 +43,7 @@ public:
     {
         return ConditionKind::Accessible;
     }
-    bool isReady(QObject *target, ActionOutcome *outcome) const noexcept override;
+    bool isReady(const ActionContext &ctx, ActionOutcome *outcome) const noexcept override;
     ActionOutcome perform(const ActionContext &ctx) noexcept override;
 };
 

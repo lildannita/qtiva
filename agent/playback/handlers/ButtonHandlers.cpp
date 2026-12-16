@@ -1,5 +1,6 @@
 #include "ButtonHandlers.hpp"
 
+#include <QCheckBox>
 #include <QObject>
 #include <QStringLiteral>
 #include <QVariant>
@@ -13,6 +14,15 @@
 namespace {
 // All four button handlers accept the same two button base classes.
 constexpr auto kButtonClasses = { "QAbstractButton", "QQuickAbstractButton" };
+
+// QQuickCheckBox has a checkState property, QCheckBox only the getter
+int readCheckState(const QObject *target) noexcept
+{
+    if (auto *box = qobject_cast<const QCheckBox *>(target)) {
+        return box->checkState();
+    }
+    return target->property("checkState").toInt();
+}
 } // namespace
 
 namespace qtiva::agent::playback::handlers {
@@ -60,8 +70,9 @@ ActionOutcome ButtonPressHandler::perform(const ActionContext &ctx) noexcept
 // CheckButtonHandler
 // ---------------------------------------------------------------------------
 
-bool CheckButtonHandler::isReady(QObject *target, ActionOutcome *outcome) const noexcept
+bool CheckButtonHandler::isReady(const ActionContext &ctx, ActionOutcome *outcome) const noexcept
 {
+    auto *target = ctx.target.has_value() ? ctx.target->get() : nullptr;
     if (!requireClass(target, kButtonClasses, *outcome)) {
         return false;
     }
@@ -74,12 +85,55 @@ bool CheckButtonHandler::isReady(QObject *target, ActionOutcome *outcome) const 
         outcome->diagnostic = QStringLiteral("button is not checkable");
         return false;
     }
+    // QCheckBox and QQuickCheckBox both expose `tristate`
+    if (ctx.params.contains(QLatin1String(qtiva::ipc::playback::key::kCheckState))
+        && !target->property("tristate").toBool()) {
+        outcome->errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
+        outcome->diagnostic = QStringLiteral("check state needs a tristate check box");
+        return false;
+    }
     return true;
 }
 
 ActionOutcome CheckButtonHandler::perform(const ActionContext &ctx) noexcept
 {
     const auto liveTarget = *ctx.target;
+
+    const auto stateParam = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kCheckState));
+    if (!stateParam.isUndefined()) {
+        // Click through the Unchecked -> PartiallyChecked -> Checked cycle, two clicks at most
+        const auto desiredState = stateParam.toInt();
+        for (int clicks = 0;; ++clicks) {
+            int currentState = -1;
+            ActionOutcome readOutcome;
+            ctx.guiBridge->runInGuiThreadSync([liveTarget, &currentState, &readOutcome]() {
+                auto *const target = liveTarget.get();
+                if (target == nullptr) {
+                    readOutcome.setTargetGone();
+                    return;
+                }
+                currentState = readCheckState(target);
+            });
+            if (!readOutcome.ok() || currentState == desiredState) {
+                return readOutcome;
+            }
+            if (clicks == 2) {
+                ActionOutcome outcome;
+                outcome.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
+                outcome.diagnostic
+                    = QStringLiteral("check state is %1 after two clicks, expected %2")
+                          .arg(currentState)
+                          .arg(desiredState);
+                return outcome;
+            }
+            auto clickOutcome
+                = gestures::mouseClick(ctx.guiBridge, *ctx.target, Qt::LeftButton, Qt::NoModifier,
+                                       std::nullopt, ctx.remainingMs());
+            if (!clickOutcome.ok()) {
+                return clickOutcome;
+            }
+        }
+    }
     const auto desired
         = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kChecked)).toBool();
 

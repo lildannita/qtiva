@@ -72,6 +72,13 @@ FilterResult qButtonsFilter(const QQuickItem *item, const QMouseEvent *event) no
     const auto incomingChecked = !utils::fromVariant<bool>(QQmlProperty::read(cur, "checked"));
     const auto text = utils::fromVariant<QString>(QQmlProperty::read(cur, "text"));
 
+    if (rectContains && cls == QuickClass::CheckBox
+        && utils::fromVariant<bool>(QQmlProperty::read(cur, "tristate"))) {
+        // Same cycle as in QCheckBox, the state has not yet changed at release time
+        const auto state = utils::fromVariant<int>(QQmlProperty::read(cur, "checkState"));
+        return FilterResult(
+            builder::checkButton(cur, static_cast<Qt::CheckState>((state + 1) % 3), text));
+    }
     if (rectContains && isCheckable) {
         return FilterResult(builder::checkButton(cur, incomingChecked, text));
     }

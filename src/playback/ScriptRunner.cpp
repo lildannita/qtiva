@@ -96,6 +96,12 @@ void ScriptRunner::registerApi() noexcept
     changeType.setProperty(QStringLiteral("ToMaximum"), int(common::ChangeType::ToMaximum));
     engine_.globalObject().setProperty(QStringLiteral("ChangeType"), changeType);
 
+    auto checkState = engine_.newObject();
+    checkState.setProperty(QStringLiteral("Unchecked"), int(Qt::Unchecked));
+    checkState.setProperty(QStringLiteral("PartiallyChecked"), int(Qt::PartiallyChecked));
+    checkState.setProperty(QStringLiteral("Checked"), int(Qt::Checked));
+    engine_.globalObject().setProperty(QStringLiteral("CheckState"), checkState);
+
     const char *prelude = R"(
         var launch = function(){ return __qtiva.launch.apply(__qtiva, arguments); };
         var use = function(){ return __qtiva.use.apply(__qtiva, arguments); };

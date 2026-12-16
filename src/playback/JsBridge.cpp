@@ -535,11 +535,19 @@ void JsBridge::checkButton(const QJSValue &target, const QJSValue &checked) noex
         = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
         Q_ASSERT(args.size() == 1);
         const auto &checked = args.at(0);
-        if (!argPassed(checked) || !checked.isBool()) {
-            return getApiUsageError();
+        if (argPassed(checked) && checked.isBool()) {
+            out.insert(QLatin1String(ipc::playback::key::kChecked), checked.toBool());
+            return std::nullopt;
         }
-        out.insert(QLatin1String(ipc::playback::key::kChecked), checked.toBool());
-        return std::nullopt;
+        // CheckState.* for tristate check boxes
+        if (argPassed(checked) && checked.isNumber()) {
+            const auto state = checked.toInt();
+            if (checked.toNumber() == state && state >= Qt::Unchecked && state <= Qt::Checked) {
+                out.insert(QLatin1String(ipc::playback::key::kCheckState), state);
+                return std::nullopt;
+            }
+        }
+        return getApiUsageError();
     };
     ActionRunner::run(runner_, spec, target, { checked }, QJSValue(), buildParams, {});
 }
