@@ -1096,6 +1096,10 @@ std::optional<FilterResult> WidgetAnalyzer::handleCloseEvent(QObject *obj,
     if (widget->windowType() == Qt::Popup) {
         return std::nullopt;
     }
+    // A tool tip hides by itself when the mouse leaves its widget
+    if (widget->windowType() == Qt::ToolTip) {
+        return std::nullopt;
+    }
     if (utils::searchSpecificComponent(widget, widgetMetaMap().at(WidgetClass::Dialog))) {
         return FilterResult(builder::closeDialog(widget));
     }

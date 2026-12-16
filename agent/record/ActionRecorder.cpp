@@ -324,6 +324,7 @@ void ActionRecorder::handleMousePress(QObject *receiver, QMouseEvent *event,
     lastPress_.event = event;
     lastPress_.timestampMs = QDateTime::currentMSecsSinceEpoch();
     lastPress_.targetPath = agent::utils::objectPath(receiver);
+    lastPress_.globalPos = agent::utils::mouseGlobalPosF(event);
     lastPress_.receiver = receiver;
     lastRelease_ = {};
 
@@ -363,6 +364,33 @@ void ActionRecorder::handleMouseRelease(QObject *receiver, QMouseEvent *event, T
 {
     if (kind == TargetKind::Neither) {
         return;
+    }
+
+    // A press that opens a popup (a context menu) has its release delivered to the popup,
+    // which grabs the mouse. The person clicked the pressed widget, so the release is
+    // recorded there, at the press point. The left button is left as it is: the menu and
+    // combo box filters handle a release in their popups themselves.
+    std::unique_ptr<QMouseEvent> redirected;
+    if (kind == TargetKind::Widget && event->button() != Qt::LeftButton) {
+        auto *released = qobject_cast<QWidget *>(receiver);
+        auto *pressed = qobject_cast<QWidget *>(lastPress_.receiver.data());
+        if (released != nullptr && pressed != nullptr
+            && released->window()->windowType() == Qt::Popup
+            && pressed->window() != released->window()) {
+            const auto globalPos = lastPress_.globalPos;
+            const auto localPos = QPointF(pressed->mapFromGlobal(globalPos.toPoint()));
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+            redirected = std::make_unique<QMouseEvent>(
+                QEvent::MouseButtonRelease, localPos, localPos, globalPos, event->button(),
+                event->buttons(), event->modifiers(), Qt::MouseEventSynthesizedByApplication);
+#else
+            redirected = std::make_unique<QMouseEvent>(QEvent::MouseButtonRelease, localPos,
+                                                       globalPos, event->button(), event->buttons(),
+                                                       event->modifiers());
+#endif
+            receiver = pressed;
+            event = redirected.get();
+        }
     }
 
     lastRelease_.timestampMs = QDateTime::currentMSecsSinceEpoch();
@@ -413,6 +441,7 @@ void ActionRecorder::handleMouseDblClick(QObject *receiver, QMouseEvent *event,
     lastPress_.event = event;
     lastPress_.timestampMs = QDateTime::currentMSecsSinceEpoch();
     lastPress_.targetPath = agent::utils::objectPath(receiver);
+    lastPress_.globalPos = agent::utils::mouseGlobalPosF(event);
     lastPress_.receiver = receiver;
 
     if (kind == TargetKind::Widget) {

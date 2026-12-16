@@ -2,6 +2,7 @@
 
 #include <QJsonObject>
 #include <QObject>
+#include <QPointF>
 #include <QPointer>
 #include <QTimer>
 
@@ -42,6 +43,7 @@ private:
         const QEvent *event = nullptr;
         qint64 timestampMs = 0;
         QString targetPath;
+        QPointF globalPos;
         // For a release that reaches no item, see deferWindowRelease()
         QPointer<QObject> receiver;
     };
