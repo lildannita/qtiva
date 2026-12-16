@@ -6,6 +6,7 @@
 #include <QColumnView>
 #include <QComboBox>
 #include <QDate>
+#include <QDateEdit>
 #include <QFormLayout>
 #include <QListView>
 #include <QListWidget>
@@ -45,6 +46,21 @@ public:
                       const QModelIndex &index) const override
     {
         model->setData(index, static_cast<QComboBox *>(editor)->currentText(), Qt::EditRole);
+    }
+};
+
+// The default date editor takes the system locale, not the one of its parents
+class DateDelegate : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    QWidget *createEditor(QWidget *parent, const QStyleOptionViewItem &,
+                          const QModelIndex &) const override
+    {
+        auto *edit = new QDateEdit(parent);
+        edit->setLocale(QLocale::c());
+        edit->setDisplayFormat(QStringLiteral("yyyy-MM-dd"));
+        return edit;
     }
 };
 
@@ -174,6 +190,7 @@ ItemViewsArea::ItemViewsArea(EventLog *log, QWidget *parent)
         }
         auto *table = areas::makeNamed<QTableView>("viewsTableView", group);
         table->setModel(tableModel);
+        table->setItemDelegateForColumn(2, new DateDelegate(table));
         table->setItemDelegateForColumn(3, new ComboDelegate(table));
         table->setFixedHeight(kViewHeight);
         logView(table, log);

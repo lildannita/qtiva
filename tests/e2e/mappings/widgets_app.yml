@@ -168,3 +168,36 @@
 - id: Word_wrap
   path: "mainWindow/menuBar/menusFileMenu/menusWordWrap"
   description: "&Word wrap"
+
+- id: obj_viewsListWidget
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/itemViewsAreaScroll/qt_scrollarea_viewport/itemViewsArea/viewsWidgetsGroup/viewsListWidget"
+
+- id: obj_viewsTableWidget
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/itemViewsAreaScroll/qt_scrollarea_viewport/itemViewsArea/viewsWidgetsGroup/viewsTableWidget"
+
+- id: obj_viewsTreeWidget
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/itemViewsAreaScroll/qt_scrollarea_viewport/itemViewsArea/viewsWidgetsGroup/viewsTreeWidget"
+
+- id: obj_viewsTableView
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/itemViewsAreaScroll/qt_scrollarea_viewport/itemViewsArea/viewsModelGroup/viewsTableView"
+
+- id: obj_QComboBox
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/itemViewsAreaScroll/qt_scrollarea_viewport/itemViewsArea/viewsModelGroup/viewsTableView/qt_scrollarea_viewport/QComboBox"
+
+- id: obj_viewsListView
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/itemViewsAreaScroll/qt_scrollarea_viewport/itemViewsArea/viewsModelGroup/viewsListView"
+
+- id: obj_viewsTreeView
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/itemViewsAreaScroll/qt_scrollarea_viewport/itemViewsArea/viewsModelGroup/viewsTreeView"
+
+- id: obj_QListView
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/itemViewsAreaScroll/qt_scrollarea_viewport/itemViewsArea/viewsModelGroup/viewsColumnView/qt_scrollarea_viewport/QListView"
+
+- id: obj_QListView_1
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/itemViewsAreaScroll/qt_scrollarea_viewport/itemViewsArea/viewsModelGroup/viewsColumnView/qt_scrollarea_viewport/QListView_1"
+
+- id: obj_QListView_2
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/itemViewsAreaScroll/qt_scrollarea_viewport/itemViewsArea/viewsModelGroup/viewsColumnView/qt_scrollarea_viewport/QListView_2"
+
+- id: obj_viewsSelectionTable
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/itemViewsAreaScroll/qt_scrollarea_viewport/itemViewsArea/viewsSelectionGroup/viewsSelectionTable"

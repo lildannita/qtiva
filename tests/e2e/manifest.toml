@@ -29,3 +29,6 @@ script = "widgets/values.js"
 
 [[tests]]
 script = "widgets/menus.js"
+
+[[tests]]
+script = "widgets/item_views.js"
