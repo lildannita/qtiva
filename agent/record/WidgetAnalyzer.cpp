@@ -403,8 +403,16 @@ QJsonObject qItemViewClickInner(const QAbstractItemView *view, const QMouseEvent
     }
     const auto currentIndex = view->currentIndex();
     const auto selectedIndexes = selectionModel->selectedIndexes();
-    const auto selectedIndex
-        = selectedIndexes.size() == 1 ? selectedIndexes.first() : QModelIndex{};
+    auto selectedIndex = selectedIndexes.size() == 1 ? selectedIndexes.first() : QModelIndex{};
+    // A view that selects whole rows selects every cell of the clicked row
+    if (view->selectionBehavior() == QAbstractItemView::SelectRows) {
+        const auto selectedRows = selectionModel->selectedRows();
+        if (selectedRows.size() == 1 && currentIndex.isValid()
+            && selectedRows.first().row() == currentIndex.row()
+            && selectedRows.first().parent() == currentIndex.parent()) {
+            selectedIndex = currentIndex;
+        }
+    }
     const auto clickedIndex = view->indexAt(mouseLocalPos(event));
 
     const auto noSelection = view->selectionMode() == QAbstractItemView::NoSelection;

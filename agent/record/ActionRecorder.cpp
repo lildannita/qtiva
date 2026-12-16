@@ -1,6 +1,7 @@
 #include "ActionRecorder.hpp"
 
 #include <QAbstractItemView>
+#include <QAbstractScrollArea>
 #include <QAbstractSlider>
 #include <QAbstractSpinBox>
 #include <QAction>
@@ -81,6 +82,11 @@ bool wheelTargetShouldBeIgnored(QObject *receiver) noexcept
 {
     if (receiver == nullptr) {
         return true;
+    }
+    // A scroll area gets the wheel in its viewport
+    if (auto *area = qobject_cast<QAbstractScrollArea *>(receiver->parent());
+        area != nullptr && area->viewport() == receiver) {
+        receiver = area;
     }
 
     // TODO: currently, we handle events for the elements listed below only via
