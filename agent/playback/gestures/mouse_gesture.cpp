@@ -36,6 +36,10 @@ void runMouseOperation(const MouseOperation op, QObject *object, Qt::MouseButton
     switch (op) {
     case MouseOperation::Click:
         if (target.isWidgetValid()) {
+            // TODO: a right click opens no context menu. QTest gives the events to the
+            // widget itself, while QContextMenuEvent is made by the window layer of Qt
+            // (QWidgetWindow) from a real press. Send the events through the QWindow, as
+            // for Quick, or send the QContextMenuEvent after the click.
             // delay=-1 uses QTest's default which is appropriately short
             QTest::mouseClick(target.widget.data(), button, modifiers, target.localPos, -1);
             return;

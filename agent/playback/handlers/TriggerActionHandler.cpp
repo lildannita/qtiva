@@ -74,6 +74,11 @@ ActionOutcome TriggerActionHandler::perform(const ActionContext &ctx) noexcept
             }
             // TODO: open the menus and click the item, as a person does.
             // The menus that hold the action get its triggered() either way.
+            // An action of a menu that is already open (QApplication::activePopupWidget(),
+            // a context menu after a right click) must be clicked at
+            // QMenu::actionGeometry() too: trigger() leaves that menu open, and the next
+            // click of the script only closes it. Not done yet: on playback a right click
+            // opens no context menu (see the TODO in gestures/mouse_gesture.cpp).
             action->trigger();
             // The application may check it back in a slot
             if (checked.has_value() && action->isChecked() != *checked) {
