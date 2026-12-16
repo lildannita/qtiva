@@ -20,3 +20,6 @@ qt = ["5.15", "6.5", "6.8"]
 
 [[tests]]
 script = "widgets/buttons.js"
+
+[[tests]]
+script = "widgets/text.js"

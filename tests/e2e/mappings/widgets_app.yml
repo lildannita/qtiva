@@ -60,3 +60,48 @@
 - id: lastEvent
   path: "mainWindow/central/eventLogPanel/lastEvent"
   description: "Last event label of the event log"
+
+- id: obj_qt_tabwidget_tabbar
+  path: "mainWindow/central/areas/qt_tabwidget_tabbar"
+
+- id: obj_textLine
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/textAreaScroll/qt_scrollarea_viewport/textArea/textLineGroup/textLine"
+
+- id: obj_textPassword
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/textAreaScroll/qt_scrollarea_viewport/textArea/textLineGroup/textPassword"
+
+- id: obj_textMask
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/textAreaScroll/qt_scrollarea_viewport/textArea/textLineGroup/textMask"
+
+- id: obj_textValidated
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/textAreaScroll/qt_scrollarea_viewport/textArea/textLineGroup/textValidated"
+
+- id: obj_textKeys
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/textAreaScroll/qt_scrollarea_viewport/textArea/textLineGroup/textKeys"
+
+- id: obj_textRich
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/textAreaScroll/qt_scrollarea_viewport/textArea/textMultiGroup/textRich"
+
+- id: obj_textPlain
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/textAreaScroll/qt_scrollarea_viewport/textArea/textMultiGroup/textPlain"
+
+- id: obj_textSpin
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/textAreaScroll/qt_scrollarea_viewport/textArea/textNumbersGroup/textSpin"
+
+- id: obj_textDoubleSpin
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/textAreaScroll/qt_scrollarea_viewport/textArea/textNumbersGroup/textDoubleSpin"
+
+- id: obj_textDate
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/textAreaScroll/qt_scrollarea_viewport/textArea/textNumbersGroup/textDate"
+
+- id: obj_textTime
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/textAreaScroll/qt_scrollarea_viewport/textArea/textNumbersGroup/textTime"
+
+- id: obj_textDateTime
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/textAreaScroll/qt_scrollarea_viewport/textArea/textNumbersGroup/textDateTime"
+
+- id: obj_textKeySequence
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/textAreaScroll/qt_scrollarea_viewport/textArea/textOtherGroup/textKeySequence"
+
+- id: obj_textCombo
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/textAreaScroll/qt_scrollarea_viewport/textArea/textOtherGroup/textCombo"
