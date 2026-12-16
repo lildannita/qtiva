@@ -271,3 +271,41 @@
 
 - id: obj_QScrollBar
   path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/mouseAreaScroll/qt_scrollarea_viewport/mouseArea/mouseScrollGroup/mouseScroll/qt_scrollarea_vcontainer/QScrollBar"
+
+- id: Same_1
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/pathsAreaScroll/qt_scrollarea_viewport/pathsArea/QGroupBox/QPushButton"
+  description: "Same 1"
+
+- id: Same_2
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/pathsAreaScroll/qt_scrollarea_viewport/pathsArea/QGroupBox/QPushButton_1"
+  description: "Same 2"
+
+- id: Same_3
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/pathsAreaScroll/qt_scrollarea_viewport/pathsArea/QGroupBox/QPushButton_2"
+  description: "Same 3"
+
+- id: obj_QLineEdit
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/pathsAreaScroll/qt_scrollarea_viewport/pathsArea/QGroupBox/QLineEdit"
+
+- id: obj_QLineEdit_1
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/pathsAreaScroll/qt_scrollarea_viewport/pathsArea/QGroupBox/QLineEdit_1"
+
+- id: Unnamed_check
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/pathsAreaScroll/qt_scrollarea_viewport/pathsArea/QGroupBox/QCheckBox"
+  description: "Unnamed check"
+
+- id: Nested
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/pathsAreaScroll/qt_scrollarea_viewport/pathsArea/QGroupBox_1/QWidget/QWidget/QFrame/QPushButton"
+  description: "Nested"
+
+- id: Remove_first_item
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/pathsAreaScroll/qt_scrollarea_viewport/pathsArea/QGroupBox_2/QPushButton_1"
+  description: "Remove first item"
+
+- id: Item_2
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/pathsAreaScroll/qt_scrollarea_viewport/pathsArea/QGroupBox_2/QWidget/QPushButton"
+  description: "Item 2"
+
+- id: Add_item
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/pathsAreaScroll/qt_scrollarea_viewport/pathsArea/QGroupBox_2/QPushButton"
+  description: "Add item"
