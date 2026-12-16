@@ -7,6 +7,9 @@
 
 int main(int argc, char *argv[])
 {
+    // Native dialogs (a QMessageBox on macOS) are drawn by the system: qtiva sees no input in
+    // them and cannot click them yet
+    QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication app(argc, argv);
 
     QCommandLineParser parser;
