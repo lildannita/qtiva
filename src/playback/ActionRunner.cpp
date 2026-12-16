@@ -202,6 +202,10 @@ namespace {
         case Command::ClearSelection:
         case Command::SetDelayProgress:
         case Command::TypeText:
+        case Command::ButtonHold:
+        case Command::MouseAreaHold:
+        case Command::MouseHold:
+        case Command::TouchHold:
             return true;
         case Command::Unknown:
             Q_ASSERT_X(false, "isAppAction", "a call spec with the Unknown command");
@@ -301,6 +305,8 @@ QJSValue ActionRunner::run(ScriptRunner &runner, const CallSpec &spec, const QJS
     // (4) IPC round-trip + result shaping
     QJSValue result(QJSValue::UndefinedValue);
     if (!error.has_value()) {
+        // A hold is part of the action: the timeout is left for finding the target
+        timeoutMs += params.value(QLatin1String(ipc::playback::key::kHoldMs)).toInt(0);
         auto requestRes = runner.sendPlaybackRequest(resolvedTarget, spec.command,
                                                      std::move(params), timeoutMs);
         const auto reply = requestRes.first;

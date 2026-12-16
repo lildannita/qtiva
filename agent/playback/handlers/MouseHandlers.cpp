@@ -53,6 +53,18 @@ ActionOutcome MouseDblClickHandler::perform(const ActionContext &ctx) noexcept
 }
 
 // ---------------------------------------------------------------------------
+// MouseHoldHandler
+// ---------------------------------------------------------------------------
+ActionOutcome MouseHoldHandler::perform(const ActionContext &ctx) noexcept
+{
+    const auto p = readMouseParams(ctx.params);
+    return gestures::mouseHold(
+        ctx.guiBridge, *ctx.target, p.button, Qt::NoModifier, p.pos,
+        ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kHoldMs)).toInt(),
+        ctx.remainingMs());
+}
+
+// ---------------------------------------------------------------------------
 // WheelEventHandler
 // ---------------------------------------------------------------------------
 ActionOutcome WheelEventHandler::perform(const ActionContext &ctx) noexcept

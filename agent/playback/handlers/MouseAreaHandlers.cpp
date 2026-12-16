@@ -1,8 +1,10 @@
 #include "MouseAreaHandlers.hpp"
 
+#include <QLatin1String>
 #include <QObject>
 
 #include "class_check.hpp"
+#include "common/ipc_playback_protocol.hpp"
 #include "playback/gestures/mouse_gesture.hpp"
 
 namespace {
@@ -47,5 +49,20 @@ ActionOutcome MouseAreaPressHandler::perform(const ActionContext &ctx) noexcept
 {
     return gestures::mousePressReleaseOutside(ctx.guiBridge, *ctx.target, Qt::LeftButton,
                                               ctx.modifiers(), std::nullopt, ctx.remainingMs());
+}
+
+// ---------------------------------------------------------------------------
+// MouseAreaHoldHandler
+// ---------------------------------------------------------------------------
+bool MouseAreaHoldHandler::isReady(QObject *target, ActionOutcome *outcome) const noexcept
+{
+    return requireClass(target, kMouseAreaClasses, *outcome);
+}
+ActionOutcome MouseAreaHoldHandler::perform(const ActionContext &ctx) noexcept
+{
+    return gestures::mouseHold(
+        ctx.guiBridge, *ctx.target, Qt::LeftButton, Qt::NoModifier, std::nullopt,
+        ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kHoldMs)).toInt(),
+        ctx.remainingMs());
 }
 } // namespace qtiva::agent::playback::handlers

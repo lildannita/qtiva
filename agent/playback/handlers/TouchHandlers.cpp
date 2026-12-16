@@ -40,4 +40,16 @@ ActionOutcome TouchDblClickHandler::perform(const ActionContext &ctx) noexcept
     const auto pos = readTouchPos(ctx.params);
     return gestures::touchDblClick(ctx.guiBridge, *ctx.target, pos, ctx.remainingMs());
 }
+
+// ---------------------------------------------------------------------------
+// TouchHoldHandler
+// ---------------------------------------------------------------------------
+ActionOutcome TouchHoldHandler::perform(const ActionContext &ctx) noexcept
+{
+    const auto pos = readTouchPos(ctx.params);
+    return gestures::touchHold(
+        ctx.guiBridge, *ctx.target, pos,
+        ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kHoldMs)).toInt(),
+        ctx.remainingMs());
+}
 } // namespace qtiva::agent::playback::handlers

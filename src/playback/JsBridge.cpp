@@ -110,6 +110,55 @@ namespace {
         return std::nullopt;
     }
 
+    // The hold of a press in milliseconds, the last argument of the hold actions
+    JsOptError insertHoldMs(const QJSValue &holdMs, QJsonObject &out) noexcept
+    {
+        if (!argPassed(holdMs) || !holdMs.isNumber() || holdMs.toInt() < 1
+            || holdMs.toNumber() != holdMs.toInt()) {
+            return getApiUsageError();
+        }
+        out.insert(QLatin1String(ipc::playback::key::kHoldMs), holdMs.toInt());
+        return std::nullopt;
+    }
+
+    JsOptError buildHoldParams(const QJSValueList &args, QJsonObject &out) noexcept
+    {
+        Q_ASSERT(args.size() == 1);
+        return insertHoldMs(args.at(0), out);
+    }
+
+    JsOptError buildMouseHoldParams(const QJSValueList &args, QJsonObject &out) noexcept
+    {
+        Q_ASSERT(args.size() == 4);
+        const auto &x = args.at(1);
+        const auto &y = args.at(2);
+        if (!argPassed(args.at(0)) || !argPassed(x) || !argPassed(y) || !x.isNumber()
+            || !y.isNumber()) {
+            return getApiUsageError();
+        }
+        auto unwrapRes = unwrapMouseButton(args.at(0));
+        if (unwrapRes.second.has_value()) {
+            return unwrapRes.second;
+        }
+        out.insert(QLatin1String(ipc::playback::key::kButton), unwrapRes.first);
+        out.insert(QLatin1String(ipc::playback::key::kX), x.toInt());
+        out.insert(QLatin1String(ipc::playback::key::kY), y.toInt());
+        return insertHoldMs(args.at(3), out);
+    }
+
+    JsOptError buildTouchHoldParams(const QJSValueList &args, QJsonObject &out) noexcept
+    {
+        Q_ASSERT(args.size() == 3);
+        const auto &x = args.at(0);
+        const auto &y = args.at(1);
+        if (!argPassed(x) || !argPassed(y) || !x.isNumber() || !y.isNumber()) {
+            return getApiUsageError();
+        }
+        out.insert(QLatin1String(ipc::playback::key::kX), x.toInt());
+        out.insert(QLatin1String(ipc::playback::key::kY), y.toInt());
+        return insertHoldMs(args.at(2), out);
+    }
+
     JsOptError buildSelectByIndexOrText(const QJSValueList &args, QJsonObject &out) noexcept
     {
         // Shared params builder for selectItem / selectTabItem / undoCommand. Accepts:
@@ -523,6 +572,18 @@ void JsBridge::buttonPress(const QJSValue &target, const QJSValue &modifiers) no
     ActionRunner::run(runner_, spec, target, { modifiers }, QJSValue(), buildParams, {});
 }
 
+void JsBridge::buttonHold(const QJSValue &target, const QJSValue &holdMs) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::ButtonHold,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams = &buildHoldParams;
+    ActionRunner::run(runner_, spec, target, { holdMs }, QJSValue(), buildParams, {});
+}
+
 void JsBridge::checkButton(const QJSValue &target, const QJSValue &checked) noexcept
 {
     static const CallSpec spec{
@@ -614,6 +675,44 @@ void JsBridge::mouseAreaPress(const QJSValue &target, const QJSValue &modifiers)
     };
     static const ParamsBuilder buildParams = &buildModifiersParams;
     ActionRunner::run(runner_, spec, target, { modifiers }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::mouseAreaHold(const QJSValue &target, const QJSValue &holdMs) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::MouseAreaHold,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams = &buildHoldParams;
+    ActionRunner::run(runner_, spec, target, { holdMs }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::mouseHold(const QJSValue &target, const QJSValue &button, const QJSValue &x,
+                         const QJSValue &y, const QJSValue &holdMs) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::MouseHold,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams = &buildMouseHoldParams;
+    ActionRunner::run(runner_, spec, target, { button, x, y, holdMs }, QJSValue(), buildParams, {});
+}
+
+void JsBridge::touchHold(const QJSValue &target, const QJSValue &x, const QJSValue &y,
+                         const QJSValue &holdMs) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::TouchHold,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams = &buildTouchHoldParams;
+    ActionRunner::run(runner_, spec, target, { x, y, holdMs }, QJSValue(), buildParams, {});
 }
 
 void JsBridge::touchClick(const QJSValue &target, const QJSValue &x, const QJSValue &y) noexcept

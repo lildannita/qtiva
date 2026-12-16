@@ -1,5 +1,6 @@
 #include "touch_gesture.hpp"
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QStyleHints>
 #include <QThread>
@@ -28,8 +29,14 @@ int doubleTapGapMs() noexcept
     return std::max(100, interval / 2);
 }
 
-void runSingleTapOperation(QObject *object, std::optional<QPoint> localPos,
-                           ActionOutcome &inner) noexcept
+enum class TouchOperation {
+    Tap,
+    Press,
+    Release,
+};
+
+void runTouchOperation(TouchOperation op, QObject *object, std::optional<QPoint> localPos,
+                       ActionOutcome &inner) noexcept
 {
     using namespace qtiva::ipc::playback;
     auto resolution = gestures::resolveGestureTarget(object, localPos);
@@ -52,12 +59,25 @@ void runSingleTapOperation(QObject *object, std::optional<QPoint> localPos,
         return;
     }
 
-    // QTouchEventSequence auto-commits on destruction; the two temporaries
-    // below send press and release as separate events
-    QTest::touchEvent(projection.window, device)
-        .press(kTouchPointId, projection.pos, projection.window);
-    QTest::touchEvent(projection.window, device)
-        .release(kTouchPointId, projection.pos, projection.window);
+    // QTouchEventSequence auto-commits on destruction: each temporary below
+    // sends its own event
+    switch (op) {
+    case TouchOperation::Tap:
+        QTest::touchEvent(projection.window, device)
+            .press(kTouchPointId, projection.pos, projection.window);
+        QTest::touchEvent(projection.window, device)
+            .release(kTouchPointId, projection.pos, projection.window);
+        return;
+    case TouchOperation::Press:
+        QTest::touchEvent(projection.window, device)
+            .press(kTouchPointId, projection.pos, projection.window);
+        return;
+    case TouchOperation::Release:
+        QTest::touchEvent(projection.window, device)
+            .release(kTouchPointId, projection.pos, projection.window);
+        return;
+    }
+    Q_UNREACHABLE();
 }
 } // namespace
 
@@ -66,7 +86,27 @@ ActionOutcome touchClick(GuiBridge *bridge, const LiveTarget &object,
                          std::optional<QPoint> localPos, int timeoutMs) noexcept
 {
     return ActionOutcome::dispatch(bridge, timeoutMs, [object, localPos](ActionOutcome &inner) {
-        runSingleTapOperation(object.get(), localPos, inner);
+        runTouchOperation(TouchOperation::Tap, object.get(), localPos, inner);
+    });
+}
+
+ActionOutcome touchHold(GuiBridge *bridge, const LiveTarget &object, std::optional<QPoint> localPos,
+                        int holdMs, int timeoutMs) noexcept
+{
+    QElapsedTimer timer;
+    timer.start();
+    auto outcome
+        = ActionOutcome::dispatch(bridge, timeoutMs, [object, localPos](ActionOutcome &inner) {
+              runTouchOperation(TouchOperation::Press, object.get(), localPos, inner);
+          });
+    if (!outcome.ok()) {
+        return outcome;
+    }
+    // The playback thread waits, the application runs its long-press timers meanwhile
+    QThread::msleep(static_cast<unsigned long>(holdMs));
+    const auto leftMs = std::max(1, timeoutMs - static_cast<int>(timer.elapsed()));
+    return ActionOutcome::dispatch(bridge, leftMs, [object, localPos](ActionOutcome &inner) {
+        runTouchOperation(TouchOperation::Release, object.get(), localPos, inner);
     });
 }
 
@@ -74,7 +114,7 @@ ActionOutcome touchDblClick(GuiBridge *bridge, const LiveTarget &object,
                             std::optional<QPoint> localPos, int timeoutMs) noexcept
 {
     return ActionOutcome::dispatch(bridge, timeoutMs, [object, localPos](ActionOutcome &inner) {
-        runSingleTapOperation(object.get(), localPos, inner);
+        runTouchOperation(TouchOperation::Tap, object.get(), localPos, inner);
         if (!inner.ok()) {
             return;
         }
@@ -86,7 +126,7 @@ ActionOutcome touchDblClick(GuiBridge *bridge, const LiveTarget &object,
         // playback thread is already committed to this call, so pausing
         // the GUI briefly is acceptable. But this logic requires recheck.
         QThread::msleep(static_cast<unsigned long>(doubleTapGapMs()));
-        runSingleTapOperation(object.get(), localPos, inner);
+        runTouchOperation(TouchOperation::Tap, object.get(), localPos, inner);
     });
 }
 } // namespace qtiva::agent::playback::gestures

@@ -67,6 +67,21 @@ ActionOutcome ButtonPressHandler::perform(const ActionContext &ctx) noexcept
 }
 
 // ---------------------------------------------------------------------------
+// ButtonHoldHandler
+// ---------------------------------------------------------------------------
+bool ButtonHoldHandler::isReady(QObject *target, ActionOutcome *outcome) const noexcept
+{
+    return requireClass(target, kButtonClasses, *outcome);
+}
+ActionOutcome ButtonHoldHandler::perform(const ActionContext &ctx) noexcept
+{
+    return gestures::mouseHold(
+        ctx.guiBridge, *ctx.target, Qt::LeftButton, Qt::NoModifier, std::nullopt,
+        ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kHoldMs)).toInt(),
+        ctx.remainingMs());
+}
+
+// ---------------------------------------------------------------------------
 // CheckButtonHandler
 // ---------------------------------------------------------------------------
 

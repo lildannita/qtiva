@@ -525,6 +525,33 @@ fn render_action(
             push_modifiers_arg(&mut args, params, &action.action)?;
             true
         }
+        "buttonHold" | "mouseAreaHold" => {
+            args.push(JsArg::Number(
+                get_required_number(params, &action.action, "hold_ms")?.clone(),
+            ));
+            true
+        }
+        "mouseHold" => {
+            let button = MouseButtonArg::parse(
+                &action.action,
+                &get_required_string(params, &action.action, "button")?,
+            )?;
+            args.push(JsArg::EnumExpr(button.render()));
+            for key in ["x", "y", "hold_ms"] {
+                args.push(JsArg::Number(
+                    get_required_number(params, &action.action, key)?.clone(),
+                ));
+            }
+            true
+        }
+        "touchHold" => {
+            for key in ["x", "y", "hold_ms"] {
+                args.push(JsArg::Number(
+                    get_required_number(params, &action.action, key)?.clone(),
+                ));
+            }
+            true
+        }
         "clearSelection" | "closeWindow" | "closeDialog" => true,
         "checkButton" => {
             // A tristate check box is recorded with its check state instead of `checked`
@@ -1547,6 +1574,39 @@ mod tests {
             .contains("mouseClick(\"Canvas\", MouseButton.LeftButton, 10, 20, \"Ctrl+Shift\");"));
         assert!(text.contains("wheelEvent(\"Canvas\", 0, 0, 0, -120, \"Ctrl\");"));
         assert!(text.contains("buttonClick(\"Login\", \"Shift\");"));
+    }
+
+    #[test]
+    fn holds_render_the_hold_as_last_argument() {
+        let mut data = RecordData::new();
+        data.add_event(EventType::Launch, "main", "app", "linux");
+        data.add_action(
+            "main",
+            "buttonHold",
+            "Main/Button",
+            r#"{"target_hint":"Login","hold_ms":1000,"modifiers":"Shift"}"#,
+        );
+        data.add_action("main", "mouseAreaHold", "Main/Area", r#"{"hold_ms":900}"#);
+        data.add_action(
+            "main",
+            "mouseHold",
+            "Main/Canvas",
+            r#"{"target_hint":"Canvas","button":"LeftButton","x":10,"y":20,"hold_ms":1200}"#,
+        );
+        data.add_action(
+            "main",
+            "touchHold",
+            "Main/Canvas",
+            r#"{"target_hint":"Canvas","x":30,"y":40,"hold_ms":800}"#,
+        );
+        let dir = tempdir().unwrap();
+        let (text, _) =
+            render_script_with_mappings(&data, &make_options(dir.path().to_path_buf(), false))
+                .unwrap();
+        assert!(text.contains("buttonHold(\"Login\", 1000);"));
+        assert!(text.contains(", 900);"));
+        assert!(text.contains("mouseHold(\"Canvas\", MouseButton.LeftButton, 10, 20, 1200);"));
+        assert!(text.contains("touchHold(\"Canvas\", 30, 40, 800);"));
     }
 
     #[test]

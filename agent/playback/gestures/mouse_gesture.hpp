@@ -40,6 +40,10 @@ ActionOutcome mouseDblClick(GuiBridge *bridge, const LiveTarget &object, Qt::Mou
 ActionOutcome mousePressReleaseOutside(GuiBridge *bridge, const LiveTarget &object,
                                        Qt::MouseButton button, Qt::KeyboardModifiers modifiers,
                                        std::optional<QPoint> localPos, int timeoutMs) noexcept;
+// Press on target, hold for `holdMs`, release on it: press-and-hold. `timeoutMs` covers the hold.
+ActionOutcome mouseHold(GuiBridge *bridge, const LiveTarget &object, Qt::MouseButton button,
+                        Qt::KeyboardModifiers modifiers, std::optional<QPoint> localPos, int holdMs,
+                        int timeoutMs) noexcept;
 
 /// GUI thread only: the click of mouseClick() / mouseDblClick() made right
 /// away, for a handler that finds the point to click in the same GUI step.

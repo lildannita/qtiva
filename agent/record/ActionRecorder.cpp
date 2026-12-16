@@ -7,6 +7,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QGuiApplication>
+#include <QHash>
 #include <QDateTime>
 #include <QEvent>
 #include <QFocusEvent>
@@ -16,6 +17,7 @@
 #include <QQuickWindow>
 #include <QScrollArea>
 #include <QShortcutEvent>
+#include <QStyleHints>
 #include <QStyle>
 #include <QStyleOptionTabBarBase>
 #include <QTabBar>
@@ -32,6 +34,8 @@
 #include "RecordTypes.hpp"
 #include "WheelAggregator.hpp"
 #include "WidgetAnalyzer.hpp"
+#include "common/ipc_playback_protocol.hpp"
+#include "common/ipc_protocol.hpp"
 #include "utils/object_path.hpp"
 #include "utils/qt_compat.hpp"
 #include "utils/table_view_cells.hpp"
@@ -216,6 +220,43 @@ bool ActionRecorder::isContinuousPressRelease() const noexcept
            && (lastRelease_.timestampMs - lastPress_.timestampMs) > kPressReleaseHoldMs;
 }
 
+void ActionRecorder::markHold(std::optional<FilterResult> &result) const noexcept
+{
+    if (!result.has_value() || lastPress_.event == nullptr) {
+        return;
+    }
+    const auto heldMs = lastRelease_.timestampMs - lastPress_.timestampMs;
+    if (heldMs < QGuiApplication::styleHints()->mousePressAndHoldInterval()) {
+        return;
+    }
+    // A click released where it was pressed. A press released elsewhere (buttonPress) or
+    // an action of its own (checkButton, delegateClick) is left as it is.
+    using qtiva::ipc::playback::Command;
+    const auto name = [](Command command) {
+        return QString::fromLatin1(qtiva::ipc::playback::commandName(command));
+    };
+    static const QHash<QString, QString> kHolds = {
+        { name(Command::ButtonClick), name(Command::ButtonHold) },
+        { name(Command::MouseAreaClick), name(Command::MouseAreaHold) },
+        { name(Command::MouseClick), name(Command::MouseHold) },
+        { name(Command::TouchClick), name(Command::TouchHold) },
+    };
+    const auto actionKey = QLatin1String(qtiva::ipc::key::kAction);
+    const auto paramsKey = QLatin1String(qtiva::ipc::key::kParams);
+    for (auto &action : result->actions) {
+        const auto hold = kHolds.constFind(action.value(actionKey).toString());
+        if (hold == kHolds.cend()) {
+            continue;
+        }
+        action.insert(actionKey, *hold);
+        auto params = action.value(paramsKey).toObject();
+        // Rounded: a person does not hold for an exact number of milliseconds
+        params.insert(QLatin1String(qtiva::ipc::playback::key::kHoldMs),
+                      static_cast<int>((heldMs + 50) / 100 * 100));
+        action.insert(paramsKey, params);
+    }
+}
+
 void ActionRecorder::emitAction(const QJsonObject &action) noexcept
 {
     Q_ASSERT(!action.isEmpty());
@@ -268,6 +309,10 @@ void ActionRecorder::handleEvent(QObject *watched, QEvent *event) noexcept
     }
 
     const auto kind = classify(watched);
+    // TODO: a QtQuick pointer handler (a TapHandler) gets its event from its item without a
+    // QEvent, so the recorder sees only the item that let the event pass: QQuickOverlay or
+    // the Flickable of a ScrollView. The click is then recorded on that item at window
+    // coordinates. Record it on the item that holds the handler under the point.
     switch (type) {
     case QEvent::MouseButtonPress:
         handleMousePress(watched, static_cast<QMouseEvent *>(event), kind);
@@ -412,6 +457,7 @@ void ActionRecorder::handleMouseRelease(QObject *receiver, QMouseEvent *event, T
             result = quickAnalyzer_->handleMouseEvent(receiver, event, isContinuousPressRelease(),
                                                       lastRelease_.targetPath, sourceIsTouch);
         }
+        markHold(result);
         delayedResult_ = std::move(result);
     }
     else {
@@ -547,6 +593,9 @@ void ActionRecorder::forwardMouseForAnalyzer(QObject *receiver, QEvent *event, T
     else if (kind == TargetKind::Quick) {
         result = quickAnalyzer_->handleMouseEvent(receiver, event, isContinuous, targetPath,
                                                   sourceIsTouch);
+    }
+    if (event->type() == QEvent::MouseButtonRelease) {
+        markHold(result);
     }
     if (result.has_value() && !result->isEmpty()) {
         emitFilterResult(*result);

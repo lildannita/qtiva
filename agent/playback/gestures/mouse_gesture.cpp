@@ -1,9 +1,13 @@
 #include "mouse_gesture.hpp"
 
+#include <QElapsedTimer>
 #include <QObject>
+#include <QThread>
 #include <QWidget>
 #include <QWindow>
 #include <QtTest/QTest>
+
+#include <algorithm>
 
 #include "gesture_target.hpp"
 #include "common/ipc_playback_protocol.hpp"
@@ -13,6 +17,8 @@ enum class MouseOperation {
     Click,
     DblClick,
     CancelledClick,
+    Press,
+    Release,
 };
 
 using namespace qtiva::agent::playback;
@@ -78,6 +84,26 @@ void runMouseOperation(const MouseOperation op, QObject *object, Qt::MouseButton
         }
         break;
     }
+    case MouseOperation::Press:
+        if (target.isWidgetValid()) {
+            QTest::mousePress(target.widget.data(), button, modifiers, target.localPos, -1);
+            return;
+        }
+        else if (target.isWindowValid()) {
+            QTest::mousePress(target.window.data(), button, modifiers, target.localPos, -1);
+            return;
+        }
+        break;
+    case MouseOperation::Release:
+        if (target.isWidgetValid()) {
+            QTest::mouseRelease(target.widget.data(), button, modifiers, target.localPos, -1);
+            return;
+        }
+        else if (target.isWindowValid()) {
+            QTest::mouseRelease(target.window.data(), button, modifiers, target.localPos, -1);
+            return;
+        }
+        break;
     default:
         Q_UNREACHABLE();
     }
@@ -118,6 +144,30 @@ ActionOutcome mousePressReleaseOutside(GuiBridge *bridge, const LiveTarget &obje
             runMouseOperation(MouseOperation::CancelledClick, object.get(), button, modifiers,
                               localPos, inner);
         });
+}
+
+ActionOutcome mouseHold(GuiBridge *bridge, const LiveTarget &object, Qt::MouseButton button,
+                        Qt::KeyboardModifiers modifiers, std::optional<QPoint> localPos, int holdMs,
+                        int timeoutMs) noexcept
+{
+    QElapsedTimer timer;
+    timer.start();
+    auto outcome = ActionOutcome::dispatch(
+        bridge, timeoutMs, [object, button, modifiers, localPos](ActionOutcome &inner) {
+            runMouseOperation(MouseOperation::Press, object.get(), button, modifiers, localPos,
+                              inner);
+        });
+    if (!outcome.ok()) {
+        return outcome;
+    }
+    // The playback thread waits, the application runs its press-and-hold timers meanwhile
+    QThread::msleep(static_cast<unsigned long>(holdMs));
+    const auto leftMs = std::max(1, timeoutMs - static_cast<int>(timer.elapsed()));
+    return ActionOutcome::dispatch(bridge, leftMs,
+                                   [object, button, modifiers, localPos](ActionOutcome &inner) {
+                                       runMouseOperation(MouseOperation::Release, object.get(),
+                                                         button, modifiers, localPos, inner);
+                                   });
 }
 
 void mouseClickNow(QObject *object, Qt::MouseButton button, Qt::KeyboardModifiers modifiers,

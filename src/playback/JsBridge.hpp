@@ -48,6 +48,16 @@ public:
                                        const QJSValue &modifiers = QJSValue()) noexcept;
     Q_INVOKABLE void mouseAreaPress(const QJSValue &target,
                                     const QJSValue &modifiers = QJSValue()) noexcept;
+    Q_INVOKABLE void buttonHold(const QJSValue &target,
+                                const QJSValue &holdMs = QJSValue()) noexcept;
+    Q_INVOKABLE void mouseAreaHold(const QJSValue &target,
+                                   const QJSValue &holdMs = QJSValue()) noexcept;
+    Q_INVOKABLE void mouseHold(const QJSValue &target, const QJSValue &button = QJSValue(),
+                               const QJSValue &x = QJSValue(), const QJSValue &y = QJSValue(),
+                               const QJSValue &holdMs = QJSValue()) noexcept;
+    Q_INVOKABLE void touchHold(const QJSValue &target, const QJSValue &x = QJSValue(),
+                               const QJSValue &y = QJSValue(),
+                               const QJSValue &holdMs = QJSValue()) noexcept;
     Q_INVOKABLE void touchClick(const QJSValue &target, const QJSValue &x = QJSValue(),
                                 const QJSValue &y = QJSValue()) noexcept;
     Q_INVOKABLE void touchDblClick(const QJSValue &target, const QJSValue &x = QJSValue(),

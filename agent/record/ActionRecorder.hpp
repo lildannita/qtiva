@@ -55,6 +55,7 @@ private:
 
     TargetKind classify(QObject *receiver) const noexcept;
     bool isContinuousPressRelease() const noexcept;
+    void markHold(std::optional<FilterResult> &result) const noexcept;
     void emitDelayedClick() noexcept;
     void flushPendingMouse() noexcept;
 

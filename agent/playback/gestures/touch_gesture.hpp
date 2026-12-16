@@ -34,4 +34,7 @@ ActionOutcome touchClick(GuiBridge *bridge, const LiveTarget &object,
                          std::optional<QPoint> localPos, int timeoutMs) noexcept;
 ActionOutcome touchDblClick(GuiBridge *bridge, const LiveTarget &object,
                             std::optional<QPoint> localPos, int timeoutMs) noexcept;
+// Touch, hold for `holdMs`, lift: a long press. `timeoutMs` covers the hold.
+ActionOutcome touchHold(GuiBridge *bridge, const LiveTarget &object, std::optional<QPoint> localPos,
+                        int holdMs, int timeoutMs) noexcept;
 } // namespace qtiva::agent::playback::gestures

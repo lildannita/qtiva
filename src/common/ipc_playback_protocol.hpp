@@ -38,6 +38,7 @@ inline constexpr char kRangeColumns[] = "columns";
 inline constexpr char kRangeAll[] = "ALL";
 inline constexpr char kProgress[] = "progress";
 inline constexpr char kExpected[] = "expected";
+inline constexpr char kHoldMs[] = "hold_ms";
 
 // Error context - optional structured fields the agent sends together
 // with a non-zero error_code so the daemon can build a localised
@@ -98,6 +99,10 @@ enum class Command : int {
     SetDelayProgress = 34,
     TypeText = 35,
     Verify = 36,
+    ButtonHold = 37,
+    MouseAreaHold = 38,
+    MouseHold = 39,
+    TouchHold = 40,
 };
 
 /// QHash<Command, ...> support.
@@ -114,7 +119,7 @@ inline int commandToWire(Command c) noexcept
 
 inline Command wireToCommand(int v) noexcept
 {
-    if (v >= static_cast<int>(Command::Unknown) && v <= static_cast<int>(Command::Verify)) {
+    if (v >= static_cast<int>(Command::Unknown) && v <= static_cast<int>(Command::TouchHold)) {
         return static_cast<Command>(v);
     }
     Q_UNREACHABLE();
@@ -195,6 +200,14 @@ inline const char *commandName(Command c) noexcept
         return "typeText";
     case Command::Verify:
         return "verify";
+    case Command::ButtonHold:
+        return "buttonHold";
+    case Command::MouseAreaHold:
+        return "mouseAreaHold";
+    case Command::MouseHold:
+        return "mouseHold";
+    case Command::TouchHold:
+        return "touchHold";
     case Command::Unknown:
         return "unknown";
     }
