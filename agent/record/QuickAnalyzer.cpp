@@ -150,15 +150,21 @@ FilterResult qSpinBoxFilter(const QQuickItem *item, const QMouseEvent *event,
     }
 
     if (!extra.isContinuous) {
-        const auto upHover = utils::fromVariant<bool>(QQmlProperty::read(item, "up.hovered"));
-        const auto downHover = utils::fromVariant<bool>(QQmlProperty::read(item, "down.hovered"));
+        // As QQuickSpinBox decides on release: by the indicator under the point. The hovered
+        // properties follow hover events, which a platform may not send.
+        const auto onIndicator = [item, event](const char *name) {
+            const auto *indicator
+                = QQmlProperty::read(item, QLatin1String(name)).value<QQuickItem *>();
+            return indicator != nullptr && indicator->isEnabled()
+                   && indicator->contains(indicator->mapFromGlobal(mouseGlobalPosF(event)));
+        };
         const auto isDbl = event->type() == QEvent::MouseButtonDblClick;
         using namespace qtiva::common;
-        if (upHover) {
+        if (onIndicator("up.indicator")) {
             return FilterResult(
                 builder::changeValue(item, isDbl ? ChangeType::DblUp : ChangeType::Up));
         }
-        if (downHover) {
+        if (onIndicator("down.indicator")) {
             return FilterResult(
                 builder::changeValue(item, isDbl ? ChangeType::DblDown : ChangeType::Down));
         }
