@@ -44,3 +44,6 @@ script = "widgets/mouse.js"
 
 [[tests]]
 script = "widgets/paths.js"
+
+[[tests]]
+script = "quick/buttons.js"

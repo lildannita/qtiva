@@ -1,0 +1,60 @@
+- id: Push
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/buttonsArea/buttonsPushGroup/buttonsPush"
+  description: "Push"
+
+- id: Press_and_release
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/buttonsArea/buttonsPushGroup/buttonsPressRelease"
+  description: "Press and release"
+
+- id: Toggle
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/buttonsArea/buttonsPushGroup/buttonsToggle"
+  description: "Toggle"
+
+- id: Mnemonic
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/buttonsArea/buttonsPushGroup/buttonsMnemonic"
+  description: "&Mnemonic"
+
+- id: obj_buttonsRound
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/buttonsArea/buttonsPushGroup/buttonsRound"
+  description: "+"
+
+- id: Tool
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/buttonsArea/buttonsPushGroup/buttonsTool"
+  description: "Tool"
+
+- id: obj_buttonsDelay
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/buttonsArea/buttonsPushGroup/buttonsDelay"
+
+- id: Check_box
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/buttonsArea/buttonsCheckGroup/buttonsCheck"
+  description: "Check box"
+
+- id: Tristate_check_box
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/buttonsArea/buttonsCheckGroup/buttonsTristate"
+  description: "Tristate check box"
+
+- id: Switch
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/buttonsArea/buttonsCheckGroup/buttonsSwitch"
+  description: "Switch"
+
+- id: Option_B
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/buttonsArea/buttonsRadioGroup/buttonsRadioB"
+  description: "Option B"
+
+- id: Option_C
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/buttonsArea/buttonsRadioGroup/buttonsRadioC"
+  description: "Option C"
+
+- id: obj_buttonsMouseArea
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/buttonsArea/buttonsHandlersGroup/buttonsMouseAreaFrame/buttonsMouseArea"
+
+- id: obj_mainWindow
+  path: "mainWindow"
+
+- id: Option_A
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/buttonsArea/buttonsRadioGroup/buttonsRadioA"
+  description: "Option A"
+
+- id: lastEvent
+  path: "mainWindow/QQuickColumnLayout/eventLogPanel/QQuickRowLayout/lastEvent"
+  description: "Last event label of the event log"
