@@ -265,3 +265,9 @@
 - id: Yes
   path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/windowsAreaScroll/qt_scrollarea_viewport/windowsArea/windowsMessageBox/qt_msgbox_buttonbox/QPushButton"
   description: "&Yes"
+
+- id: obj_mouseCanvas
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/mouseAreaScroll/qt_scrollarea_viewport/mouseArea/mouseCanvasGroup/mouseCanvas"
+
+- id: obj_QScrollBar
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/mouseAreaScroll/qt_scrollarea_viewport/mouseArea/mouseScrollGroup/mouseScroll/qt_scrollarea_vcontainer/QScrollBar"
