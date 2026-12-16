@@ -1,0 +1,21 @@
+# What tools/run-e2e.py runs. qtiva.yml says how to launch the apps, this file says which
+# scenarios run on which platforms and Qt versions.
+#
+# tests[]:
+#   script     path under scripts/
+#   platforms  linux, macos, windows, android (default: all)
+#   qt         Qt versions of the app (default: all of "qt" below)
+#   fixed_qt   true: the apps name their Qt version (widgets_app_515, ...), one run only
+#   reason     printed when the scenario is skipped
+#
+# record[] (recording test, comes later):
+#   driver     <app area>/<driver>, started as "<app> --drive=<driver>"
+#   app        app id from qtiva.yml
+#   expected   golden scenario under expected/
+#   platforms  as above
+
+qt: [5.15.19, 6.5.10, 6.8.5]
+
+tests: []
+
+record: []

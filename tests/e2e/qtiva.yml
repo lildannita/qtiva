@@ -1,0 +1,73 @@
+# The runner (tools/run-e2e.py) sets, for every Qt version it runs:
+#   E2E_APPS              <build dir>/test_apps
+#   E2E_QT                Qt version of the app, e.g. 6.8.5
+#   E2E_QT_LIBS_ARM64     Android Qt libs of that version, arm64-v8a ("" if none)
+#   E2E_QT_LIBS_X86_64    Android Qt libs of that version, x86_64 ("" if none)
+
+project: e2e
+
+apps:
+  # Qt version from E2E_QT: one scenario is played on every Qt version
+  widgets_app:
+    mapping: mappings/widgets_app.yml
+    profiles:
+      linux:
+        path: ${E2E_APPS}/qt-${E2E_QT}/linux-x86_64/bin/widgets_app
+      macos:
+        path: ${E2E_APPS}/qt-${E2E_QT}/macos-arm64/bin/widgets_app
+      android:
+        apk: ${E2E_APPS}/qt-${E2E_QT}/android-arm64-v8a/apk/widgets_app.apk
+        qt_libs: ${E2E_QT_LIBS_ARM64}
+      android-emulator:
+        apk: ${E2E_APPS}/qt-${E2E_QT}/android-x86_64/apk/widgets_app.apk
+        qt_libs: ${E2E_QT_LIBS_X86_64}
+
+  # Qt version from E2E_QT: one scenario is played on every Qt version
+  quick_app:
+    mapping: mappings/quick_app.yml
+    profiles:
+      linux:
+        path: ${E2E_APPS}/qt-${E2E_QT}/linux-x86_64/bin/quick_app
+      macos:
+        path: ${E2E_APPS}/qt-${E2E_QT}/macos-arm64/bin/quick_app
+      android:
+        apk: ${E2E_APPS}/qt-${E2E_QT}/android-arm64-v8a/apk/quick_app.apk
+        qt_libs: ${E2E_QT_LIBS_ARM64}
+      android-emulator:
+        apk: ${E2E_APPS}/qt-${E2E_QT}/android-x86_64/apk/quick_app.apk
+        qt_libs: ${E2E_QT_LIBS_X86_64}
+
+  # Fixed Qt version, for scenarios with apps on different Qt versions. The app env wins
+  # over the runner's E2E_QT; Android Qt libs of a fixed version come from the runner too
+  widgets_app_515:
+    copy_of: widgets_app
+    env: { E2E_QT: 5.15.19 }
+  widgets_app_65:
+    copy_of: widgets_app
+    env: { E2E_QT: 6.5.10 }
+  widgets_app_68:
+    copy_of: widgets_app
+    env: { E2E_QT: 6.8.5 }
+  quick_app_515:
+    copy_of: quick_app
+    env: { E2E_QT: 5.15.19 }
+  quick_app_65:
+    copy_of: quick_app
+    env: { E2E_QT: 6.5.10 }
+  quick_app_68:
+    copy_of: quick_app
+    env: { E2E_QT: 6.8.5 }
+
+# Recorded by hand: a new scenario lands in scripts/ and is moved to scripts/<app>/<area>.js
+record:
+  output_dir: scripts
+  script_template: "new_{index:03}.js"
+  indent_width: 4
+  text_index_behavior: TextIndex
+  generate_cycles: true
+  cycle_min_count: 3
+
+# Scripts are chosen by the runner from manifest.yml
+playback:
+  show_app_log: true
+  show_elapsed: true
