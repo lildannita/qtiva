@@ -1,0 +1,22 @@
+- id: Push
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsPushGroup/buttonsPush"
+  description: "Push"
+
+- id: Toggle
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsPushGroup/buttonsToggle"
+  description: "Toggle"
+
+- id: Check_box
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsCheckGroup/buttonsCheck"
+  description: "Check box"
+
+- id: Tristate_check_box
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsCheckGroup/buttonsTristate"
+  description: "Tristate check box"
+
+- id: Option_C
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/buttonsAreaScroll/qt_scrollarea_viewport/buttonsArea/buttonsRadioGroup/buttonsRadioC"
+  description: "Option C"
+
+- id: obj_mainWindow
+  path: "mainWindow"

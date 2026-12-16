@@ -1,9 +1,11 @@
-# The runner (tools/run-e2e.py) sets, for every Qt version it runs:
+# The runner (tools/run-e2e.py) starts qtiva once per scenario and sets:
+#   E2E_SCRIPT            the scenario, relative to this file
 #   E2E_APPS              <build dir>/test_apps
 #   E2E_QT                Qt version of the app, e.g. 6.8.5 (from qtiva_qt_installs.json of the build)
 #   E2E_QT_515, _65, _68  Qt versions of the build, for apps with a fixed version
-#   E2E_QT_LIBS_ARM64     Android Qt libs of that version, arm64-v8a ("" if none)
-#   E2E_QT_LIBS_X86_64    Android Qt libs of that version, x86_64 ("" if none)
+#   E2E_ANDROID_QT_LIBS   Android Qt libs of E2E_QT, added to the APK for the agent ("" on desktop)
+#   E2E_ANDROID_ABI       ABI of the device ("" on desktop)
+#   E2E_ANDROID_DEVICE    adb serial ("": the only connected device)
 
 project: e2e
 
@@ -17,11 +19,9 @@ apps:
       macos:
         path: ${E2E_APPS}/qt-${E2E_QT}/macos-arm64/bin/widgets_app
       android:
-        apk: ${E2E_APPS}/qt-${E2E_QT}/android-arm64-v8a/apk/widgets_app.apk
-        qt_libs: ${E2E_QT_LIBS_ARM64}
-      android-emulator:
-        apk: ${E2E_APPS}/qt-${E2E_QT}/android-x86_64/apk/widgets_app.apk
-        qt_libs: ${E2E_QT_LIBS_X86_64}
+        apk: ${E2E_APPS}/qt-${E2E_QT}/android-${E2E_ANDROID_ABI}/apk/widgets_app.apk
+        qt_libs: ${E2E_ANDROID_QT_LIBS}
+        device: ${E2E_ANDROID_DEVICE}
 
   # Qt version from E2E_QT: one scenario is played on every Qt version
   quick_app:
@@ -32,14 +32,12 @@ apps:
       macos:
         path: ${E2E_APPS}/qt-${E2E_QT}/macos-arm64/bin/quick_app
       android:
-        apk: ${E2E_APPS}/qt-${E2E_QT}/android-arm64-v8a/apk/quick_app.apk
-        qt_libs: ${E2E_QT_LIBS_ARM64}
-      android-emulator:
-        apk: ${E2E_APPS}/qt-${E2E_QT}/android-x86_64/apk/quick_app.apk
-        qt_libs: ${E2E_QT_LIBS_X86_64}
+        apk: ${E2E_APPS}/qt-${E2E_QT}/android-${E2E_ANDROID_ABI}/apk/quick_app.apk
+        qt_libs: ${E2E_ANDROID_QT_LIBS}
+        device: ${E2E_ANDROID_DEVICE}
 
   # Fixed Qt version, for scenarios with apps on different Qt versions. The app env wins
-  # over the runner's E2E_QT. Desktop only: E2E_QT_LIBS_* belong to the runner's E2E_QT
+  # over the runner's E2E_QT. Desktop only: E2E_ANDROID_QT_LIBS belongs to the runner's E2E_QT
   widgets_app_515:
     copy_of: widgets_app
     env: { E2E_QT: "${E2E_QT_515}" }
@@ -68,7 +66,11 @@ record:
   generate_cycles: true
   cycle_min_count: 3
 
-# Scripts are chosen by the runner from manifest.yml
+# Scenarios are chosen by the runner from manifest.toml
 playback:
   show_app_log: true
   show_elapsed: true
+  scripts: ["${E2E_SCRIPT}"]
+  profiles:
+    playback-android:
+      target_platform: android

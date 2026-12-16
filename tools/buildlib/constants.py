@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Final, Tuple
+
+REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 
 REQUIRED_TOOLS: Final[Tuple[str, ...]] = ("cmake",)
 
