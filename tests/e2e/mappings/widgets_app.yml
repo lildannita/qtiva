@@ -201,3 +201,18 @@
 
 - id: obj_viewsSelectionTable
   path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/itemViewsAreaScroll/qt_scrollarea_viewport/itemViewsArea/viewsSelectionGroup/viewsSelectionTable"
+
+- id: Add_command
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/undoAreaScroll/qt_scrollarea_viewport/undoArea/undoGroup/undoAdd"
+  description: "Add command"
+
+- id: Undo
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/undoAreaScroll/qt_scrollarea_viewport/undoArea/undoGroup/undoUndo"
+  description: "Undo"
+
+- id: Redo
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/undoAreaScroll/qt_scrollarea_viewport/undoArea/undoGroup/undoRedo"
+  description: "Redo"
+
+- id: obj_undoView
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/undoAreaScroll/qt_scrollarea_viewport/undoArea/undoGroup/undoView"

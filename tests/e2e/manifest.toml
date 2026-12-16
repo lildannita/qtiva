@@ -32,3 +32,6 @@ script = "widgets/menus.js"
 
 [[tests]]
 script = "widgets/item_views.js"
+
+[[tests]]
+script = "widgets/undo.js"
