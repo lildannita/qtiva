@@ -47,9 +47,10 @@ void KeyWatchDog::disarm() noexcept
     widgetClass_ = WidgetClass::None;
     quickClass_ = QuickClass::None;
     kind_ = Kind::None;
+    armedText_.clear();
 }
 
-void KeyWatchDog::armForWidget(const QWidget *editor, WidgetClass cls) noexcept
+void KeyWatchDog::armForWidget(const QWidget *editor, WidgetClass cls, const QString &text) noexcept
 {
     if (editor == nullptr || editor == armedEditor_) {
         return;
@@ -58,6 +59,7 @@ void KeyWatchDog::armForWidget(const QWidget *editor, WidgetClass cls) noexcept
 
     armedEditor_ = editor;
     widgetClass_ = cls;
+    armedText_ = text;
 
     auto signalFlush = [this] { emit flushRequested(); };
 
@@ -94,7 +96,8 @@ void KeyWatchDog::armForWidget(const QWidget *editor, WidgetClass cls) noexcept
     safetyTimer_.start();
 }
 
-void KeyWatchDog::armForQuickItem(const QQuickItem *editor, QuickClass cls) noexcept
+void KeyWatchDog::armForQuickItem(const QQuickItem *editor, QuickClass cls,
+                                  const QString &text) noexcept
 {
     if (editor == nullptr || editor == armedEditor_) {
         return;
@@ -103,6 +106,7 @@ void KeyWatchDog::armForQuickItem(const QQuickItem *editor, QuickClass cls) noex
 
     armedEditor_ = editor;
     quickClass_ = cls;
+    armedText_ = text;
 
     // QQuickTextInput::editingFinished is declared in QtQuick private
     // headers that we don't want to include. We look it up by signature

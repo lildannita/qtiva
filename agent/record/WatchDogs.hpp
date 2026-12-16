@@ -240,8 +240,9 @@ public:
 
     explicit KeyWatchDog(QObject *parent = nullptr) noexcept;
 
-    void armForWidget(const QWidget *editor, WidgetClass cls) noexcept;
-    void armForQuickItem(const QQuickItem *editor, QuickClass cls) noexcept;
+    // `text` is what the editor holds before the key that arms it
+    void armForWidget(const QWidget *editor, WidgetClass cls, const QString &text) noexcept;
+    void armForQuickItem(const QQuickItem *editor, QuickClass cls, const QString &text) noexcept;
 
     const QObject *armedEditor() const noexcept
     {
@@ -259,6 +260,10 @@ public:
     {
         return kind_;
     }
+    const QString &armedText() const noexcept
+    {
+        return armedText_;
+    }
     bool isArmed() const noexcept
     {
         return armedEditor_ != nullptr;
@@ -274,6 +279,7 @@ private:
     WidgetClass widgetClass_ = WidgetClass::None;
     QuickClass quickClass_ = QuickClass::None;
     Kind kind_ = Kind::None;
+    QString armedText_;
 
     QMetaObject::Connection editingFinishedConn_;
     QTimer safetyTimer_;

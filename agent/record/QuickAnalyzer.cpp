@@ -804,7 +804,7 @@ void QuickAnalyzer::handleKeyEvent(QObject *obj, const QEvent *event) noexcept
     for (auto cls : processedTextItems()) {
         if (auto *found = utils::searchSpecificComponent(item, quickMetaMap().at(cls))) {
             if (!isLeavingKey(keyEvent, cls) || keySequence.isEmpty()) {
-                keyWatchDog_->armForQuickItem(found, cls);
+                keyWatchDog_->armForQuickItem(found, cls, pullCurrentText(found, cls));
                 return;
             }
             // The field is not armed again: its editingFinished on this key
@@ -848,7 +848,10 @@ void QuickAnalyzer::flushPendingText() noexcept
         keyWatchDog_->disarm();
         return;
     }
-    emit keyResultReady(buildArmedEditorSetText(editor, keyWatchDog_->quickClass()));
+    // Keys that left the text as it was (Ctrl+A, arrows) record nothing
+    if (pullCurrentText(editor, keyWatchDog_->quickClass()) != keyWatchDog_->armedText()) {
+        emit keyResultReady(buildArmedEditorSetText(editor, keyWatchDog_->quickClass()));
+    }
     keyWatchDog_->disarm();
 }
 
@@ -953,7 +956,9 @@ std::vector<FilterResult> QuickAnalyzer::reset() noexcept
     delayed_.clear();
 
     if (keyWatchDog_ != nullptr && keyWatchDog_->isArmed()) {
-        if (auto *editor = qobject_cast<const QQuickItem *>(keyWatchDog_->armedEditor())) {
+        auto *editor = qobject_cast<const QQuickItem *>(keyWatchDog_->armedEditor());
+        if (editor != nullptr
+            && pullCurrentText(editor, keyWatchDog_->quickClass()) != keyWatchDog_->armedText()) {
             out.push_back(buildArmedEditorSetText(editor, keyWatchDog_->quickClass()));
         }
         keyWatchDog_->disarm();

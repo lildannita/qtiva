@@ -1045,7 +1045,7 @@ void WidgetAnalyzer::handleKeyEvent(QObject *obj, const QEvent *event) noexcept
     for (auto cls : processedTextWidgets()) {
         if (auto *found = utils::searchSpecificComponent(widget, widgetMetaMap().at(cls))) {
             if (!isLeavingKey(keyEvent, widget, found, cls) || keySequence.isEmpty()) {
-                keyWatchDog_->armForWidget(found, cls);
+                keyWatchDog_->armForWidget(found, cls, pullCurrentText(found, cls));
                 return;
             }
             // The field is not armed again: its editingFinished on this key
@@ -1081,7 +1081,11 @@ void WidgetAnalyzer::flushPendingText() noexcept
     if (!keyWatchDog_->isArmed()) {
         return;
     }
-    emit keyResultReady(buildArmedEditorAction(keyWatchDog_));
+    // Keys that left the text as it was (Ctrl+A, arrows) record nothing
+    if (pullCurrentText(keyWatchDog_->armedEditor(), keyWatchDog_->widgetClass())
+        != keyWatchDog_->armedText()) {
+        emit keyResultReady(buildArmedEditorAction(keyWatchDog_));
+    }
     keyWatchDog_->disarm();
 }
 
@@ -1137,7 +1141,10 @@ std::vector<FilterResult> WidgetAnalyzer::reset() noexcept
     delayed_.clear();
 
     if (keyWatchDog_ != nullptr && keyWatchDog_->isArmed()) {
-        out.push_back(buildArmedEditorAction(keyWatchDog_));
+        if (pullCurrentText(keyWatchDog_->armedEditor(), keyWatchDog_->widgetClass())
+            != keyWatchDog_->armedText()) {
+            out.push_back(buildArmedEditorAction(keyWatchDog_));
+        }
         keyWatchDog_->disarm();
     }
 
