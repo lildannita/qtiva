@@ -1108,6 +1108,12 @@ std::optional<FilterResult> WidgetAnalyzer::handleCloseEvent(QObject *obj,
     if (widget->windowType() == Qt::ToolTip) {
         return std::nullopt;
     }
+    // Only the window system (a person at the title bar) sends a spontaneous close. A close
+    // from the application, such as a dialog closed by its own OK button, follows the action
+    // that is recorded instead.
+    if (!event->spontaneous()) {
+        return std::nullopt;
+    }
     if (utils::searchSpecificComponent(widget, widgetMetaMap().at(WidgetClass::Dialog))) {
         return FilterResult(builder::closeDialog(widget));
     }
