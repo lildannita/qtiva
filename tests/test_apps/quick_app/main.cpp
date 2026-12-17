@@ -85,8 +85,13 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
 
     // One style on every platform: native styles differ in control sizes, and some of them
-    // do not allow customizing controls. Fusion, unlike Basic, frames group boxes and fields.
-    QQuickStyle::setStyle(QStringLiteral("Fusion"));
+    // do not allow customizing controls. Basic has its own palette: it does not turn dark with
+    // the system, unlike Fusion.
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+#else
+    QQuickStyle::setStyle(QStringLiteral("Default"));
+#endif
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
     registerTreeView();
 #endif
