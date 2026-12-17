@@ -164,7 +164,14 @@ bool isObjectAncestor(const GuiComponent *ancestor, const GuiComponent *descenda
         if (d == a) {
             return true;
         }
-        d = d->parent();
+        // A QML delegate has only a parent item
+        const auto *parent = d->parent();
+        if (parent == nullptr) {
+            if (const auto *item = qobject_cast<const QQuickItem *>(d)) {
+                parent = item->parentItem();
+            }
+        }
+        d = parent;
     }
     return false;
 }
