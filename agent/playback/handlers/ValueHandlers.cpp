@@ -11,11 +11,13 @@
 #include <QObject>
 #include <QQmlEngine>
 #include <QQmlProperty>
+#include <QQuickItem>
 #include <QStringLiteral>
 #include <QTime>
 #include <QVariant>
 
 #include "property_writer.hpp"
+#include "playback/gestures/mouse_gesture.hpp"
 #include "common/change_type.hpp"
 #include "common/ipc_playback_protocol.hpp"
 
@@ -313,29 +315,21 @@ void changeSliderValue(QObject *target, qtiva::common::ChangeType ct, ActionOutc
 void changeSpinBoxValue(QObject *target, qtiva::common::ChangeType ct, bool isQuick,
                         ActionOutcome &inner) noexcept
 {
-    // TODO: act as a person does: a click or a double click on the up/down arrow
-    const char *upSlot = isQuick ? "increase" : "stepUp";
-    const char *downSlot = isQuick ? "decrease" : "stepDown";
-
+    bool isUp = false;
+    bool isDouble = false;
     switch (ct) {
     case qtiva::common::ChangeType::Up:
-        invokeSlot(target, upSlot, inner);
-        return;
+        isUp = true;
+        break;
     case qtiva::common::ChangeType::DblUp:
-        invokeSlot(target, upSlot, inner);
-        if (inner.ok()) {
-            invokeSlot(target, upSlot, inner);
-        }
-        return;
+        isUp = true;
+        isDouble = true;
+        break;
     case qtiva::common::ChangeType::Down:
-        invokeSlot(target, downSlot, inner);
-        return;
+        break;
     case qtiva::common::ChangeType::DblDown:
-        invokeSlot(target, downSlot, inner);
-        if (inner.ok()) {
-            invokeSlot(target, downSlot, inner);
-        }
-        return;
+        isDouble = true;
+        break;
     case qtiva::common::ChangeType::SingleStepAdd:
     case qtiva::common::ChangeType::SingleStepSub:
     case qtiva::common::ChangeType::PageStepAdd:
@@ -344,6 +338,29 @@ void changeSpinBoxValue(QObject *target, qtiva::common::ChangeType ct, bool isQu
     case qtiva::common::ChangeType::ToMaximum:
         inner.errorCode = qtiva::ipc::playback::Error::UnsupportedEnum;
         return;
+    }
+
+    if (isQuick) {
+        // Every style gives the buttons as indicator items: the click goes to the middle of one
+        const auto name = QLatin1String(isUp ? "up.indicator" : "down.indicator");
+        const auto *indicator = QQmlProperty::read(target, name).value<QQuickItem *>();
+        if (indicator == nullptr) {
+            recordActionFailed(QStringLiteral("the spin box has no %1").arg(name), inner);
+            return;
+        }
+        const auto center = indicator->mapToItem(qobject_cast<QQuickItem *>(target),
+                                                 indicator->boundingRect().center());
+        gestures::mouseClickNow(target, Qt::LeftButton, Qt::NoModifier, center.toPoint(), isDouble,
+                                inner);
+        return;
+    }
+
+    // TODO: act as a person does: a click or a double click on the up/down arrow, at the
+    // rectangle the style gives for QStyle::SC_SpinBoxUp/SC_SpinBoxDown
+    const char *slot = isUp ? "stepUp" : "stepDown";
+    invokeSlot(target, slot, inner);
+    if (isDouble && inner.ok()) {
+        invokeSlot(target, slot, inner);
     }
 }
 } // namespace
