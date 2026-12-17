@@ -271,6 +271,10 @@ FilterResult qItemViewFilter(const QQuickItem *item, const QMouseEvent *event) n
     if (item == nullptr) {
         return {};
     }
+    // Swipes are recorded by qSwipeViewFilter
+    if (utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::SwipeView)) != nullptr) {
+        return {};
+    }
     const auto local = contentPos(item, event);
     int index = -1;
     QMetaObject::invokeMethod(const_cast<QQuickItem *>(item), "indexAt", Q_RETURN_ARG(int, index),
@@ -357,9 +361,10 @@ FilterResult qPathViewFilter(const QQuickItem *item, const QMouseEvent *event,
     return FilterResult(builder::selectViewItem(item, idx));
 }
 
-FilterResult qSwipeViewFilter(const QQuickItem *item, const QMouseEvent *event) noexcept
+FilterResult qSwipeViewFilter(const QQuickItem *item, const QMouseEvent *event,
+                              const ExtraInfoForDelayed &) noexcept
 {
-    if (!utils::mouseEventCanBeFiltered(item, event)) {
+    if (!utils::mouseEventCanBeFiltered(item, event, /*shouldBePressEvent=*/true)) {
         return {};
     }
     item = utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::SwipeView));
@@ -537,14 +542,14 @@ QuickAnalyzer::QuickAnalyzer(QObject *parent) noexcept
     mouseFilters_ = {
         qScrollBarFilter, qComboBoxContainerFilter, qTumblerFilter,
         qButtonsFilter, // must stay in this position
-        qSwipeViewFilter, qItemViewFilter,          qTableViewFilter, qTextFocusFilter,
+        qItemViewFilter,  qTableViewFilter,         qTextFocusFilter,
     };
 
     signalFilters_ = {
         { QuickClass::Slider, qSliderFilter },     { QuickClass::RangeSlider, qRangeSliderFilter },
         { QuickClass::Dial, qSliderFilter },       { QuickClass::SpinBox, qSpinBoxFilter },
         { QuickClass::ComboBox, qComboBoxFilter }, { QuickClass::PathView, qPathViewFilter },
-        { QuickClass::TreeView, qTreeViewFilter },
+        { QuickClass::TreeView, qTreeViewFilter }, { QuickClass::SwipeView, qSwipeViewFilter },
     };
 
     postRelease_.timer.setSingleShot(true);
@@ -621,6 +626,14 @@ void QuickAnalyzer::setMousePressFilter(QObject *obj, const QEvent *event) noexc
             found = QuickClass::PathView;
             pressKind = PressKind::PostReleaseWithoutTimer;
             connections.push_back(utils::connectObject(path, SIGNAL(movementEnded()), this,
+                                                       SLOT(handlePostReleaseNoArgs())));
+        }
+        else if (auto *swipe
+                 = utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::SwipeView))) {
+            found = QuickClass::SwipeView;
+            pressKind = PressKind::PostReleaseWithoutTimer;
+            const auto *list = QQmlProperty::read(swipe, "contentItem").value<QQuickItem *>();
+            connections.push_back(utils::connectObject(list, SIGNAL(movementEnded()), this,
                                                        SLOT(handlePostReleaseNoArgs())));
         }
         else if (auto *flickable = flickableOf(item);
