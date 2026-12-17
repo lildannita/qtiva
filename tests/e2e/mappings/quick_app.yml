@@ -92,3 +92,47 @@
 
 - id: obj_textCombo
   path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/textArea/textOtherGroup/textCombo"
+
+- id: Values
+  path: "mainWindow/areas/areasValues"
+  description: "Values"
+
+- id: obj_valuesSlider
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/valuesArea/valuesSlidersGroup/valuesSliderColumn/valuesSlider"
+
+- id: obj_valuesVerticalSlider
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/valuesArea/valuesSlidersGroup/valuesVerticalSliderColumn/valuesVerticalSlider"
+
+- id: obj_valuesRangeSlider
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/valuesArea/valuesSlidersGroup/valuesRangeSliderColumn/valuesRangeSlider"
+
+- id: obj_valuesDial
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/valuesArea/valuesSlidersGroup/valuesDialColumn/valuesDial"
+
+- id: obj_valuesScrollBar
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/valuesArea/valuesSlidersGroup/valuesScrollBarColumn/valuesScrollBar"
+
+- id: obj_valuesTumbler
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/valuesArea/valuesPickersGroup/valuesTumblerColumn/valuesTumbler"
+
+- id: obj_valuesSpin
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/valuesArea/valuesPickersGroup/valuesSpinColumn/valuesSpin"
+
+- id: obj_valuesCombo
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/valuesArea/valuesPickersGroup/valuesComboColumn/valuesCombo"
+
+- id: Two
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/valuesArea/valuesPagesGroup/valuesTabBar/valuesTabTwo"
+  description: "Two"
+
+- id: Three
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/valuesArea/valuesPagesGroup/valuesTabBar/valuesTabThree"
+  description: "Three"
+
+- id: One
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/valuesArea/valuesPagesGroup/valuesTabBar/valuesTabOne"
+  description: "One"
+
+- id: obj_valuesSwipe
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/valuesArea/valuesPagesGroup/QQuickColumn/valuesSwipe"
+

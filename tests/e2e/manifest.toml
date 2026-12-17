@@ -50,3 +50,6 @@ script = "quick/buttons.js"
 
 [[tests]]
 script = "quick/text.js"
+
+[[tests]]
+script = "quick/values.js"
