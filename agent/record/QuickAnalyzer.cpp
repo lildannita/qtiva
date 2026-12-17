@@ -691,6 +691,31 @@ std::pair<FilterResult, bool> QuickAnalyzer::callMouseFilters(QObject *obj, cons
         return { *delayedResult, false };
     }
 
+    // The combo box records the pick itself, on activated()
+    if (postRelease_.isInitialized()) {
+        const auto *combo = utils::searchSpecificComponent(
+            postRelease_.causedComponent, quickMetaMap().at(QuickClass::ExtComboBox));
+        const auto *popup
+            = combo != nullptr ? QQmlProperty::read(combo, "popup").value<QObject *>() : nullptr;
+        const auto *content = popup != nullptr
+                                  ? QQmlProperty::read(popup, "contentItem").value<QQuickItem *>()
+                                  : nullptr;
+        // A delegate of a view is a child of the contentItem of the view
+        for (const auto *d = item; content != nullptr && d != nullptr; d = d->parentItem()) {
+            const auto *parent = d->parentItem();
+            const auto *view = parent != nullptr ? parent->parentItem() : nullptr;
+            if (view != nullptr
+                && agent::utils::metaObjectInherits(view->metaObject(),
+                                                    quickMetaMap().at(QuickClass::ItemView).first)
+                && QQmlProperty::read(view, "contentItem").value<QQuickItem *>() == parent) {
+                if (view == content || content->isAncestorOf(view)) {
+                    return { {}, true };
+                }
+                break;
+            }
+        }
+    }
+
     for (auto &f : mouseFilters_) {
         auto result = f(item, mouseEvent);
         if (!result.isEmpty()) {
