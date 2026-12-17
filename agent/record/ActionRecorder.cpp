@@ -284,9 +284,7 @@ void ActionRecorder::handleEvent(QObject *watched, QEvent *event) noexcept
     // EventDedup drops so the per-QQuickItem delivery passes. Route the
     // close path manually, before dedup.
     if (type == QEvent::Close && watched->inherits("QQuickWindow")) {
-        if (auto result = quickAnalyzer_->handleCloseEvent(watched, event)) {
-            emitFilterResult(*result);
-        }
+        handleCloseEvent(watched, event, TargetKind::Quick);
         return;
     }
 
@@ -682,6 +680,11 @@ void ActionRecorder::handleCloseEvent(QObject *receiver, QEvent *event, TargetKi
         result = quickAnalyzer_->handleCloseEvent(receiver, event);
     }
     if (result.has_value() && !result->isEmpty()) {
+        // The click and the text before the close go first: closed with them unflushed, the
+        // window would get them only at the end of the recording, after its close
+        flushPendingMouse();
+        widgetAnalyzer_->flushPendingText();
+        quickAnalyzer_->flushPendingText();
         emitFilterResult(*result);
     }
 }
