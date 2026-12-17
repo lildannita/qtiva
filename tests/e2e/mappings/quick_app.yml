@@ -58,3 +58,37 @@
 - id: lastEvent
   path: "mainWindow/QQuickColumnLayout/eventLogPanel/QQuickRowLayout/lastEvent"
   description: "Last event label of the event log"
+
+- id: Text
+  path: "mainWindow/areas/areasText"
+  description: "Text"
+
+- id: obj_textLine
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/textArea/textLineGroup/textLine"
+
+- id: obj_textPassword
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/textArea/textLineGroup/textPassword"
+
+- id: obj_textMask
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/textArea/textLineGroup/textMask"
+
+- id: obj_textValidated
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/textArea/textLineGroup/textValidated"
+
+- id: obj_textKeys
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/textArea/textLineGroup/textKeys"
+
+- id: obj_textTextArea
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/textArea/textMultiGroup/textTextArea"
+
+- id: obj_textEdit
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/textArea/textMultiGroup/QQuickRectangle/textEdit"
+
+- id: obj_textInput
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/textArea/textPlainGroup/QQuickRectangle/textInput"
+
+- id: obj_textSpin
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/textArea/textOtherGroup/textSpin"
+
+- id: obj_textCombo
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/textArea/textOtherGroup/textCombo"

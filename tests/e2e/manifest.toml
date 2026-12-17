@@ -47,3 +47,6 @@ script = "widgets/paths.js"
 
 [[tests]]
 script = "quick/buttons.js"
+
+[[tests]]
+script = "quick/text.js"
