@@ -13,60 +13,116 @@ AreaPage {
         objectName: "valuesSlidersGroup"
         title: qsTr("Sliders")
 
-        Slider {
-            id: slider
+        Column {
+            objectName: "valuesSliderColumn"
+            spacing: 4
 
-            objectName: "valuesSlider"
-            from: 0
-            to: 100
-            stepSize: 1
-            onValueChanged: page.report(slider, "value " + value)
+            Label {
+                text: "Slider: " + slider.value
+            }
+
+            Slider {
+                id: slider
+
+                objectName: "valuesSlider"
+                from: 0
+                to: 100
+                stepSize: 1
+                onValueChanged: page.report(slider, "value " + value)
+            }
+
         }
 
-        Slider {
-            id: verticalSlider
+        Column {
+            objectName: "valuesVerticalSliderColumn"
+            spacing: 4
 
-            objectName: "valuesVerticalSlider"
-            orientation: Qt.Vertical
-            height: 120
-            from: 0
-            to: 100
-            stepSize: 1
-            onValueChanged: page.report(verticalSlider, "value " + value)
+            Label {
+                text: "Vertical slider: " + verticalSlider.value
+            }
+
+            Slider {
+                id: verticalSlider
+
+                objectName: "valuesVerticalSlider"
+                orientation: Qt.Vertical
+                height: 120
+                from: 0
+                to: 100
+                stepSize: 1
+                onValueChanged: page.report(verticalSlider, "value " + value)
+            }
+
         }
 
-        RangeSlider {
-            id: rangeSlider
+        Column {
+            objectName: "valuesRangeSliderColumn"
+            spacing: 4
 
-            objectName: "valuesRangeSlider"
-            from: 0
-            to: 100
-            stepSize: 1
-            first.value: 25
-            second.value: 75
-            first.onValueChanged: page.report(rangeSlider, "range " + first.value + "-" + second.value)
-            second.onValueChanged: page.report(rangeSlider, "range " + first.value + "-" + second.value)
+            Label {
+                text: "Range slider: " + rangeSlider.first.value.toFixed(2) + " - " + rangeSlider.second.value.toFixed(2)
+            }
+
+            RangeSlider {
+                id: rangeSlider
+
+                objectName: "valuesRangeSlider"
+                from: 0
+                to: 100
+                stepSize: 1
+                first.value: 25
+                second.value: 75
+                first.onValueChanged: page.report(rangeSlider, "range " + first.value + "-" + second.value)
+                second.onValueChanged: page.report(rangeSlider, "range " + first.value + "-" + second.value)
+            }
+
         }
 
-        Dial {
-            id: dial
+        Column {
+            objectName: "valuesDialColumn"
+            spacing: 4
 
-            objectName: "valuesDial"
-            from: 0
-            to: 100
-            stepSize: 1
-            onValueChanged: page.report(dial, "value " + value)
+            Label {
+                text: "Dial: " + dial.value
+            }
+
+            Dial {
+                id: dial
+
+                objectName: "valuesDial"
+                from: 0
+                to: 100
+                stepSize: 1
+                onValueChanged: page.report(dial, "value " + value)
+            }
+
         }
 
-        ScrollBar {
-            id: scrollBar
+        Column {
+            objectName: "valuesScrollBarColumn"
+            spacing: 4
 
-            objectName: "valuesScrollBar"
-            orientation: Qt.Horizontal
-            width: 200
-            size: 0.2
-            policy: ScrollBar.AlwaysOn
-            onPositionChanged: page.report(scrollBar, "position " + position.toFixed(2))
+            Label {
+                text: "Scroll bar: " + scrollBar.position.toFixed(2)
+            }
+
+            ScrollBar {
+                id: scrollBar
+
+                objectName: "valuesScrollBar"
+                orientation: Qt.Horizontal
+                width: 200
+                size: 0.2
+                policy: ScrollBar.AlwaysOn
+                onPositionChanged: page.report(scrollBar, "position " + position.toFixed(2))
+
+                background: Rectangle {
+                    color: scrollBar.palette.base
+                    border.color: scrollBar.palette.mid
+                }
+
+            }
+
         }
 
     }
@@ -75,31 +131,61 @@ AreaPage {
         objectName: "valuesPickersGroup"
         title: qsTr("Tumbler, spin box and combo box")
 
-        Tumbler {
-            id: tumbler
+        Column {
+            objectName: "valuesTumblerColumn"
+            spacing: 4
 
-            objectName: "valuesTumbler"
-            height: 120
-            model: 10
-            onCurrentIndexChanged: page.report(tumbler, "index " + currentIndex)
+            Label {
+                text: "Tumbler: " + tumbler.currentIndex
+            }
+
+            Tumbler {
+                id: tumbler
+
+                objectName: "valuesTumbler"
+                height: 120
+                model: 10
+                onCurrentIndexChanged: page.report(tumbler, "index " + currentIndex)
+            }
+
         }
 
-        SpinBox {
-            id: spin
+        Column {
+            objectName: "valuesSpinColumn"
+            spacing: 4
 
-            objectName: "valuesSpin"
-            from: 0
-            to: 100
-            value: 50
-            onValueChanged: page.report(spin, "value " + value)
+            Label {
+                text: "Spin box: " + spin.value
+            }
+
+            SpinBox {
+                id: spin
+
+                objectName: "valuesSpin"
+                from: 0
+                to: 100
+                value: 50
+                onValueChanged: page.report(spin, "value " + value)
+            }
+
         }
 
-        ComboBox {
-            id: combo
+        Column {
+            objectName: "valuesComboColumn"
+            spacing: 4
 
-            objectName: "valuesCombo"
-            model: ["Red", "Green", "Blue"]
-            onCurrentIndexChanged: page.report(combo, "selected " + model[currentIndex])
+            Label {
+                text: "Combo box: " + combo.currentText
+            }
+
+            ComboBox {
+                id: combo
+
+                objectName: "valuesCombo"
+                model: ["Red", "Green", "Blue"]
+                onCurrentIndexChanged: page.report(combo, "selected " + model[currentIndex])
+            }
+
         }
 
     }
@@ -144,6 +230,7 @@ AreaPage {
                 width: parent.width
                 height: 80
                 clip: true
+                currentIndex: indicator.currentIndex
                 onCurrentIndexChanged: page.report(swipe, "page " + (currentIndex + 1))
 
                 Label {
@@ -170,10 +257,13 @@ AreaPage {
             }
 
             PageIndicator {
+                id: indicator
+
                 objectName: "valuesPageIndicator"
                 anchors.horizontalCenter: parent.horizontalCenter
                 count: swipe.count
                 currentIndex: swipe.currentIndex
+                interactive: true
             }
 
         }
