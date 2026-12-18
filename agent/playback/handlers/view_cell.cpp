@@ -414,6 +414,8 @@ bool checkListIndex(const QQuickItem *view, const ViewCellRequest &request,
 // Scrolls a ListView or GridView to the delegate at `index` and returns it
 QQuickItem *showListItem(QQuickItem *view, int index, ActionOutcome &outcome) noexcept
 {
+    // TODO: scroll with the wheel towards the index until its delegate shows up
+    // (gestures/scroll_gesture), as the areas around the view are
     if (!QMetaObject::invokeMethod(view, "positionViewAtIndex", Q_ARG(int, index),
                                    Q_ARG(int, positionMode(view, "Contain")))) {
         setNoMethod(outcome, "positionViewAtIndex");
@@ -507,6 +509,7 @@ bool positionViewAtCell(QQuickItem *view, const QPoint &cell, ActionOutcome &out
 // Scrolls the table to `cell` and returns its delegate
 QQuickItem *showTableCell(QQuickItem *view, const QPoint &cell, ActionOutcome &outcome) noexcept
 {
+    // TODO: scroll with the wheel towards the cell until its delegate shows up
     if (!positionViewAtCell(view, cell, outcome)) {
         return nullptr;
     }
@@ -549,6 +552,7 @@ bool scrollViewBy(QQuickItem *view, qreal dx, qreal dy) noexcept
 // a step brings in at once rather than at the next polish.
 QQuickItem *showTableCell(QQuickItem *view, const QPoint &cell, ActionOutcome &outcome) noexcept
 {
+    // TODO: take the steps with the wheel rather than by setting contentX/contentY
     auto *delegate = tableItemAtCell(view, cell);
     while (delegate == nullptr) {
         const auto loaded = loadedTableCells(view);
@@ -902,6 +906,8 @@ std::optional<QPoint> showWidgetCell(QAbstractItemView *view, const ViewCellRequ
     }
     // A person scrolls to a cell out of sight. Its parents are expanded
     // (findWidgetCell() demands it), so a tree expands nothing.
+    // TODO: scroll with the wheel to visualRect(index); the scroll bar of a view counts in
+    // rows with ScrollPerItem, not in pixels
     view->scrollTo(index);
     const auto rect = view->visualRect(index).intersected(view->viewport()->rect());
     if (rect.isEmpty()) {
