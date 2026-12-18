@@ -10,10 +10,10 @@ AreaPage {
 
     // Delegates have no handlers of their own (a handler inside a delegate is open question
     // 10): a TapHandler on the view logs which delegate was hit
+    // A handler declared in a ListView or GridView goes to its contentItem, so the point is
+    // already in content coordinates, as indexAt() takes it
     function nameAt(view, eventPoint) {
-        const flickX = view.contentX === undefined ? 0 : view.contentX;
-        const flickY = view.contentY === undefined ? 0 : view.contentY;
-        const index = view.indexAt(eventPoint.position.x + flickX, eventPoint.position.y + flickY);
+        const index = view.indexAt(eventPoint.position.x, eventPoint.position.y);
         return index < 0 ? "nothing" : view.model.get(index).name;
     }
 
@@ -61,10 +61,9 @@ AreaPage {
         id: longList
 
         Component.onCompleted: {
-            for (let i = 1; i <= 30; ++i)
-                append({
+            for (let i = 1; i <= 30; ++i) append({
                 "name": "Item " + i
-            });
+            })
         }
     }
 
