@@ -12,8 +12,7 @@ Section {
 
     Connections {
         function onDataChanged(topLeft) {
-            section.area.report(table, "edited [" + topLeft.row + ", " + topLeft.column + "] = "
-                                + tableModel.data(topLeft));
+            section.area.report(table, "edited [" + topLeft.row + ", " + topLeft.column + "] = " + tableModel.data(topLeft));
         }
 
         target: tableModel
@@ -76,6 +75,12 @@ Section {
         }
         onCollapsed: function(row) {
             section.area.report(tree, "collapsed " + nameAt(row));
+        }
+
+        selectionModel: ItemSelectionModel {
+            onCurrentChanged: function(current) {
+                section.area.report(tree, "current " + treeModel.data(current));
+            }
         }
 
         delegate: TreeViewDelegate {
