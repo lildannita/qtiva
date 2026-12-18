@@ -13,6 +13,8 @@
 #include <QWidget>
 #include <QWindow>
 
+#include "scroll_gesture.hpp"
+
 namespace {
 // Common "object -> (widget) OR (QQuickItem + window)" classification
 void classifyTarget(QObject *object,
@@ -126,10 +128,9 @@ TargetResolution resolveGestureTarget(QObject *object, std::optional<QPoint> exp
         else {
             out.target.localPos = QPoint(width / 2, height / 2);
         }
-        // scrollIntoSight() has run before: a point still outside is one no scrolling shows
-        if (!top->rect().contains(widget->mapTo(top, out.target.localPos))) {
+        if (!sightRect(widget).contains(widget->mapTo(top, out.target.localPos))) {
             out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
-            out.diagnostic = QStringLiteral("the point to act on is outside the window");
+            out.diagnostic = QStringLiteral("the point to act on is out of sight");
             return out;
         }
     }
@@ -153,9 +154,9 @@ TargetResolution resolveGestureTarget(QObject *object, std::optional<QPoint> exp
                                     ? QPointF(*explicitLocal)
                                     : QPointF(rect.width() / 2.0, rect.height() / 2.0);
         const auto scenePos = item->mapToScene(itemCenter);
-        if (!QRectF(0.0, 0.0, win->width(), win->height()).contains(scenePos)) {
+        if (!sightRect(item).contains(scenePos)) {
             out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
-            out.diagnostic = QStringLiteral("the point to act on is outside the window");
+            out.diagnostic = QStringLiteral("the point to act on is out of sight");
             return out;
         }
         out.target.size = rect.size().toSize();

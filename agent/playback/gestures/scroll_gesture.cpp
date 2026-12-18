@@ -22,6 +22,7 @@
 #include <cmath>
 #include <map>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "utils/qt_compat.hpp"
@@ -42,8 +43,10 @@ constexpr int kNotchAngle = 120;
 constexpr int kNotchGapMs = 50;
 // How often a moving area is checked for having stopped
 constexpr int kPollMs = 30;
-// The most notches or drags one action may take
+// The most notches or drags one action may take; then the position is set directly
 constexpr int kMaxNudges = 200;
+// The most times one action may set the position directly: each sets it exactly
+constexpr int kMaxJumps = 8;
 // The part of the distance a run of notches covers: a run carries the content further than
 // the same notches one by one, the rest is done by single notches
 constexpr qreal kRunShare = 0.7;
@@ -61,6 +64,8 @@ constexpr int kDragSteps = 10;
 constexpr int kDragStepMs = 16;
 // A finger kept still before lifting: the content does not fly on
 constexpr int kDragStillMs = 200;
+// The time a lift may take past the deadline: a finger left down would take the next touches
+constexpr int kLiftMs = 1000;
 
 enum class Axis { X, Y };
 
@@ -139,29 +144,46 @@ qreal shiftIntoView(qreal low, qreal high, qreal extent, qreal position, qreal m
     return wanted - position;
 }
 
-// The part of `item` a person sees, in window coordinates
-QRectF quickVisibleRect(const QQuickItem *item) noexcept
+// The part of the window where `item` can be seen, in window coordinates: the window and the
+// ancestors that clip cut it
+QRectF quickSightRect(const QQuickItem *item) noexcept
 {
-    auto rect = item->mapRectToScene(item->boundingRect());
+    const auto *window = item->window();
+    if (window == nullptr) {
+        return {};
+    }
+    QRectF rect(0.0, 0.0, window->width(), window->height());
     for (auto *parent = item->parentItem(); parent != nullptr; parent = parent->parentItem()) {
-        if (parent->clip() || isFlickable(parent)) {
+        // A Flickable without clip shows its content past its bounds too
+        if (parent->clip()) {
             rect &= parent->mapRectToScene(parent->boundingRect());
         }
     }
-    const auto *window = item->window();
-    return window == nullptr ? QRectF()
-                             : rect & QRectF(0.0, 0.0, window->width(), window->height());
+    return rect;
+}
+
+// The part of `item` a person sees, in window coordinates
+QRectF quickVisibleRect(const QQuickItem *item) noexcept
+{
+    return item->mapRectToScene(item->boundingRect()) & quickSightRect(item);
+}
+
+QRectF widgetSightRect(const QWidget *widget) noexcept
+{
+    const auto *top = widget->window();
+    auto rect = top->rect();
+    // A dialog or a popup has the window it belongs to as its parent: the walk stops at its own
+    for (const auto *w = widget; w != top;) {
+        w = w->parentWidget();
+        rect &= QRect(w->mapTo(top, QPoint(0, 0)), w->size());
+    }
+    return QRectF(rect);
 }
 
 QRectF widgetVisibleRect(const QWidget *widget) noexcept
 {
-    const auto *top = widget->window();
-    QRect rect(widget->mapTo(top, QPoint(0, 0)), widget->size());
-    for (auto *parent = widget->parentWidget(); parent != nullptr;
-         parent = parent->parentWidget()) {
-        rect &= QRect(parent->mapTo(top, QPoint(0, 0)), parent->size());
-    }
-    return QRectF(rect);
+    const QRect rect(widget->mapTo(widget->window(), QPoint(0, 0)), widget->size());
+    return QRectF(rect) & widgetSightRect(widget);
 }
 
 QRectF areaVisibleRect(QObject *area) noexcept
@@ -251,11 +273,13 @@ ScrollPlan planQuickScroll(QQuickItem *item, const std::optional<QPoint> &localP
             const auto isY = axis == Axis::Y;
             const auto extent = isY ? flickable->height() : flickable->width();
             const auto position = flickable->property(positionName(axis)).toReal();
-            const auto min = flickable->property(isY ? "originY" : "originX").toReal();
+            const auto origin = flickable->property(isY ? "originY" : "originX").toReal();
             const auto size = flickable->property(isY ? "contentHeight" : "contentWidth").toReal();
-            const auto distance = shiftIntoView(isY ? inView.top() : inView.left(),
-                                                isY ? inView.bottom() : inView.right(), extent,
-                                                position, min, min + size - extent);
+            const auto before = flickable->property(isY ? "topMargin" : "leftMargin").toReal();
+            const auto after = flickable->property(isY ? "bottomMargin" : "rightMargin").toReal();
+            const auto distance = shiftIntoView(
+                isY ? inView.top() : inView.left(), isY ? inView.bottom() : inView.right(), extent,
+                position, origin - before, origin + size + after - extent);
             if (std::abs(distance) < 1.0) {
                 continue;
             }
@@ -504,9 +528,9 @@ ActionOutcome dragOnce(GuiBridge *bridge, const ScrollPlan &plan, int point,
     sent = true;
 
     enum class Touch { Press, Move, Release };
-    const auto touch = [bridge, &timeLeft, window = (*drag)->window](Touch kind,
-                                                                     const QPointF &pos) {
-        return ActionOutcome::dispatch(bridge, timeLeft(), [window, kind, pos](ActionOutcome &) {
+    const auto touch = [bridge, window = (*drag)->window](Touch kind, const QPointF &pos,
+                                                          int timeoutMs) {
+        return ActionOutcome::dispatch(bridge, timeoutMs, [window, kind, pos](ActionOutcome &) {
             auto *device = qtiva::agent::utils::playbackTouchDevice();
             if (window.isNull() || device == nullptr) {
                 return;
@@ -529,16 +553,26 @@ ActionOutcome dragOnce(GuiBridge *bridge, const ScrollPlan &plan, int point,
     };
     const auto from = (*drag)->from;
     const auto to = (*drag)->to;
-    outcome = touch(Touch::Press, from);
-    for (int i = 1; outcome.ok() && i <= kDragSteps; ++i) {
-        QThread::msleep(kDragStepMs);
-        outcome = touch(Touch::Move, from + (to - from) * (static_cast<qreal>(i) / kDragSteps));
-    }
+    outcome = touch(Touch::Press, from, timeLeft());
     if (!outcome.ok()) {
         return outcome;
     }
-    QThread::msleep(kDragStillMs);
-    return touch(Touch::Release, to);
+    // The last point the application got
+    auto last = from;
+    for (int i = 1; outcome.ok() && i <= kDragSteps; ++i) {
+        QThread::msleep(kDragStepMs);
+        const auto pos = from + (to - from) * (static_cast<qreal>(i) / kDragSteps);
+        outcome = touch(Touch::Move, pos, timeLeft());
+        if (outcome.ok()) {
+            last = pos;
+        }
+    }
+    if (outcome.ok()) {
+        QThread::msleep(kDragStillMs);
+    }
+    // Lifted after a failed move too, where the finger stopped: a jump to the end would fling
+    const auto lifted = touch(Touch::Release, last, std::max(timeLeft(), kLiftMs));
+    return outcome.ok() ? lifted : outcome;
 }
 
 // Waits until `area` stops and gives its position then. A gone area gives none: the next plan
@@ -587,12 +621,19 @@ ActionOutcome scrollIntoSight(GuiBridge *bridge, const LiveTarget &object,
         int reversals = 0;
         // The distance of the previous plan, to see the sign change
         qreal lastDistance = 0.0;
+        // The content has moved once, so `direction` is known
+        bool directionKnown = false;
+        // At this point the other direction has been tried too
+        bool triedOther = false;
         // The wheel cannot bring the target into sight: the position is set directly
         bool jump = false;
     };
-    std::map<const QObject *, AreaProgress> progress;
+    // A notch moves the content of an area by its own step along each axis
+    std::map<std::pair<const QObject *, Axis>, AreaProgress> progress;
 
-    for (int nudges = 0; nudges < kMaxNudges;) {
+    auto nudges = 0;
+    auto jumps = 0;
+    while (true) {
         auto plan = std::make_shared<ScrollPlan>();
         auto outcome = ActionOutcome::dispatch(bridge, timeLeft(),
                                                [object, localPos, plan](ActionOutcome &inner) {
@@ -616,15 +657,21 @@ ActionOutcome scrollIntoSight(GuiBridge *bridge, const LiveTarget &object,
             break;
         }
 
-        auto &area = progress[plan->area.data()];
+        auto &area = progress[{ plan->area.data(), plan->axis }];
         if (area.lastDistance != 0.0 && (area.lastDistance > 0.0) != (plan->distance > 0.0)) {
             ++area.reversals;
         }
         area.lastDistance = plan->distance;
-        if (area.reversals > kMaxReversals) {
+        if (area.reversals > kMaxReversals || nudges >= kMaxNudges) {
             area.jump = true;
         }
         if (area.jump) {
+            if (jumps == kMaxJumps) {
+                outcome.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
+                outcome.diagnostic = QStringLiteral("the target does not come into sight");
+                return outcome;
+            }
+            ++jumps;
             // TODO: scroll as a person does when the wheel does not: with the scroll bar
             outcome = ActionOutcome::dispatch(bridge, timeLeft(), [plan](ActionOutcome &) {
                 if (auto *scrollArea = qobject_cast<QScrollArea *>(plan->area.data())) {
@@ -639,7 +686,6 @@ ActionOutcome scrollIntoSight(GuiBridge *bridge, const LiveTarget &object,
             if (!outcome.ok()) {
                 return outcome;
             }
-            ++nudges;
             continue;
         }
 
@@ -670,9 +716,17 @@ ActionOutcome scrollIntoSight(GuiBridge *bridge, const LiveTarget &object,
         }
         const auto moved = position - plan->position;
         if (std::abs(moved) < 0.5) {
+            // At a bound a notch the wrong way moves nothing too, as a point the wheel misses
+            if (!kScrollByTouch && !area.directionKnown && !area.triedOther) {
+                area.direction = -area.direction;
+                area.triedOther = true;
+                continue;
+            }
+            area.triedOther = false;
             ++area.point;
             continue;
         }
+        area.directionKnown = true;
         if ((moved > 0.0) != (plan->distance > 0.0)) {
             area.direction = -area.direction;
             continue;
@@ -680,6 +734,16 @@ ActionOutcome scrollIntoSight(GuiBridge *bridge, const LiveTarget &object,
         if (count == 1 && area.notchShift == 0.0) {
             area.notchShift = std::abs(moved);
         }
+    }
+}
+
+QRectF sightRect(QObject *object) noexcept
+{
+    if (auto *widget = qobject_cast<QWidget *>(object)) {
+        return widgetSightRect(widget);
+    }
+    if (auto *item = qobject_cast<QQuickItem *>(object)) {
+        return quickSightRect(item);
     }
     return {};
 }

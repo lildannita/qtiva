@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QPoint>
+#include <QRectF>
 #include <functional>
 #include <optional>
 
@@ -19,4 +20,7 @@ ActionOutcome scrollIntoSight(GuiBridge *bridge, const LiveTarget &object,
 ActionOutcome dispatchInSight(GuiBridge *bridge, const LiveTarget &object,
                               std::optional<QPoint> localPos, int timeoutMs,
                               std::function<void(ActionOutcome &)> work) noexcept;
+/// GUI thread. The part of the window where `object` can be seen, in window coordinates: the
+/// window and the ancestors that clip (scroll areas among them) cut it.
+QRectF sightRect(QObject *object) noexcept;
 } // namespace qtiva::agent::playback::gestures
