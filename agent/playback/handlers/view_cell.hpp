@@ -74,7 +74,7 @@ std::optional<QItemSelection> findWidgetSelection(const QAbstractItemView *view,
                                                   ActionOutcome &outcome) noexcept;
 
 /// GUI thread only. Checks that the requested cell is in the model of a QML
-/// item view (ListView, GridView, TableView, TreeView), with the split of
+/// item view (ListView, GridView, PathView, TableView, TreeView), with the split of
 /// findWidgetCell(): an error for a request that cannot fit the view, only a
 /// diagnostic for a cell that is not there (yet). A QML view is addressed by
 /// position only, the recorder has no text for it.

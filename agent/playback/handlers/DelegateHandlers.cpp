@@ -27,6 +27,7 @@ using namespace qtiva::agent::playback::handlers;
 constexpr auto kDelegateClasses = {
     "QAbstractItemView",
     "QQuickItemView",
+    "QQuickPathView",
     "QQuickTableView",
 };
 constexpr auto kTreeNodeClasses = {

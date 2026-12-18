@@ -337,6 +337,8 @@ QModelIndex findByText(const QAbstractItemView *view, const QModelIndex &parent,
 enum class QuickViewKind {
     // ListView or GridView: cells by index
     List,
+    // PathView: delegates by index, only those on the path exist
+    Path,
     Table,
     Tree,
 };
@@ -349,6 +351,9 @@ QuickViewKind quickViewKind(const QObject *view) noexcept
     }
     if (isQuickTableView(view)) {
         return QuickViewKind::Table;
+    }
+    if (view->inherits("QQuickPathView")) {
+        return QuickViewKind::Path;
     }
     return QuickViewKind::List;
 }
@@ -396,9 +401,9 @@ bool checkListIndex(const QQuickItem *view, const ViewCellRequest &request,
 {
     const auto &position = *request.position;
     if (!position.isDouble()) {
-        setInvalid(
-            outcome,
-            QStringLiteral("a ListView or GridView takes an index, got %1").arg(describe(request)));
+        setInvalid(outcome,
+                   QStringLiteral("a ListView, GridView or PathView takes an index, got %1")
+                       .arg(describe(request)));
         return false;
     }
     const auto index = position.toInt();
@@ -946,6 +951,7 @@ bool checkQuickCell(const QQuickItem *view, const ViewCellRequest &request,
     }
     switch (quickViewKind(view)) {
     case QuickViewKind::List:
+    case QuickViewKind::Path:
         return checkNoColumn(request, outcome) && checkListIndex(view, request, outcome);
     case QuickViewKind::Table:
         return checkNoColumn(request, outcome) && checkTableCell(view, request, outcome);
@@ -971,6 +977,13 @@ std::optional<QPointF> showQuickCell(QQuickItem *view, const ViewCellRequest &re
     switch (quickViewKind(view)) {
     case QuickViewKind::List:
         delegate = showListItem(view, request.position->toInt(), outcome);
+        break;
+    case QuickViewKind::Path:
+        // TODO: drag the path until the delegate shows up, as a person does
+        if (!QMetaObject::invokeMethod(view, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, delegate),
+                                       Q_ARG(int, request.position->toInt()))) {
+            setNoMethod(outcome, "itemAtIndex");
+        }
         break;
     case QuickViewKind::Table:
         delegate = showTableCell(view, requestedTableCell(*request.position), outcome);
@@ -1010,6 +1023,7 @@ QQuickItem *findQuickCellEditor(const QQuickItem *view, const ViewCellRequest &r
     QQuickItem *delegate = nullptr;
     switch (quickViewKind(view)) {
     case QuickViewKind::List:
+    case QuickViewKind::Path:
         if (!QMetaObject::invokeMethod(const_cast<QQuickItem *>(view), "itemAtIndex",
                                        Q_RETURN_ARG(QQuickItem *, delegate),
                                        Q_ARG(int, request.position->toInt()))) {

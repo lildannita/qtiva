@@ -286,6 +286,31 @@ FilterResult qItemViewFilter(const QQuickItem *item, const QMouseEvent *event) n
                                                event->type() == QEvent::MouseButtonDblClick));
 }
 
+FilterResult qPathViewClickFilter(const QQuickItem *item, const QMouseEvent *event) noexcept
+{
+    if (!utils::mouseEventCanBeFiltered(item, event)) {
+        return {};
+    }
+    item = utils::searchSpecificComponent(item, quickMetaMap().at(QuickClass::PathView));
+    if (item == nullptr) {
+        return {};
+    }
+    // The release of a drag comes before the view stops it: qPathViewFilter
+    // records where the path stops, on movementEnded()
+    if (utils::fromVariant<bool>(QQmlProperty::read(item, "moving"))) {
+        return {};
+    }
+    const auto local = item->mapFromGlobal(mouseGlobalPosF(event));
+    int index = -1;
+    QMetaObject::invokeMethod(const_cast<QQuickItem *>(item), "indexAt", Q_RETURN_ARG(int, index),
+                              Q_ARG(double, local.x()), Q_ARG(double, local.y()));
+    if (index == -1) {
+        return FilterResult(builder::mouseClick(item, event));
+    }
+    return FilterResult(builder::delegateClick(item, ViewPosition{ index },
+                                               event->type() == QEvent::MouseButtonDblClick));
+}
+
 FilterResult qTableViewFilter(const QQuickItem *item, const QMouseEvent *event) noexcept
 {
     if (!utils::mouseEventCanBeFiltered(item, event)) {
@@ -542,7 +567,7 @@ QuickAnalyzer::QuickAnalyzer(QObject *parent) noexcept
     mouseFilters_ = {
         qScrollBarFilter, qComboBoxContainerFilter, qTumblerFilter,
         qButtonsFilter, // must stay in this position
-        qItemViewFilter,  qTableViewFilter,         qTextFocusFilter,
+        qItemViewFilter,  qPathViewClickFilter,     qTableViewFilter, qTextFocusFilter,
     };
 
     signalFilters_ = {
@@ -732,6 +757,13 @@ std::pair<FilterResult, bool> QuickAnalyzer::callMouseFilters(QObject *obj, cons
     for (auto &f : mouseFilters_) {
         auto result = f(item, mouseEvent);
         if (!result.isEmpty()) {
+            // A click on a PathView: no movementEnded() follows it
+            if (postRelease_.isInitialized()
+                && utils::searchSpecificComponent(postRelease_.causedComponent,
+                                                  quickMetaMap().at(QuickClass::PathView))
+                       != nullptr) {
+                postRelease_.clear();
+            }
             return { result, false };
         }
     }
