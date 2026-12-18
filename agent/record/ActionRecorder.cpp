@@ -351,7 +351,11 @@ void ActionRecorder::handleEvent(QObject *watched, QEvent *event) noexcept
         // TouchUpdate/Cancel not needed for click recording
         break;
     case QEvent::Wheel:
-        handleWheelEvent(watched, event, kind);
+        // TODO: the wheel is not recorded. It went to the item under the cursor, so scrolling a
+        // page over a button recorded a wheelEvent on the button, in pixels that differ between
+        // devices; playback scrolls to its targets itself. Record what the wheel changed instead
+        // (a value, a scroll to an edge).
+        // handleWheelEvent(watched, event, kind);
         break;
     default:
         break;
