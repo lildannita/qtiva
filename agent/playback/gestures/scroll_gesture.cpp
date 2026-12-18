@@ -57,6 +57,8 @@ constexpr qreal kRunShare = 0.7;
 constexpr int kMaxReversals = 2;
 // The smallest width and height of a visible part that counts as seen
 constexpr qreal kMinVisible = 4.0;
+// How far inside the visible part of an area a point to act on is brought, room permitting
+constexpr qreal kPointMargin = 4.0;
 // Where on the visible part of an area the input goes: the middle first, then nearer the edges
 constexpr qreal kSpreadFractions[] = { 0.5, 0.2, 0.8 };
 // The id of the finger of a drag
@@ -164,8 +166,49 @@ qreal shiftIntoView(qreal low, qreal high, qreal extent, qreal position, qreal m
     return wanted - position;
 }
 
-// The part of the window where `item` can be seen, in window coordinates: the window and the
-// ancestors that clip cut it
+// `rect` (window coordinates) without the scroll bars among the children of `parent` that lie
+// over it: a bar of a ScrollView or a Flickable takes the presses there, even when it is
+// transparent or has nothing to scroll. A bar that is `item` or holds it stays.
+QRectF cutScrollBars(QRectF rect, const QQuickItem *parent, const QQuickItem *item) noexcept
+{
+    const auto children = parent->childItems();
+    for (const auto *bar : children) {
+        if (!bar->inherits("QQuickScrollBar") || bar == item || bar->isAncestorOf(item)) {
+            continue;
+        }
+        // A non-interactive bar accepts no button and no touch
+        if (!bar->isVisible() || !bar->isEnabled()
+            || (bar->acceptedMouseButtons() == Qt::NoButton && !bar->acceptTouchEvents())) {
+            continue;
+        }
+        const auto barRect = bar->mapRectToScene(bar->boundingRect());
+        if (!rect.intersects(barRect)) {
+            continue;
+        }
+        if (bar->property("orientation").toInt() == Qt::Vertical) {
+            if (barRect.center().x() > rect.center().x()) {
+                rect.setRight(std::min(rect.right(), barRect.left()));
+            }
+            else {
+                rect.setLeft(std::max(rect.left(), barRect.right()));
+            }
+        }
+        else if (barRect.center().y() > rect.center().y()) {
+            rect.setBottom(std::min(rect.bottom(), barRect.top()));
+        }
+        else {
+            rect.setTop(std::max(rect.top(), barRect.bottom()));
+        }
+        // A bar over the whole of it leaves nothing, not a rect turned inside out
+        if (rect.isEmpty()) {
+            return {};
+        }
+    }
+    return rect;
+}
+
+// The part of the window where `item` can be seen, in window coordinates: the window, the
+// ancestors that clip and the scroll bars over the content cut it
 QRectF quickSightRect(const QQuickItem *item) noexcept
 {
     const auto *window = item->window();
@@ -173,10 +216,14 @@ QRectF quickSightRect(const QQuickItem *item) noexcept
         return {};
     }
     QRectF rect(0.0, 0.0, window->width(), window->height());
-    for (auto *parent = item->parentItem(); parent != nullptr; parent = parent->parentItem()) {
+    for (auto *parent = item; parent != nullptr; parent = parent->parentItem()) {
         // A Flickable without clip shows its content past its bounds too
-        if (parent->clip()) {
+        if (parent != item && parent->clip()) {
             rect &= parent->mapRectToScene(parent->boundingRect());
+        }
+        rect = cutScrollBars(rect, parent, item);
+        if (rect.isEmpty()) {
+            return {};
         }
     }
     return rect;
@@ -291,18 +338,37 @@ ScrollPlan planQuickScroll(QQuickItem *item, const std::optional<QPoint> &localP
         }
         const auto inView = subject->mapRectToItem(flickable, wanted);
         const auto seen = isSeen(quickVisibleRect(flickable));
+        // The part of the area its own scroll bars, or those of its ScrollView, leave free
+        auto usable = cutScrollBars(flickable->mapRectToScene(flickable->boundingRect()), flickable,
+                                    subject);
+        if (auto *parent = flickable->parentItem(); parent != nullptr) {
+            usable = cutScrollBars(usable, parent, subject);
+        }
+        usable = usable.isEmpty() ? flickable->boundingRect() : flickable->mapRectFromScene(usable);
         auto hidden = false;
         for (const auto axis : { Axis::Y, Axis::X }) {
             const auto isY = axis == Axis::Y;
-            const auto extent = isY ? flickable->height() : flickable->width();
+            // The bounds of the position come from the whole area, the place of the target
+            // from its usable part
+            const auto fullExtent = isY ? flickable->height() : flickable->width();
+            const auto start = isY ? usable.top() : usable.left();
+            const auto extent = isY ? usable.height() : usable.width();
+            const auto low = (isY ? inView.top() : inView.left()) - start;
+            const auto high = (isY ? inView.bottom() : inView.right()) - start;
+            // A point goes a little inside, not onto the last pixel: an event takes a whole
+            // pixel, and a person aims inside too
+            const auto margin
+                = localPos.has_value() && subject == item
+                      ? std::min(kPointMargin, std::max(qreal(0), (extent - (high - low)) / 2))
+                      : 0.0;
             const auto position = flickable->property(positionName(axis)).toReal();
             const auto origin = flickable->property(isY ? "originY" : "originX").toReal();
             const auto size = flickable->property(isY ? "contentHeight" : "contentWidth").toReal();
             const auto before = flickable->property(isY ? "topMargin" : "leftMargin").toReal();
             const auto after = flickable->property(isY ? "bottomMargin" : "rightMargin").toReal();
-            const auto distance = shiftIntoView(
-                isY ? inView.top() : inView.left(), isY ? inView.bottom() : inView.right(), extent,
-                position, origin - before, origin + size + after - extent);
+            const auto distance
+                = shiftIntoView(low - margin, high - margin, extent - 2.0 * margin, position,
+                                origin - before, origin + size + after - fullExtent);
             if (std::abs(distance) < 1.0) {
                 continue;
             }
