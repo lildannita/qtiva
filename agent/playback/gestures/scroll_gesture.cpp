@@ -1,7 +1,10 @@
 #include "scroll_gesture.hpp"
 
+#include <QAbstractItemView>
+#include <QAbstractScrollArea>
 #include <QAbstractSlider>
 #include <QAbstractSpinBox>
+#include <QColumnView>
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -9,7 +12,6 @@
 #include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
-#include <QScrollArea>
 #include <QScrollBar>
 #include <QStyleHints>
 #include <QThread>
@@ -107,13 +109,31 @@ const char *positionName(Axis axis) noexcept
     Q_UNREACHABLE();
 }
 
-QScrollBar *scrollBar(const QScrollArea *area, Axis axis) noexcept
+QScrollBar *scrollBar(const QAbstractScrollArea *area, Axis axis) noexcept
 {
     switch (axis) {
     case Axis::X:
         return area->horizontalScrollBar();
     case Axis::Y:
         return area->verticalScrollBar();
+    }
+    Q_UNREACHABLE();
+}
+
+// Whether the scroll bar of `area` counts in pixels, as the plan does. An item view scrolling
+// per item counts in rows or columns.
+bool countsPixels(const QAbstractScrollArea *area, Axis axis) noexcept
+{
+    const auto *view = qobject_cast<const QAbstractItemView *>(area);
+    // QColumnView scrolls its columns in pixels whatever the mode says
+    if (view == nullptr || qobject_cast<const QColumnView *>(area) != nullptr) {
+        return true;
+    }
+    switch (axis) {
+    case Axis::X:
+        return view->horizontalScrollMode() == QAbstractItemView::ScrollPerPixel;
+    case Axis::Y:
+        return view->verticalScrollMode() == QAbstractItemView::ScrollPerPixel;
     }
     Q_UNREACHABLE();
 }
@@ -188,7 +208,7 @@ QRectF widgetVisibleRect(const QWidget *widget) noexcept
 
 QRectF areaVisibleRect(QObject *area) noexcept
 {
-    if (auto *scrollArea = qobject_cast<QScrollArea *>(area)) {
+    if (auto *scrollArea = qobject_cast<QAbstractScrollArea *>(area)) {
         return widgetVisibleRect(scrollArea->viewport());
     }
     return quickVisibleRect(qobject_cast<QQuickItem *>(area));
@@ -207,16 +227,19 @@ ScrollPlan planWidgetScroll(QWidget *widget, const std::optional<QPoint> &localP
     }
     for (auto *parent = widget->parentWidget(); parent != nullptr;
          parent = parent->parentWidget()) {
-        auto *area = qobject_cast<QScrollArea *>(parent);
+        auto *area = qobject_cast<QAbstractScrollArea *>(parent);
         const auto *viewport = area != nullptr ? area->viewport() : nullptr;
         // The scroll bars of an area are its children too, but they do not scroll with it
-        if (area == nullptr || area->widget() == nullptr || !viewport->isAncestorOf(subject)) {
+        if (area == nullptr || !viewport->isAncestorOf(subject)) {
             continue;
         }
         const QRect inView(subject->mapTo(viewport, wanted.topLeft()), wanted.size());
         const auto seen = isSeen(widgetVisibleRect(viewport));
         auto hidden = false;
         for (const auto axis : { Axis::Y, Axis::X }) {
+            if (!countsPixels(area, axis)) {
+                continue;
+            }
             const auto *bar = scrollBar(area, axis);
             const auto isY = axis == Axis::Y;
             const auto distance
@@ -318,7 +341,7 @@ AreaState readArea(QObject *area, Axis axis) noexcept
     if (area == nullptr) {
         return { true, false, 0.0 };
     }
-    if (auto *scrollArea = qobject_cast<QScrollArea *>(area)) {
+    if (auto *scrollArea = qobject_cast<QAbstractScrollArea *>(area)) {
         return { false, false, static_cast<qreal>(scrollBar(scrollArea, axis)->value()) };
     }
     return { false, area->property("moving").toBool(),
@@ -350,7 +373,7 @@ QQuickItem *quickItemAt(QQuickItem *item, const QPointF &scenePos) noexcept
 // itself. A MouseArea with onWheel cannot be told: a nudge that moves nothing tells it.
 bool reachesArea(QObject *area, Axis axis, const QPointF &pos) noexcept
 {
-    if (auto *scrollArea = qobject_cast<QScrollArea *>(area)) {
+    if (auto *scrollArea = qobject_cast<QAbstractScrollArea *>(area)) {
         for (auto *widget = scrollArea->window()->childAt(pos.toPoint()); widget != nullptr;
              widget = widget->parentWidget()) {
             if (widget == scrollArea || widget == scrollBar(scrollArea, axis)) {
@@ -394,7 +417,7 @@ std::vector<QPointF> spreadPoints(const QRectF &rect) noexcept
 std::optional<QPointF> wheelPoint(QObject *area, Axis axis, int index) noexcept
 {
     std::vector<QPointF> points;
-    if (auto *scrollArea = qobject_cast<QScrollArea *>(area)) {
+    if (auto *scrollArea = qobject_cast<QAbstractScrollArea *>(area)) {
         if (const auto *bar = scrollBar(scrollArea, axis); bar->isVisible()) {
             if (const auto rect = widgetVisibleRect(bar); !rect.isEmpty()) {
                 points.push_back(rect.center());
@@ -419,7 +442,7 @@ void sendWheel(QObject *area, Axis axis, int notch, const QPointF &pos) noexcept
     QObject *receiver = nullptr;
     QPointF local;
     QPointF global;
-    if (auto *scrollArea = qobject_cast<QScrollArea *>(area)) {
+    if (auto *scrollArea = qobject_cast<QAbstractScrollArea *>(area)) {
         auto *top = scrollArea->window();
         auto *widget = top->childAt(pos.toPoint());
         if (widget == nullptr) {
@@ -451,7 +474,7 @@ void sendWheel(QObject *area, Axis axis, int notch, const QPointF &pos) noexcept
 std::optional<Drag> planDrag(QObject *area, Axis axis, qreal distance, int index) noexcept
 {
     QWindow *window = nullptr;
-    if (auto *scrollArea = qobject_cast<QScrollArea *>(area)) {
+    if (auto *scrollArea = qobject_cast<QAbstractScrollArea *>(area)) {
         window = scrollArea->window()->windowHandle();
     }
     else {
@@ -627,6 +650,8 @@ ActionOutcome scrollIntoSight(GuiBridge *bridge, const LiveTarget &object,
         bool triedOther = false;
         // The wheel cannot bring the target into sight: the position is set directly
         bool jump = false;
+        // The area has been seen holding still before the first nudge
+        bool settled = false;
     };
     // A notch moves the content of an area by its own step along each axis
     std::map<std::pair<const QObject *, Axis>, AreaProgress> progress;
@@ -658,6 +683,19 @@ ActionOutcome scrollIntoSight(GuiBridge *bridge, const LiveTarget &object,
         }
 
         auto &area = progress[{ plan->area.data(), plan->axis }];
+        // A widget area tells nothing while it moves, as QColumnView sliding to a new column:
+        // the plan is made again once it holds still
+        if (!area.settled) {
+            area.settled = true;
+            auto position = plan->position;
+            outcome = waitSettled(bridge, plan->area, plan->axis, timeLeft, position);
+            if (!outcome.ok()) {
+                return outcome;
+            }
+            if (std::abs(position - plan->position) >= 0.5) {
+                continue;
+            }
+        }
         if (area.lastDistance != 0.0 && (area.lastDistance > 0.0) != (plan->distance > 0.0)) {
             ++area.reversals;
         }
@@ -674,7 +712,7 @@ ActionOutcome scrollIntoSight(GuiBridge *bridge, const LiveTarget &object,
             ++jumps;
             // TODO: scroll as a person does when the wheel does not: with the scroll bar
             outcome = ActionOutcome::dispatch(bridge, timeLeft(), [plan](ActionOutcome &) {
-                if (auto *scrollArea = qobject_cast<QScrollArea *>(plan->area.data())) {
+                if (auto *scrollArea = qobject_cast<QAbstractScrollArea *>(plan->area.data())) {
                     auto *bar = scrollBar(scrollArea, plan->axis);
                     bar->setValue(bar->value() + qRound(plan->distance));
                 }
