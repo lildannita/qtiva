@@ -515,6 +515,12 @@ bool positionViewAtCell(QQuickItem *view, const QPoint &cell, ActionOutcome &out
 QQuickItem *showTableCell(QQuickItem *view, const QPoint &cell, ActionOutcome &outcome) noexcept
 {
     // TODO: scroll with the wheel towards the cell until its delegate shows up
+    // Rows a tree node has just expanded count only after the next layout:
+    // until then positionViewAtCell() ignores a cell among them
+    if (!QMetaObject::invokeMethod(view, "forceLayout")) {
+        setNoMethod(outcome, "forceLayout");
+        return nullptr;
+    }
     if (!positionViewAtCell(view, cell, outcome)) {
         return nullptr;
     }
