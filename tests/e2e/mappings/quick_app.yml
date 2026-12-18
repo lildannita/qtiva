@@ -136,3 +136,21 @@
 - id: obj_valuesSwipe
   path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/valuesArea/valuesPagesGroup/QQuickColumn/valuesSwipe"
 
+- id: Item_views
+  path: "mainWindow/areas/areasItemViews"
+  description: "Item views"
+
+- id: obj_viewsList
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/itemViewsArea/viewsListGroup/viewsList"
+
+- id: obj_viewsGrid
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/itemViewsArea/viewsListGroup/viewsGrid"
+
+- id: obj_viewsPath
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/itemViewsArea/viewsListGroup/viewsPath"
+
+- id: obj_viewsTable
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/itemViewsArea/viewsTablesGroup/viewsTable"
+
+- id: obj_viewsTree
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/itemViewsArea/viewsTablesGroup/viewsTree"

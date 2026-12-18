@@ -53,3 +53,16 @@ script = "quick/text.js"
 
 [[tests]]
 script = "quick/values.js"
+
+[[tests]]
+script = "quick/item_views.js"
+
+[[tests]]
+script = "quick/item_views_table_qt6.js"
+qt = ["6.5", "6.8"]
+reason = "the Qt 5 TableView has no edit delegate"
+
+[[tests]]
+script = "quick/item_views_table_qt5.js"
+qt = ["5.15"]
+reason = "the Qt 6 table is edited in its edit delegate"
