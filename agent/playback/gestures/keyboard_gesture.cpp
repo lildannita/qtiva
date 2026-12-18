@@ -10,6 +10,7 @@
 #include <QtTest/QTest>
 
 #include "gesture_target.hpp"
+#include "scroll_gesture.hpp"
 
 namespace {
 void ensureFocus(const qtiva::agent::playback::gestures::ResolvedKbdTarget &t) noexcept
@@ -138,32 +139,33 @@ namespace qtiva::agent::playback::gestures {
 ActionOutcome keyClick(GuiBridge *bridge, const LiveTarget &object, int key,
                        Qt::KeyboardModifiers modifiers, int timeoutMs) noexcept
 {
-    return ActionOutcome::dispatch(bridge, timeoutMs,
-                                   [object, key, modifiers](ActionOutcome &inner) {
-                                       auto resolution = resolveKbdTarget(object.get());
-                                       if (!resolution.ok()) {
-                                           inner.fromResolution(std::move(resolution));
-                                           return;
-                                       }
-                                       ensureFocus(resolution.target);
-                                       deliverKeyClick(resolution.target, key, modifiers);
-                                   });
+    return dispatchInSight(bridge, object, std::nullopt, timeoutMs,
+                           [object, key, modifiers](ActionOutcome &inner) {
+                               auto resolution = resolveKbdTarget(object.get());
+                               if (!resolution.ok()) {
+                                   inner.fromResolution(std::move(resolution));
+                                   return;
+                               }
+                               ensureFocus(resolution.target);
+                               deliverKeyClick(resolution.target, key, modifiers);
+                           });
 }
 
 ActionOutcome typeText(GuiBridge *bridge, const LiveTarget &object, const QString &text,
                        int timeoutMs) noexcept
 {
-    return ActionOutcome::dispatch(bridge, timeoutMs, [object, text](ActionOutcome &inner) {
-        auto resolution = resolveKbdTarget(object.get());
-        if (!resolution.ok()) {
-            inner.fromResolution(std::move(resolution));
-            return;
-        }
-        ensureFocus(resolution.target);
-        if (text.isEmpty()) {
-            return; // empty typeText is a successful no-op
-        }
-        deliverKeyClicks(resolution.target, text);
-    });
+    return dispatchInSight(bridge, object, std::nullopt, timeoutMs,
+                           [object, text](ActionOutcome &inner) {
+                               auto resolution = resolveKbdTarget(object.get());
+                               if (!resolution.ok()) {
+                                   inner.fromResolution(std::move(resolution));
+                                   return;
+                               }
+                               ensureFocus(resolution.target);
+                               if (text.isEmpty()) {
+                                   return; // empty typeText is a successful no-op
+                               }
+                               deliverKeyClicks(resolution.target, text);
+                           });
 }
 } // namespace qtiva::agent::playback::gestures

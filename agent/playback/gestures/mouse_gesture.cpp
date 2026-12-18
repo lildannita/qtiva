@@ -10,6 +10,7 @@
 #include <algorithm>
 
 #include "gesture_target.hpp"
+#include "scroll_gesture.hpp"
 #include "common/ipc_playback_protocol.hpp"
 
 namespace {
@@ -117,33 +118,33 @@ ActionOutcome mouseClick(GuiBridge *bridge, const LiveTarget &object, Qt::MouseB
                          Qt::KeyboardModifiers modifiers, std::optional<QPoint> localPos,
                          int timeoutMs) noexcept
 {
-    return ActionOutcome::dispatch(bridge, timeoutMs,
-                                   [object, button, modifiers, localPos](ActionOutcome &inner) {
-                                       runMouseOperation(MouseOperation::Click, object.get(),
-                                                         button, modifiers, localPos, inner);
-                                   });
+    return dispatchInSight(bridge, object, localPos, timeoutMs,
+                           [object, button, modifiers, localPos](ActionOutcome &inner) {
+                               runMouseOperation(MouseOperation::Click, object.get(), button,
+                                                 modifiers, localPos, inner);
+                           });
 }
 
 ActionOutcome mouseDblClick(GuiBridge *bridge, const LiveTarget &object, Qt::MouseButton button,
                             Qt::KeyboardModifiers modifiers, std::optional<QPoint> localPos,
                             int timeoutMs) noexcept
 {
-    return ActionOutcome::dispatch(bridge, timeoutMs,
-                                   [object, button, modifiers, localPos](ActionOutcome &inner) {
-                                       runMouseOperation(MouseOperation::DblClick, object.get(),
-                                                         button, modifiers, localPos, inner);
-                                   });
+    return dispatchInSight(bridge, object, localPos, timeoutMs,
+                           [object, button, modifiers, localPos](ActionOutcome &inner) {
+                               runMouseOperation(MouseOperation::DblClick, object.get(), button,
+                                                 modifiers, localPos, inner);
+                           });
 }
 
 ActionOutcome mousePressReleaseOutside(GuiBridge *bridge, const LiveTarget &object,
                                        Qt::MouseButton button, Qt::KeyboardModifiers modifiers,
                                        std::optional<QPoint> localPos, int timeoutMs) noexcept
 {
-    return ActionOutcome::dispatch(
-        bridge, timeoutMs, [object, button, modifiers, localPos](ActionOutcome &inner) {
-            runMouseOperation(MouseOperation::CancelledClick, object.get(), button, modifiers,
-                              localPos, inner);
-        });
+    return dispatchInSight(bridge, object, localPos, timeoutMs,
+                           [object, button, modifiers, localPos](ActionOutcome &inner) {
+                               runMouseOperation(MouseOperation::CancelledClick, object.get(),
+                                                 button, modifiers, localPos, inner);
+                           });
 }
 
 ActionOutcome mouseHold(GuiBridge *bridge, const LiveTarget &object, Qt::MouseButton button,
@@ -152,11 +153,11 @@ ActionOutcome mouseHold(GuiBridge *bridge, const LiveTarget &object, Qt::MouseBu
 {
     QElapsedTimer timer;
     timer.start();
-    auto outcome = ActionOutcome::dispatch(
-        bridge, timeoutMs, [object, button, modifiers, localPos](ActionOutcome &inner) {
-            runMouseOperation(MouseOperation::Press, object.get(), button, modifiers, localPos,
-                              inner);
-        });
+    auto outcome = dispatchInSight(bridge, object, localPos, timeoutMs,
+                                   [object, button, modifiers, localPos](ActionOutcome &inner) {
+                                       runMouseOperation(MouseOperation::Press, object.get(),
+                                                         button, modifiers, localPos, inner);
+                                   });
     if (!outcome.ok()) {
         return outcome;
     }
@@ -187,8 +188,8 @@ ActionOutcome wheelEvent(GuiBridge *bridge, const LiveTarget &object, QPoint pix
                          QPoint angleDelta, Qt::KeyboardModifiers modifiers,
                          std::optional<QPoint> localPos, int timeoutMs) noexcept
 {
-    return ActionOutcome::dispatch(
-        bridge, timeoutMs,
+    return dispatchInSight(
+        bridge, object, localPos, timeoutMs,
         [object, pixelDelta, angleDelta, modifiers, localPos](ActionOutcome &inner) {
             // QtTest has no wheel helper. We post a QWheelEvent directly to
             // the receiving QWidget / QWindow.

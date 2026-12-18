@@ -7,14 +7,11 @@
 #include <QCheckBox>
 #include <QRadioButton>
 #include <QRectF>
-#include <QScrollArea>
 #include <QStringLiteral>
 #include <QStyle>
 #include <QStyleOption>
 #include <QWidget>
 #include <QWindow>
-
-#include <algorithm>
 
 namespace {
 // Common "object -> (widget) OR (QQuickItem + window)" classification
@@ -129,22 +126,7 @@ TargetResolution resolveGestureTarget(QObject *object, std::optional<QPoint> exp
         else {
             out.target.localPos = QPoint(width / 2, height / 2);
         }
-
-        // TODO: scroll as a person does, with the wheel or the scroll bar
-        for (auto *parent = widget->parentWidget(); parent != nullptr;
-             parent = parent->parentWidget()) {
-            auto *area = qobject_cast<QScrollArea *>(parent);
-            if (area == nullptr || area->widget() == nullptr) {
-                continue;
-            }
-            if (explicitLocal.has_value()) {
-                const auto pos = widget->mapTo(area->widget(), out.target.localPos);
-                area->ensureVisible(pos.x(), pos.y(), 0, 0);
-            }
-            else {
-                area->ensureWidgetVisible(widget, 0, 0);
-            }
-        }
+        // scrollIntoSight() has run before: a point still outside is one no scrolling shows
         if (!top->rect().contains(widget->mapTo(top, out.target.localPos))) {
             out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
             out.diagnostic = QStringLiteral("the point to act on is outside the window");
@@ -170,34 +152,6 @@ TargetResolution resolveGestureTarget(QObject *object, std::optional<QPoint> exp
         const auto itemCenter = explicitLocal.has_value()
                                     ? QPointF(*explicitLocal)
                                     : QPointF(rect.width() / 2.0, rect.height() / 2.0);
-
-        // TODO: scroll as a person does, with the wheel or by dragging the content
-        const auto wanted = explicitLocal.has_value() ? QRectF(itemCenter, QSizeF(1.0, 1.0)) : rect;
-        for (auto *flickable = item->parentItem(); flickable != nullptr;
-             flickable = flickable->parentItem()) {
-            if (!flickable->inherits("QQuickFlickable")) {
-                continue;
-            }
-            const auto inView = item->mapRectToItem(flickable, wanted);
-            const auto scrollAxis = [flickable](const char *position, const char *origin,
-                                                const char *size, qreal extent, qreal low,
-                                                qreal high) {
-                const auto delta
-                    = low < 0.0 ? low : (high > extent ? std::min(high - extent, low) : 0.0);
-                if (delta == 0.0) {
-                    return;
-                }
-                const auto current = flickable->property(position).toReal();
-                const auto min = flickable->property(origin).toReal();
-                const auto max = std::max(min, min + flickable->property(size).toReal() - extent);
-                flickable->setProperty(position, std::clamp(current + delta, min, max));
-            };
-            scrollAxis("contentX", "originX", "contentWidth", flickable->width(), inView.left(),
-                       inView.right());
-            scrollAxis("contentY", "originY", "contentHeight", flickable->height(), inView.top(),
-                       inView.bottom());
-        }
-
         const auto scenePos = item->mapToScene(itemCenter);
         if (!QRectF(0.0, 0.0, win->width(), win->height()).contains(scenePos)) {
             out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;

@@ -11,12 +11,14 @@
 #include <QUndoView>
 #include <QWidget>
 
+#include <memory>
 #include <optional>
 
 #include "class_check.hpp"
 #include "view_cell.hpp"
 #include "common/ipc_playback_protocol.hpp"
 #include "playback/gestures/mouse_gesture.hpp"
+#include "playback/gestures/scroll_gesture.hpp"
 
 namespace {
 using namespace qtiva::agent::playback;
@@ -81,8 +83,32 @@ ActionOutcome performDelegateClick(const ActionContext &ctx, bool isDouble) noex
 {
     const auto request = readViewCellRequest(ctx.params);
     const auto liveTarget = *ctx.target;
-    return ActionOutcome::dispatch(
-        ctx.guiBridge, ctx.remainingMs(), [liveTarget, request, isDouble](ActionOutcome &inner) {
+    // The view shows the cell, then the areas around the view show that point of it
+    auto cellPoint = std::make_shared<std::optional<QPoint>>();
+    auto outcome = ActionOutcome::dispatch(
+        ctx.guiBridge, ctx.remainingMs(), [liveTarget, request, cellPoint](ActionOutcome &inner) {
+            auto *target = liveTarget.get();
+            if (target == nullptr) {
+                inner.setTargetGone();
+                return;
+            }
+            if (auto *view = qobject_cast<QAbstractItemView *>(target)) {
+                if (const auto point = showWidgetCell(view, request, inner); point.has_value()) {
+                    *cellPoint = view->viewport()->mapTo(view, *point);
+                }
+            }
+            else if (auto *view = qobject_cast<QQuickItem *>(target)) {
+                if (const auto point = showQuickCell(view, request, inner); point.has_value()) {
+                    *cellPoint = point->toPoint();
+                }
+            }
+        });
+    if (!outcome.ok()) {
+        return outcome;
+    }
+    return gestures::dispatchInSight(
+        ctx.guiBridge, liveTarget, *cellPoint, ctx.remainingMs(),
+        [liveTarget, request, isDouble](ActionOutcome &inner) {
             auto *target = liveTarget.get();
             if (target == nullptr) {
                 inner.setTargetGone();

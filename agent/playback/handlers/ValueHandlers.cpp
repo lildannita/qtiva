@@ -18,6 +18,7 @@
 
 #include "property_writer.hpp"
 #include "playback/gestures/mouse_gesture.hpp"
+#include "playback/gestures/scroll_gesture.hpp"
 #include "common/change_type.hpp"
 #include "common/ipc_playback_protocol.hpp"
 
@@ -433,28 +434,29 @@ ActionOutcome ChangeValueHandler::perform(const ActionContext &ctx) noexcept
     const auto ct = static_cast<qtiva::common::ChangeType>(ctRaw);
     const auto liveTarget = *ctx.target;
 
-    return ActionOutcome::dispatch(ctx.guiBridge, ctx.remainingMs(),
-                                   [liveTarget, ct](ActionOutcome &inner) {
-                                       auto *const target = liveTarget.get();
-                                       if (target == nullptr) {
-                                           inner.setTargetGone();
-                                           return;
-                                       }
+    return gestures::dispatchInSight(
+        ctx.guiBridge, liveTarget, std::nullopt, ctx.remainingMs(),
+        [liveTarget, ct](ActionOutcome &inner) {
+            auto *const target = liveTarget.get();
+            if (target == nullptr) {
+                inner.setTargetGone();
+                return;
+            }
 
-                                       if (target->inherits("QAbstractSlider")) {
-                                           changeSliderValue(target, ct, inner);
-                                           return;
-                                       }
-                                       if (isWidgetSpinBox(target)) {
-                                           changeSpinBoxValue(target, ct, /*isQuick=*/false, inner);
-                                           return;
-                                       }
-                                       if (target->inherits("QQuickSpinBox")) {
-                                           changeSpinBoxValue(target, ct, /*isQuick=*/true, inner);
-                                           return;
-                                       }
+            if (target->inherits("QAbstractSlider")) {
+                changeSliderValue(target, ct, inner);
+                return;
+            }
+            if (isWidgetSpinBox(target)) {
+                changeSpinBoxValue(target, ct, /*isQuick=*/false, inner);
+                return;
+            }
+            if (target->inherits("QQuickSpinBox")) {
+                changeSpinBoxValue(target, ct, /*isQuick=*/true, inner);
+                return;
+            }
 
-                                       recordUnsupportedClass(target, inner);
-                                   });
+            recordUnsupportedClass(target, inner);
+        });
 }
 } // namespace qtiva::agent::playback::handlers

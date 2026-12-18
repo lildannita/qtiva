@@ -171,6 +171,7 @@ set(agent_HEADERS
     playback/gestures/mouse_gesture.hpp
     playback/gestures/touch_gesture.hpp
     playback/gestures/keyboard_gesture.hpp
+    playback/gestures/scroll_gesture.hpp
 )
 set(agent_SOURCES
     utils/object_path.cpp
@@ -220,6 +221,7 @@ set(agent_SOURCES
     playback/gestures/mouse_gesture.cpp
     playback/gestures/touch_gesture.cpp
     playback/gestures/keyboard_gesture.cpp
+    playback/gestures/scroll_gesture.cpp
 )
 if(_PLATFORM STREQUAL "android")
     list(APPEND agent_MOC_HEADERS

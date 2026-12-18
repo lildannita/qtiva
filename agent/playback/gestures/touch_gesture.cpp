@@ -11,6 +11,7 @@
 #include <functional>
 
 #include "gesture_target.hpp"
+#include "scroll_gesture.hpp"
 #include "playback/GuiBridge.hpp"
 #include "utils/qt_compat.hpp"
 
@@ -85,9 +86,10 @@ namespace qtiva::agent::playback::gestures {
 ActionOutcome touchClick(GuiBridge *bridge, const LiveTarget &object,
                          std::optional<QPoint> localPos, int timeoutMs) noexcept
 {
-    return ActionOutcome::dispatch(bridge, timeoutMs, [object, localPos](ActionOutcome &inner) {
-        runTouchOperation(TouchOperation::Tap, object.get(), localPos, inner);
-    });
+    return dispatchInSight(
+        bridge, object, localPos, timeoutMs, [object, localPos](ActionOutcome &inner) {
+            runTouchOperation(TouchOperation::Tap, object.get(), localPos, inner);
+        });
 }
 
 ActionOutcome touchHold(GuiBridge *bridge, const LiveTarget &object, std::optional<QPoint> localPos,
@@ -95,10 +97,10 @@ ActionOutcome touchHold(GuiBridge *bridge, const LiveTarget &object, std::option
 {
     QElapsedTimer timer;
     timer.start();
-    auto outcome
-        = ActionOutcome::dispatch(bridge, timeoutMs, [object, localPos](ActionOutcome &inner) {
-              runTouchOperation(TouchOperation::Press, object.get(), localPos, inner);
-          });
+    auto outcome = dispatchInSight(
+        bridge, object, localPos, timeoutMs, [object, localPos](ActionOutcome &inner) {
+            runTouchOperation(TouchOperation::Press, object.get(), localPos, inner);
+        });
     if (!outcome.ok()) {
         return outcome;
     }
@@ -113,20 +115,21 @@ ActionOutcome touchHold(GuiBridge *bridge, const LiveTarget &object, std::option
 ActionOutcome touchDblClick(GuiBridge *bridge, const LiveTarget &object,
                             std::optional<QPoint> localPos, int timeoutMs) noexcept
 {
-    return ActionOutcome::dispatch(bridge, timeoutMs, [object, localPos](ActionOutcome &inner) {
-        runTouchOperation(TouchOperation::Tap, object.get(), localPos, inner);
-        if (!inner.ok()) {
-            return;
-        }
-        // TODO:
-        // QThread::sleep blocks the GUI thread for the gap. This is a
-        // deliberate choice: calling QTest::qWait (which pumps events)
-        // would let arbitrary queued events - including our own bridge
-        // callbacks - execute re-entrantly inside this lambda. The
-        // playback thread is already committed to this call, so pausing
-        // the GUI briefly is acceptable. But this logic requires recheck.
-        QThread::msleep(static_cast<unsigned long>(doubleTapGapMs()));
-        runTouchOperation(TouchOperation::Tap, object.get(), localPos, inner);
-    });
+    return dispatchInSight(
+        bridge, object, localPos, timeoutMs, [object, localPos](ActionOutcome &inner) {
+            runTouchOperation(TouchOperation::Tap, object.get(), localPos, inner);
+            if (!inner.ok()) {
+                return;
+            }
+            // TODO:
+            // QThread::sleep blocks the GUI thread for the gap. This is a
+            // deliberate choice: calling QTest::qWait (which pumps events)
+            // would let arbitrary queued events - including our own bridge
+            // callbacks - execute re-entrantly inside this lambda. The
+            // playback thread is already committed to this call, so pausing
+            // the GUI briefly is acceptable. But this logic requires recheck.
+            QThread::msleep(static_cast<unsigned long>(doubleTapGapMs()));
+            runTouchOperation(TouchOperation::Tap, object.get(), localPos, inner);
+        });
 }
 } // namespace qtiva::agent::playback::gestures
