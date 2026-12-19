@@ -3,4 +3,5 @@
 	url = git@github.com:lildannita/QtAndroidCMake.git
 [submodule "tests/3rdparty/qttreeview"]
 	path = tests/3rdparty/qttreeview
-	url = https://code.qt.io/qt-extensions/qttreeview.git
+	url = https://github.com/lildannita/qttreeview.git
+	branch = qt5.15-fixes
