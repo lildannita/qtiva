@@ -154,3 +154,54 @@
 
 - id: obj_viewsTree
   path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/itemViewsArea/viewsTablesGroup/viewsTree"
+
+- id: Menus
+  path: "mainWindow/areas/areasMenus"
+  description: "Menus"
+
+- id: Cut
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/menusArea/menusToolGroup/menusToolBar/QQuickRow/menusCut"
+  description: "Cut"
+
+- id: Paste
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/menusArea/menusToolGroup/menusToolBar/QQuickRow/menusPaste"
+  description: "Paste"
+
+- id: Popup
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/menusArea/menusToolGroup/menusPopupButton"
+  description: "Popup"
+
+- id: obj_menusPopupMenu
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/menusArea/menusToolGroup/menusPopupButton/menusPopupMenu"
+
+- id: obj_menusPopupList
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/menusArea/menusToolGroup/menusPopupButton/menusPopupMenu/QQuickListView"
+
+- id: Second
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/menusArea/menusToolGroup/menusPopupButton/menusPopupMenu/MenuItem_1"
+  description: "Second"
+
+- id: obj_menusContextGroup
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/menusArea/menusContextGroup"
+
+- id: obj_menusContextArea
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/menusArea/menusContextGroup/menusContextTarget/menusContextArea"
+
+- id: obj_menusContextMenu
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/menusArea/menusContextGroup/menusContextTarget/menusContextMenu"
+
+- id: Rename
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/menusArea/menusContextGroup/menusContextTarget/menusContextMenu/MenuItem"
+  description: "Rename"
+
+- id: Save
+  path: "mainWindow/menuBar/menusFileMenu/menusSave"
+  description: "&Save"
+
+- id: second_txt
+  path: "mainWindow/menuBar/menusFileMenu/menusRecentMenu/menusRecentSecond"
+  description: "second.txt"
+
+- id: Word_wrap
+  path: "mainWindow/menuBar/menusFileMenu/menusWordWrap"
+  description: "&Word wrap"

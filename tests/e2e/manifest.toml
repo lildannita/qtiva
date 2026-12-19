@@ -66,3 +66,6 @@ reason = "the Qt 5 TableView has no edit delegate"
 script = "quick/item_views_table_qt5.js"
 qt = ["5.15"]
 reason = "the Qt 6 table is edited in its edit delegate"
+
+[[tests]]
+script = "quick/menus.js"
