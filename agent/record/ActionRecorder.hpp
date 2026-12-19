@@ -91,6 +91,9 @@ private:
     std::optional<FilterResult> delayedResult_;
     std::unique_ptr<QMouseEvent> delayedMouseEvent_;
     bool doubleClickDetected_ = false;
+    // A second QtQuick press inside the double-click interval. Qt follows it with a double click
+    // only if the mouse stayed near the first press; with none by the release, it is a new press.
+    bool quickPressUndecided_ = false;
     // A release only the window got, kept for deferWindowRelease()
     std::unique_ptr<QMouseEvent> windowRelease_;
     // A double click only the window got, kept for deferWindowDblClick():

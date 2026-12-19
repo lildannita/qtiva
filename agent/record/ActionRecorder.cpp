@@ -187,6 +187,7 @@ void ActionRecorder::resetAll() noexcept
     delayedResult_.reset();
     delayedMouseEvent_.reset();
     doubleClickDetected_ = false;
+    quickPressUndecided_ = false;
     windowRelease_.reset();
     windowDblClick_.reset();
     lastPress_ = {};
@@ -397,6 +398,9 @@ void ActionRecorder::handleMousePress(QObject *receiver, QMouseEvent *event,
         }
         else if (kind == TargetKind::Quick) {
             doubleClickTimer_.stop();
+            // The press may turn out a new one, so it gets its filter; a double click resets it
+            quickAnalyzer_->setMousePressFilter(receiver, event);
+            quickPressUndecided_ = true;
         }
     }
     else {
@@ -442,6 +446,17 @@ void ActionRecorder::handleMouseRelease(QObject *receiver, QMouseEvent *event, T
             receiver = pressed;
             event = redirected.get();
         }
+    }
+
+    // No double click followed the press: the first click is recorded, the press is a new one
+    if (quickPressUndecided_) {
+        quickPressUndecided_ = false;
+        if (delayedResult_.has_value()) {
+            emitFilterResult(*delayedResult_);
+        }
+        delayedResult_.reset();
+        delayedMouseEvent_.reset();
+        doubleClickTimer_.start(QApplication::doubleClickInterval());
     }
 
     lastRelease_.timestampMs = QDateTime::currentMSecsSinceEpoch();
@@ -504,6 +519,7 @@ void ActionRecorder::handleMouseDblClick(QObject *receiver, QMouseEvent *event,
     }
     doubleClickTimer_.stop();
     doubleClickDetected_ = true;
+    quickPressUndecided_ = false;
     delayedMouseEvent_ = utils::cloneMouseEvent(event);
     lastRelease_ = {};
 }
@@ -564,6 +580,8 @@ void ActionRecorder::deferWindowRelease(const QMouseEvent *event) noexcept
 // then records a double click rather than a second click.
 void ActionRecorder::deferWindowDblClick(const QMouseEvent *event) noexcept
 {
+    // The press was part of a double click, even if no item gets it
+    quickPressUndecided_ = false;
     if (qobject_cast<QQuickItem *>(lastPress_.receiver.data()) == nullptr) {
         return;
     }
