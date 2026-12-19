@@ -2,7 +2,8 @@ import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Window 2.15
 
-// Popups: popup, modal dialog, drawer, second window and a button created later.
+// Popups: popup, modal popup without dimming, modal dialog, drawer, second window and a button
+// created later.
 // Commands: closeDialog, closeWindow, waitFor, waitForCreation.
 AreaPage {
     id: page
@@ -17,6 +18,12 @@ AreaPage {
             objectName: "popupsOpenPopup"
             text: qsTr("Popup")
             onClicked: popup.open()
+        }
+
+        Button {
+            objectName: "popupsOpenUndimmed"
+            text: qsTr("Modal popup without dimming")
+            onClicked: undimmedPopup.open()
         }
 
         Button {
@@ -101,6 +108,22 @@ AreaPage {
                 page.report(popupButton, "clicked");
                 popup.close();
             }
+        }
+
+    }
+
+    // Modal without dimming: QQuickOverlay itself takes a press past it, there is no dimmer
+    Popup {
+        id: undimmedPopup
+
+        objectName: "popupsUndimmedPopup"
+        modal: true
+        dim: false
+        anchors.centerIn: Overlay.overlay
+        onClosed: page.report(undimmedPopup, "closed")
+
+        Label {
+            text: qsTr("Click past me")
         }
 
     }
