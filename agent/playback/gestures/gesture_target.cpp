@@ -16,6 +16,15 @@
 #include "scroll_gesture.hpp"
 
 namespace {
+// An event goes to a whole pixel. The left and top edges of `rect` are in it, the right and
+// bottom edges are where what lies past it starts: QQuickItem::contains() and QRect take the
+// same rule, so a scroll bar on any side gets the presses on its own edges and none past them
+bool containsEventPoint(const QRectF &rect, const QPoint &point) noexcept
+{
+    return point.x() >= rect.left() && point.x() < rect.right() && point.y() >= rect.top()
+           && point.y() < rect.bottom();
+}
+
 // Common "object -> (widget) OR (QQuickItem + window)" classification
 void classifyTarget(QObject *object,
                     qtiva::agent::playback::gestures::TargetResolutionBase &resolution,
@@ -128,7 +137,7 @@ TargetResolution resolveGestureTarget(QObject *object, std::optional<QPoint> exp
         else {
             out.target.localPos = QPoint(width / 2, height / 2);
         }
-        if (!sightRect(widget).contains(widget->mapTo(top, out.target.localPos))) {
+        if (!containsEventPoint(sightRect(widget), widget->mapTo(top, out.target.localPos))) {
             out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
             out.diagnostic = QStringLiteral("the point to act on is out of sight");
             return out;
@@ -154,7 +163,7 @@ TargetResolution resolveGestureTarget(QObject *object, std::optional<QPoint> exp
                                     ? QPointF(*explicitLocal)
                                     : QPointF(rect.width() / 2.0, rect.height() / 2.0);
         const auto scenePos = item->mapToScene(itemCenter);
-        if (!sightRect(item).contains(scenePos)) {
+        if (!containsEventPoint(sightRect(item), scenePos.toPoint())) {
             out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
             out.diagnostic = QStringLiteral("the point to act on is out of sight");
             return out;
