@@ -30,6 +30,7 @@
 #include <QWheelEvent>
 #include <QWidget>
 
+#include <algorithm>
 #include <memory>
 
 #include "action_builder.hpp"
@@ -192,6 +193,7 @@ void ActionRecorder::resetAll() noexcept
     delayedMouseEvent_.reset();
     doubleClickDetected_ = false;
     quickPressUndecided_ = false;
+    overlayPress_ = {};
     windowRelease_.reset();
     windowDblClick_.reset();
     lastPress_ = {};
@@ -366,11 +368,34 @@ void ActionRecorder::handleEvent(QObject *watched, QEvent *event) noexcept
         return;
     }
 
-    if (type == QEvent::MouseButtonRelease && watched->inherits("QQuickWindow")) {
-        deferWindowRelease(static_cast<QMouseEvent *>(event));
+    // The window gets a mouse event before its items do
+    if (watched->inherits("QQuickWindow")) {
+        switch (type) {
+        case QEvent::MouseButtonPress: {
+            deferWindowPress(static_cast<QQuickWindow *>(watched),
+                             static_cast<QMouseEvent *>(event));
+            break;
+        }
+        case QEvent::MouseButtonRelease: {
+            settleWindowPress();
+            overlayPress_.droppedRelease = overlayPress_.recorded ? event : nullptr;
+            overlayPress_.recorded = false;
+            if (overlayPress_.droppedRelease == nullptr) {
+                deferWindowRelease(static_cast<QMouseEvent *>(event));
+            }
+            break;
+        }
+        case QEvent::MouseButtonDblClick: {
+            deferWindowDblClick(static_cast<QMouseEvent *>(event));
+            break;
+        }
+        default: {
+            break;
+        }
+        }
     }
-    if (type == QEvent::MouseButtonDblClick && watched->inherits("QQuickWindow")) {
-        deferWindowDblClick(static_cast<QMouseEvent *>(event));
+    if (type == QEvent::MouseButtonRelease && event == overlayPress_.droppedRelease) {
+        return;
     }
 
     if (!dedup_.shouldProcess(watched, event)) {
@@ -442,6 +467,7 @@ void ActionRecorder::handleEvent(QObject *watched, QEvent *event) noexcept
 void ActionRecorder::handleMousePress(QObject *receiver, QMouseEvent *event,
                                       TargetKind kind) noexcept
 {
+    overlayPress_.taken = true;
     if (kind == TargetKind::Neither) {
         return;
     }
@@ -611,6 +637,48 @@ void ActionRecorder::deferMouseRelease(QObject *receiver, const QMouseEvent *eve
             handleMouseRelease(target, release.get(), kind, false);
         }
     });
+}
+
+// A press past a modal popup goes to its dimmer, and QQuickOverlay::childMouseEventFilter()
+// takes it there: no item gets it, and the popup may close on it. A press that no item has got
+// once the window has delivered it is recorded as a click on the overlay at its point, which
+// takes the same way on playback.
+void ActionRecorder::deferWindowPress(QQuickWindow *window, const QMouseEvent *event) noexcept
+{
+    overlayPress_.pending.reset();
+    auto *root = window->contentItem();
+    while (root->parentItem() != nullptr) {
+        root = root->parentItem();
+    }
+    const auto rootChildren = root->childItems();
+    const auto overlayIt
+        = std::find_if(rootChildren.cbegin(), rootChildren.cend(),
+                       [](const QQuickItem *child) { return child->inherits("QQuickOverlay"); });
+    if (overlayIt == rootChildren.cend()) {
+        return;
+    }
+    const auto popups = (*overlayIt)->childItems();
+    if (std::none_of(popups.cbegin(), popups.cend(),
+                     [](const QQuickItem *popup) { return popup->isVisible(); })) {
+        return;
+    }
+    overlayPress_.pending = utils::cloneMouseEvent(event);
+    overlayPress_.overlay = *overlayIt;
+    overlayPress_.taken = false;
+    QTimer::singleShot(0, this, &ActionRecorder::settleWindowPress);
+}
+
+// Called once the window has delivered the press, or by its release, whichever comes first
+void ActionRecorder::settleWindowPress() noexcept
+{
+    const auto press = std::move(overlayPress_.pending);
+    if (press == nullptr || overlayPress_.taken || overlayPress_.overlay == nullptr || suspended_) {
+        return;
+    }
+    flushPendingMouse();
+    emitAction(builder::mouseClick(overlayPress_.overlay, press.get(), QString()));
+    // The release may go to an item that grabbed the mouse (a Drawer does)
+    overlayPress_.recorded = true;
 }
 
 // Qt 6 delivers a release only to the item with the exclusive grab. A

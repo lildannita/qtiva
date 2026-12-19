@@ -17,6 +17,8 @@ QT_BEGIN_NAMESPACE
 class QAction;
 class QEvent;
 class QMouseEvent;
+class QQuickItem;
+class QQuickWindow;
 class QShortcutEvent;
 QT_END_NAMESPACE
 
@@ -61,6 +63,14 @@ private:
         QString targetPath;
     };
 
+    struct OverlayPress {
+        std::unique_ptr<QMouseEvent> pending;
+        QPointer<QQuickItem> overlay;
+        bool taken = false;
+        bool recorded = false;
+        const QEvent *droppedRelease = nullptr;
+    };
+
     TargetKind classify(QObject *receiver) const noexcept;
     bool isContinuousPressRelease() const noexcept;
     void markHold(std::optional<FilterResult> &result) const noexcept;
@@ -72,6 +82,8 @@ private:
                             bool sourceIsTouch) noexcept;
     void handleMouseDblClick(QObject *receiver, QMouseEvent *event, TargetKind kind) noexcept;
     void deferMouseRelease(QObject *receiver, const QMouseEvent *event, TargetKind kind) noexcept;
+    void deferWindowPress(QQuickWindow *window, const QMouseEvent *event) noexcept;
+    void settleWindowPress() noexcept;
     void deferWindowRelease(const QMouseEvent *event) noexcept;
     void deferWindowDblClick(const QMouseEvent *event) noexcept;
     void handleKeyEvent(QObject *receiver, QEvent *event, TargetKind kind) noexcept;
@@ -102,6 +114,7 @@ private:
     // A second QtQuick press inside the double-click interval. Qt follows it with a double click
     // only if the mouse stayed near the first press; with none by the release, it is a new press.
     bool quickPressUndecided_ = false;
+    OverlayPress overlayPress_;
     // A release only the window got, kept for deferWindowRelease()
     std::unique_ptr<QMouseEvent> windowRelease_;
     // A double click only the window got, kept for deferWindowDblClick():
