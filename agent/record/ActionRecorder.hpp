@@ -31,10 +31,15 @@ public:
 
     void handleEvent(QObject *watched, QEvent *event) noexcept;
     void resetAll() noexcept;
+    void watchObject(QObject *object) noexcept;
+    void setSuspended(bool suspended) noexcept;
 
 signals:
     void actionRecorded(const QJsonObject &action);
     void commentRecorded(const QString &text);
+
+private slots:
+    void quickActionTriggered(QObject *source) noexcept;
 
 private:
     enum class TargetKind { Widget, Quick, Neither };
@@ -106,5 +111,7 @@ private:
     // Touch double-click detection (Qt does not synthesize TouchEndDblClick)
     qint64 lastTouchEndMs_ = 0;
     QPoint lastTouchEndPos_;
+
+    bool suspended_ = false;
 };
 } // namespace qtiva::agent::record

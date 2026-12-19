@@ -274,6 +274,37 @@ void ActionRecorder::emitFilterResult(const FilterResult &result) noexcept
     }
 }
 
+void ActionRecorder::watchObject(QObject *object) noexcept
+{
+    // A menu of a native menu bar (QtQuick since Qt 6.8 on macOS) is a menu of the system: its
+    // clicks and shortcuts reach the application only as the triggered() of the action
+    if (object->inherits("QQuickAction")) {
+        connect(object, SIGNAL(triggered(QObject *)), this, SLOT(quickActionTriggered(QObject *)));
+    }
+}
+
+void ActionRecorder::setSuspended(bool suspended) noexcept
+{
+    suspended_ = suspended;
+}
+
+void ActionRecorder::quickActionTriggered(QObject *source) noexcept
+{
+    // Only a native menu triggers the action with itself as the source. A MenuItem, a button or
+    // a shortcut in the window triggers it too, but their events are recorded already.
+    if (suspended_ || source == nullptr || !source->inherits("QQuickMenu")) {
+        return;
+    }
+    auto *action = sender();
+    flushPendingMouse();
+    std::optional<bool> checked;
+    if (action->property("checkable").toBool()) {
+        checked = action->property("checked").toBool();
+    }
+    emitAction(builder::triggerAction(action, action->property("text").toString(),
+                                      /*isSeparator=*/false, /*isMenu=*/false, checked));
+}
+
 void ActionRecorder::handleEvent(QObject *watched, QEvent *event) noexcept
 {
     if (watched == nullptr || event == nullptr) {

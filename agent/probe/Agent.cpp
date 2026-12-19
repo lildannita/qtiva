@@ -86,6 +86,7 @@ Agent::Agent(LaunchEnv launchEnv) noexcept
                 &ipc::IpcClient::sendActionRecorded);
         connect(recorder_, &record::ActionRecorder::commentRecorded, ipcClient_,
                 &ipc::IpcClient::sendCommentRecorded);
+        connect(this, &Agent::objectCreated, recorder_, &record::ActionRecorder::watchObject);
 
         connect(verification_, &verification::VerificationController::verificationDataReady,
                 ipcClient_, &ipc::IpcClient::sendVerificationData);
@@ -98,6 +99,7 @@ Agent::Agent(LaunchEnv launchEnv) noexcept
             verificationMode_ = isVerificationMode;
             verification_->changeMode(isVerificationMode);
             recorder_->resetAll();
+            recorder_->setSuspended(verificationMode_ || paused_);
             qCDebug(lcAgentProbe) << "Mode changed:"
                                   << (verificationMode_ ? "verification" : "record");
         });
@@ -109,6 +111,7 @@ Agent::Agent(LaunchEnv launchEnv) noexcept
             if (paused_) {
                 recorder_->resetAll();
             }
+            recorder_->setSuspended(verificationMode_ || paused_);
             qCDebug(lcAgentProbe) << "Recording" << (paused_ ? "paused" : "resumed");
         });
         connect(ipcClient_, &ipc::IpcClient::clearVerification, verification_,
