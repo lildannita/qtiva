@@ -53,6 +53,8 @@ struct TargetResolutionBase {
     qtiva::ipc::playback::Error errorCode = qtiva::ipc::playback::Error::None;
     QString objectClass; // only for UnsupportedObject (names the class we couldn't handle)
     QString diagnostic; // for InternalError or other shapes with no structured field
+    // The target is shown, but the point to act on is not in the visible part of it (yet)
+    bool outOfSight = false;
 
     bool ok() const noexcept
     {

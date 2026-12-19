@@ -856,13 +856,24 @@ ActionOutcome dispatchInSight(GuiBridge *bridge, const LiveTarget &object,
                               std::optional<QPoint> localPos, int timeoutMs,
                               std::function<void(ActionOutcome &)> work) noexcept
 {
+    // A target may be shown before it reaches its place: a Drawer slides in, a page moves in.
+    // A person waits until the point to act on comes into sight, so does playback, within the
+    // time of the step. Only the gesture is retried: it refused before it acted.
+    constexpr int kSightPollMs = 25;
     QElapsedTimer timer;
     timer.start();
-    auto outcome = scrollIntoSight(bridge, object, localPos, timeoutMs);
-    if (!outcome.ok()) {
-        return outcome;
+    for (;;) {
+        auto outcome = scrollIntoSight(bridge, object, localPos,
+                                       timeoutMs - static_cast<int>(timer.elapsed()));
+        if (!outcome.ok()) {
+            return outcome;
+        }
+        outcome
+            = ActionOutcome::dispatch(bridge, timeoutMs - static_cast<int>(timer.elapsed()), work);
+        if (!outcome.outOfSight || timer.elapsed() + kSightPollMs >= timeoutMs) {
+            return outcome;
+        }
+        QThread::msleep(kSightPollMs);
     }
-    return ActionOutcome::dispatch(bridge, timeoutMs - static_cast<int>(timer.elapsed()),
-                                   std::move(work));
 }
 } // namespace qtiva::agent::playback::gestures

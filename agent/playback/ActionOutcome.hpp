@@ -23,6 +23,9 @@ struct ActionOutcome {
 
     QJsonValue result;
 
+    // A gesture refused before it acted: its point is not in sight, see dispatchInSight()
+    bool outOfSight = false;
+
     ActionOutcome() = default;
 
     void fromResolution(gestures::TargetResolutionBase &&res) noexcept
@@ -30,6 +33,7 @@ struct ActionOutcome {
         errorCode = res.errorCode;
         objectClass = std::move(res.objectClass);
         diagnostic = std::move(res.diagnostic);
+        outOfSight = res.outOfSight;
     }
 
     bool ok() const noexcept

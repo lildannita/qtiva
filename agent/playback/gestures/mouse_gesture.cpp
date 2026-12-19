@@ -195,9 +195,7 @@ ActionOutcome wheelEvent(GuiBridge *bridge, const LiveTarget &object, QPoint pix
             // the receiving QWidget / QWindow.
             auto resolution = resolveGestureTarget(object.get(), localPos);
             if (!resolution.ok()) {
-                inner.errorCode = resolution.errorCode;
-                inner.objectClass = resolution.objectClass;
-                inner.diagnostic = resolution.diagnostic;
+                inner.fromResolution(std::move(resolution));
                 return;
             }
 

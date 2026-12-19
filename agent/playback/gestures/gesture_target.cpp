@@ -140,6 +140,7 @@ TargetResolution resolveGestureTarget(QObject *object, std::optional<QPoint> exp
         if (!containsEventPoint(sightRect(widget), widget->mapTo(top, out.target.localPos))) {
             out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
             out.diagnostic = QStringLiteral("the point to act on is out of sight");
+            out.outOfSight = true;
             return out;
         }
     }
@@ -166,6 +167,7 @@ TargetResolution resolveGestureTarget(QObject *object, std::optional<QPoint> exp
         if (!containsEventPoint(sightRect(item), scenePos.toPoint())) {
             out.errorCode = qtiva::ipc::playback::Error::ObjectNotInteractable;
             out.diagnostic = QStringLiteral("the point to act on is out of sight");
+            out.outOfSight = true;
             return out;
         }
         out.target.size = rect.size().toSize();
