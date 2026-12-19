@@ -10,6 +10,7 @@ namespace {
 /// and the object is considered "always visible" from accessibility's POV.
 constexpr const char *kNonVisibleClasses[] = {
     "QAction",
+    "QQuickAction",
     "QQuickItemView",
 };
 
