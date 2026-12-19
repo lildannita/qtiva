@@ -14,6 +14,7 @@
 #include "WatchDogs.hpp"
 
 QT_BEGIN_NAMESPACE
+class QAction;
 class QEvent;
 class QMouseEvent;
 class QShortcutEvent;
@@ -40,6 +41,8 @@ signals:
 
 private slots:
     void quickActionTriggered(QObject *source) noexcept;
+    void nativeMenuItemActivated() noexcept;
+    void menuBarTriggered(QAction *action) noexcept;
 
 private:
     enum class TargetKind { Widget, Quick, Neither };
@@ -113,5 +116,6 @@ private:
     QPoint lastTouchEndPos_;
 
     bool suspended_ = false;
+    bool nativeMenuActivated_ = false;
 };
 } // namespace qtiva::agent::record

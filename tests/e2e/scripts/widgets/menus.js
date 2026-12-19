@@ -8,7 +8,6 @@ use(widgets_app);
 selectTabItem("obj_qt_tabwidget_tabbar", "Menus", 4);
 
 // --- Menu bar ---
-// Written by hand: the native menu bar of macOS is not recorded (roadmap, question 15)
 triggerAction("Save");
 expectEvent("menusSave: triggered");
 triggerAction("first_txt");

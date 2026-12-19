@@ -5,6 +5,7 @@
 #include <QAbstractSlider>
 #include <QAbstractSpinBox>
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QGuiApplication>
 #include <QHash>
@@ -12,6 +13,9 @@
 #include <QEvent>
 #include <QFocusEvent>
 #include <QKeyEvent>
+#include <QMenu>
+#include <QMenuBar>
+#include <QMetaObject>
 #include <QMouseEvent>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -276,11 +280,48 @@ void ActionRecorder::emitFilterResult(const FilterResult &result) noexcept
 
 void ActionRecorder::watchObject(QObject *object) noexcept
 {
-    // A menu of a native menu bar (QtQuick since Qt 6.8 on macOS) is a menu of the system: its
-    // clicks and shortcuts reach the application only as the triggered() of the action
+    // A native menu bar is a menu of the system: QMenuBar on macOS with any Qt, a QtQuick
+    // MenuBar on macOS since Qt 6.8. Clicks on its items and their shortcuts reach the
+    // application only as the triggered() of the action.
     if (object->inherits("QQuickAction")) {
         connect(object, SIGNAL(triggered(QObject *)), this, SLOT(quickActionTriggered(QObject *)));
     }
+    else if (object->inherits("QPlatformMenuItem")) {
+        connect(object, SIGNAL(activated()), this, SLOT(nativeMenuItemActivated()));
+    }
+    else if (auto *menuBar = qobject_cast<QMenuBar *>(object)) {
+        connect(menuBar, &QMenuBar::triggered, this, &ActionRecorder::menuBarTriggered);
+    }
+}
+
+void ActionRecorder::nativeMenuItemActivated() noexcept
+{
+    // QMenu connects activated() to QAction::trigger() queued, and before this slot: its call is
+    // posted before the one below. The mark is up while the action triggers and is dropped
+    // right after, whether the action fired or not.
+    nativeMenuActivated_ = true;
+    QMetaObject::invokeMethod(
+        this, [this]() { nativeMenuActivated_ = false; }, Qt::QueuedConnection);
+}
+
+void ActionRecorder::menuBarTriggered(QAction *action) noexcept
+{
+    // A QAction tells no source: a trigger right after a native menu item is the one of that
+    // item. Any other trigger, by a click in the window or a shortcut, is recorded already.
+    if (suspended_ || !nativeMenuActivated_) {
+        return;
+    }
+    nativeMenuActivated_ = false;
+    flushPendingMouse();
+    std::optional<bool> checked;
+    const auto *group = action->actionGroup();
+    if (action->isCheckable()
+        && (group == nullptr
+            || group->exclusionPolicy() != QActionGroup::ExclusionPolicy::Exclusive)) {
+        checked = action->isChecked();
+    }
+    emitAction(builder::triggerAction(action, action->text(), action->isSeparator(),
+                                      action->menu() != nullptr, checked));
 }
 
 void ActionRecorder::setSuspended(bool suspended) noexcept
