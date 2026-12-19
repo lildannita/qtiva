@@ -75,7 +75,10 @@ void clickQuickCell(QQuickItem *view, const ViewCellRequest &request, bool isDou
         return;
     }
     // Goes through the window, so the click lands on whatever is on top
-    // at that point, the delegate or a control inside it
+    // at that point, the delegate or a control inside it.
+    // The Qt 5 TreeView of qttreeview (qt-extensions) ignores the click once it
+    // sits further from the left of its parent than it is wide: its rowAtY()
+    // hit-tests with x(). Fixed in the fork tests/3rdparty/qttreeview uses
     gestures::mouseClickNow(view, Qt::LeftButton, Qt::NoModifier, point->toPoint(), isDouble,
                             inner);
 }
