@@ -135,8 +135,10 @@ if(_qtiva_host_qt_dir)
     endif()
     list(PREPEND CMAKE_PREFIX_PATH "${_qtiva_host_qt_dir}")
     set(QTIVA_HOST_QT_SOURCE "QTIVA_HOST_QT_DIR")
+    set(_qtiva_daemon_qt "${_qtiva_host_qt_dir}")
 elseif(_qtiva_prefix_qt)
     set(QTIVA_HOST_QT_SOURCE "CMAKE_PREFIX_PATH")
+    set(_qtiva_daemon_qt "${_qtiva_prefix_qt}")
 elseif(Qt6_DIR)
     set(QTIVA_HOST_QT_SOURCE "cached Qt6_DIR")
 elseif(Qt5_DIR)
@@ -144,10 +146,32 @@ elseif(Qt5_DIR)
 elseif(_qtiva_host_default)
     list(PREPEND CMAKE_PREFIX_PATH "${_qtiva_host_default}")
     set(QTIVA_HOST_QT_SOURCE "highest found desktop Qt >= ${QT_MIN_VERSION}")
+    set(_qtiva_daemon_qt "${_qtiva_host_default}")
 else()
     message(FATAL_ERROR
         "No Qt for the daemon: no desktop Qt >= ${QT_MIN_VERSION} among the found "
         "installations. Set QTIVA_HOST_QT_DIR or CMAKE_PREFIX_PATH.")
+endif()
+
+# find_package() takes a cached <Package>_DIR as it is and searches no more, so a Qt
+# cached by an earlier configure (found through PATH, say) would win over the one
+# chosen above. Qt5_DIR / Qt6_DIR of a project that embeds qtiva are its own: they
+# are left alone, and qtiva_check_host_qt() tells when they lead to another Qt.
+if(_qtiva_daemon_qt)
+    file(REAL_PATH "${_qtiva_daemon_qt}" _daemon_real)
+    set(_qtiva_cached_qt_vars QtivaDaemonQt_DIR)
+    if(PROJECT_IS_TOP_LEVEL)
+        list(APPEND _qtiva_cached_qt_vars Qt5_DIR Qt6_DIR)
+    endif()
+    foreach(_var IN LISTS _qtiva_cached_qt_vars)
+        if(${_var})
+            get_filename_component(_cached "${${_var}}/../../.." REALPATH)
+            if(NOT _cached STREQUAL _daemon_real)
+                message(STATUS "qtiva: dropping ${_var}=${${_var}}, not the daemon Qt")
+                unset(${_var} CACHE)
+            endif()
+        endif()
+    endforeach()
 endif()
 
 # QT_CMAKE_DIR is <Qt>/lib/cmake/Qt<major> as found by find_package().

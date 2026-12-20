@@ -27,15 +27,17 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 set(QT_MIN_VERSION 5.15)
 set(QT6_MIN_VERSION 6.5)
 include(qt_installs)
-# No version here: Qt6 rejects a requested 5.x as another major version
-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core)
-if(QT_VERSION VERSION_LESS QT_MIN_VERSION
-   OR (QT_VERSION_MAJOR EQUAL 6 AND QT_VERSION VERSION_LESS QT6_MIN_VERSION))
+find_package(QtivaDaemonQt NAMES Qt6 Qt5 REQUIRED COMPONENTS Core)
+set(QTIVA_DAEMON_QT_VERSION "${QtivaDaemonQt_VERSION}")
+set(QTIVA_DAEMON_QT_MAJOR "${QtivaDaemonQt_VERSION_MAJOR}")
+if(QTIVA_DAEMON_QT_VERSION VERSION_LESS QT_MIN_VERSION
+   OR (QTIVA_DAEMON_QT_MAJOR EQUAL 6 AND QTIVA_DAEMON_QT_VERSION VERSION_LESS QT6_MIN_VERSION))
     message(FATAL_ERROR
-        "The daemon needs Qt ${QT_MIN_VERSION} or Qt >= ${QT6_MIN_VERSION}, found ${QT_VERSION}")
+        "The daemon needs Qt ${QT_MIN_VERSION} or Qt >= ${QT6_MIN_VERSION}, "
+        "found ${QTIVA_DAEMON_QT_VERSION}")
 endif()
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Widgets Network Qml)
-qtiva_check_host_qt("${Qt${QT_VERSION_MAJOR}_DIR}" "${QT_VERSION}")
+find_package(Qt${QTIVA_DAEMON_QT_MAJOR} REQUIRED COMPONENTS Core Widgets Network Qml)
+qtiva_check_host_qt("${Qt${QTIVA_DAEMON_QT_MAJOR}_DIR}" "${QTIVA_DAEMON_QT_VERSION}")
 
 # --- Rust ---
 include(rust_cargo)
@@ -121,10 +123,10 @@ add_executable(qtiva
     ${qtiva_SOURCES}
 )
 target_link_libraries(qtiva PRIVATE
-    Qt${QT_VERSION_MAJOR}::Core
-    Qt${QT_VERSION_MAJOR}::Widgets
-    Qt${QT_VERSION_MAJOR}::Network
-    Qt${QT_VERSION_MAJOR}::Qml
+    Qt${QTIVA_DAEMON_QT_MAJOR}::Core
+    Qt${QTIVA_DAEMON_QT_MAJOR}::Widgets
+    Qt${QTIVA_DAEMON_QT_MAJOR}::Network
+    Qt${QTIVA_DAEMON_QT_MAJOR}::Qml
     qtiva_rust
 )
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
