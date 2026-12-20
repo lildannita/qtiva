@@ -205,6 +205,7 @@ namespace {
         case Command::MouseAreaHold:
         case Command::MouseHold:
         case Command::TouchHold:
+        case Command::ClickOutside:
             return true;
         case Command::Unknown:
             Q_ASSERT_X(false, "isAppAction", "a call spec with the Unknown command");

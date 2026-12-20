@@ -135,6 +135,7 @@ void ScriptRunner::registerApi() noexcept
         var mouseAreaHold = function(){ return __qtiva.mouseAreaHold.apply(__qtiva, arguments); };
         var mouseHold = function(){ return __qtiva.mouseHold.apply(__qtiva, arguments); };
         var touchHold = function(){ return __qtiva.touchHold.apply(__qtiva, arguments); };
+        var clickOutside = function(){ return __qtiva.clickOutside.apply(__qtiva, arguments); };
         var touchDblClick = function(){ return __qtiva.touchDblClick.apply(__qtiva, arguments); };
         var setText = function(){ return __qtiva.setText.apply(__qtiva, arguments); };
         var typeText = function(){ return __qtiva.typeText.apply(__qtiva, arguments); };

@@ -60,6 +60,8 @@ public:
                                const QJSValue &holdMs = QJSValue()) noexcept;
     Q_INVOKABLE void touchClick(const QJSValue &target, const QJSValue &x = QJSValue(),
                                 const QJSValue &y = QJSValue()) noexcept;
+    Q_INVOKABLE void clickOutside(const QJSValue &target,
+                                  const QJSValue &button = QJSValue()) noexcept;
     Q_INVOKABLE void touchDblClick(const QJSValue &target, const QJSValue &x = QJSValue(),
                                    const QJSValue &y = QJSValue()) noexcept;
     Q_INVOKABLE void setText(const QJSValue &target, const QJSValue &text,

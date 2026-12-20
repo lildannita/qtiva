@@ -70,6 +70,7 @@ PlaybackDispatcher::PlaybackDispatcher(GuiBridge *guiBridge, QObject *parent) no
     handlers_.insert(Command::ButtonHold, new handlers::ButtonHoldHandler);
     handlers_.insert(Command::MouseAreaHold, new handlers::MouseAreaHoldHandler);
     handlers_.insert(Command::MouseHold, new handlers::MouseHoldHandler);
+    handlers_.insert(Command::ClickOutside, new handlers::ClickOutsideHandler);
     handlers_.insert(Command::TouchHold, new handlers::TouchHoldHandler);
     handlers_.insert(Command::SetText, new handlers::SetTextHandler);
     handlers_.insert(Command::TypeText, new handlers::TypeTextHandler);

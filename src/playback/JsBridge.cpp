@@ -715,6 +715,31 @@ void JsBridge::touchHold(const QJSValue &target, const QJSValue &x, const QJSVal
     ActionRunner::run(runner_, spec, target, { x, y, holdMs }, QJSValue(), buildParams, {});
 }
 
+void JsBridge::clickOutside(const QJSValue &target, const QJSValue &button) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::ClickOutside,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::None,
+    };
+    static const ParamsBuilder buildParams
+        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
+        Q_ASSERT(args.size() == 1);
+        int buttonValue = Qt::LeftButton;
+        if (argPassed(args.at(0))) {
+            auto unwrapRes = unwrapMouseButton(args.at(0));
+            if (unwrapRes.second.has_value()) {
+                return unwrapRes.second;
+            }
+            buttonValue = unwrapRes.first;
+        }
+        out.insert(QLatin1String(ipc::playback::key::kButton), buttonValue);
+        return std::nullopt;
+    };
+    ActionRunner::run(runner_, spec, target, { button }, QJSValue(), buildParams, {});
+}
+
 void JsBridge::touchClick(const QJSValue &target, const QJSValue &x, const QJSValue &y) noexcept
 {
     static const CallSpec spec{

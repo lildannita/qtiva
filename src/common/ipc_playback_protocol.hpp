@@ -101,6 +101,7 @@ enum class Command : int {
     MouseAreaHold = 37,
     MouseHold = 38,
     TouchHold = 39,
+    ClickOutside = 40,
 };
 
 /// QHash<Command, ...> support.
@@ -117,7 +118,7 @@ inline int commandToWire(Command c) noexcept
 
 inline Command wireToCommand(int v) noexcept
 {
-    if (v >= static_cast<int>(Command::Unknown) && v <= static_cast<int>(Command::TouchHold)) {
+    if (v >= static_cast<int>(Command::Unknown) && v <= static_cast<int>(Command::ClickOutside)) {
         return static_cast<Command>(v);
     }
     Q_UNREACHABLE();
@@ -204,6 +205,8 @@ inline const char *commandName(Command c) noexcept
         return "mouseHold";
     case Command::TouchHold:
         return "touchHold";
+    case Command::ClickOutside:
+        return "clickOutside";
     case Command::Unknown:
         return "unknown";
     }
