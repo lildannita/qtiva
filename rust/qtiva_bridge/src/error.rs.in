@@ -101,6 +101,7 @@ foreign_enum!(
         SessionNoConfigPath = CoreErrorType::SessionNoConfigPath,
         SessionNoMode = CoreErrorType::SessionNoMode,
         SessionUnknownArgument = CoreErrorType::SessionUnknownArgument,
+        SessionScriptsInRecord = CoreErrorType::SessionScriptsInRecord,
     }
 );
 

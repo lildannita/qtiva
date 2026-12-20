@@ -54,7 +54,9 @@ pub enum SessionError {
     RunCountOverflow,
 
     // === CLI arguments ===
-    #[error("Usage: qtiva <config_path> --record[-<name>] | --playback[-<name>]")]
+    #[error(
+        "Usage: qtiva <config_path> --record[-<name>] | --playback[-<name>] [--script <path>]..."
+    )]
     Usage,
 
     #[error("Cannot specify both --record and --playback")]
@@ -68,4 +70,7 @@ pub enum SessionError {
 
     #[error("Unknown argument: {0}")]
     UnknownArgument(String),
+
+    #[error("--script is for --playback only")]
+    ScriptsInRecord,
 }

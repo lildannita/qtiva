@@ -105,6 +105,7 @@ pub enum CoreErrorType {
     SessionNoConfigPath,
     SessionNoMode,
     SessionUnknownArgument,
+    SessionScriptsInRecord,
 }
 
 #[derive(Debug, Clone)]
@@ -768,6 +769,11 @@ impl From<qtiva_session::SessionError> for CoreError {
                         CoreErrorType::SessionUnknownArgument,
                         "SES_UNK_ARG",
                         vec![arg.clone()],
+                    ),
+                    SessionError::ScriptsInRecord => (
+                        CoreErrorType::SessionScriptsInRecord,
+                        "SES_SCRIPT_REC",
+                        vec![],
                     ),
                     SessionError::Config(_)
                     | SessionError::Mapping(_)

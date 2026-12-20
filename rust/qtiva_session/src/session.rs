@@ -160,7 +160,7 @@ impl Session {
         let config = qtiva_config::parse_and_validate_config(config_path)?;
 
         // Extract and deeply validate the selected profile
-        let profile = extract_profile(&mode, &config, config_dir)?;
+        let profile = extract_profile(&mode, &config, config_dir, &parsed_args.scripts)?;
 
         // Record: every app may get new entries, a missing mapping is an empty one.
         // Playback: a mapping is read at the first launch of its app (`launch`), so apps
@@ -500,6 +500,7 @@ fn extract_profile(
     mode: &LaunchMode,
     config: &ValidatedConfig,
     config_dir: &Path,
+    cli_scripts: &[String],
 ) -> Result<SessionProfile, SessionError> {
     match mode {
         LaunchMode::Record(name) => {
@@ -527,8 +528,19 @@ fn extract_profile(
                 })?
                 .clone();
 
-            for script in &mut profile.scripts {
-                resolve_path(script, config_dir);
+            // `cli_scripts` (from `--script`) replace the scripts of a playback profile
+            if cli_scripts.is_empty() {
+                for script in &mut profile.scripts {
+                    resolve_path(script, config_dir);
+                }
+            } else {
+                // From the current directory
+                profile.scripts = cli_scripts
+                    .iter()
+                    .map(|script| std::path::absolute(script).unwrap_or_else(|_| script.into()))
+                    .collect();
+            }
+            for script in &profile.scripts {
                 if !script.is_file() {
                     return Err(SessionError::ScriptNotFound(script.clone()));
                 }
@@ -879,5 +891,47 @@ mod tests {
         let mapping_text = std::fs::read_to_string(mapping_abs).unwrap();
         assert!(mapping_text.contains("- id: existing_btn"));
         assert!(mapping_text.contains("- id: Login"));
+    }
+
+    #[test]
+    fn cli_scripts_replace_profile_scripts() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("from_config.js"), "").unwrap();
+        let cli_script = dir.path().join("from_cli.js");
+        std::fs::write(&cli_script, "").unwrap();
+        let config_path = dir.path().join("qtiva.yml");
+        std::fs::write(
+            &config_path,
+            r#"
+project: demo
+apps:
+  app:
+    mapping: app.yml
+    profiles:
+      linux:
+        path: /bin/app
+playback:
+  scripts: ["from_config.js"]
+            "#,
+        )
+        .unwrap();
+        let config = qtiva_config::parse_and_validate_config(&config_path).unwrap();
+        let mode = LaunchMode::Playback("playback".into());
+        let scripts = |cli: &[String]| match extract_profile(&mode, &config, dir.path(), cli) {
+            Ok(SessionProfile::Playback(profile)) => profile.scripts,
+            _ => panic!("not a playback profile"),
+        };
+
+        assert_eq!(scripts(&[]), vec![dir.path().join("from_config.js")]);
+        assert_eq!(
+            scripts(&[cli_script.display().to_string()]),
+            vec![cli_script.clone()]
+        );
+
+        let missing = dir.path().join("missing.js").display().to_string();
+        assert!(matches!(
+            extract_profile(&mode, &config, dir.path(), &[missing]),
+            Err(SessionError::ScriptNotFound(_))
+        ));
     }
 }

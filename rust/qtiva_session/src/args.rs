@@ -1,29 +1,39 @@
 use crate::error::SessionError;
 use qtiva_common::LaunchMode;
 
-/// Parsed CLI arguments: config path + launch mode.
+/// Parsed CLI arguments: config path, launch mode, scripts to play.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParsedArgs {
     pub config_path: String,
     pub mode: LaunchMode,
+    pub scripts: Vec<String>,
 }
 
 impl ParsedArgs {
     /// Parse CLI arguments.
     ///
-    /// Expected usage: `qtiva <config.yml> --record[-<profile>] | --playback[-<profile>]`
+    /// Expected usage:
+    /// `qtiva <config.yml> --record[-<profile>] | --playback[-<profile>] [--script <path>]...`
     ///
     /// Order of arguments does not matter. The first non-flag argument is treated
     /// as the config file path.
     pub fn parse(args: &[&str]) -> Result<Self, SessionError> {
         let mut config_path: Option<&str> = None;
         let mut mode: Option<LaunchMode> = None;
+        let mut scripts: Vec<String> = Vec::new();
 
         if args.len() == 0 {
             return Err(SessionError::Usage);
         }
 
-        for &arg in args {
+        let mut args = args.iter().copied();
+        while let Some(arg) = args.next() {
+            if arg == "--script" {
+                let path = args.next().ok_or(SessionError::Usage)?;
+                scripts.push(path.to_string());
+                continue;
+            }
+
             let parsed_mode = try_parse_mode_arg(arg, "record", LaunchMode::Record)?
                 .or(try_parse_mode_arg(arg, "playback", LaunchMode::Playback)?);
             if let Some(new_mode) = parsed_mode {
@@ -46,10 +56,14 @@ impl ParsedArgs {
 
         let config_path = config_path.ok_or(SessionError::NoConfigPath)?;
         let mode = mode.ok_or(SessionError::NoMode)?;
+        if !scripts.is_empty() && matches!(mode, LaunchMode::Record(_)) {
+            return Err(SessionError::ScriptsInRecord);
+        }
 
         Ok(Self {
             config_path: config_path.to_string(),
             mode,
+            scripts,
         })
     }
 }
@@ -101,6 +115,37 @@ mod tests {
         let parsed = ParsedArgs::parse(&["--record-local", "/path/to/config.yml"]).unwrap();
         assert_eq!(parsed.config_path, "/path/to/config.yml");
         assert_eq!(parsed.mode, LaunchMode::Record("record-local".into()));
+        assert!(parsed.scripts.is_empty());
+    }
+
+    #[test]
+    fn scripts_in_given_order() {
+        let parsed = ParsedArgs::parse(&[
+            "--script",
+            "b.js",
+            "config.yml",
+            "--playback-slow",
+            "--script",
+            "a.js",
+        ])
+        .unwrap();
+        assert_eq!(parsed.config_path, "config.yml");
+        assert_eq!(parsed.mode, LaunchMode::Playback("playback-slow".into()));
+        assert_eq!(parsed.scripts, vec!["b.js".to_string(), "a.js".to_string()]);
+
+        // The value is taken as is, even if it looks like a flag
+        let parsed =
+            ParsedArgs::parse(&["config.yml", "--playback", "--script", "--x.js"]).unwrap();
+        assert_eq!(parsed.scripts, vec!["--x.js".to_string()]);
+    }
+
+    #[test]
+    fn err_scripts() {
+        let err = ParsedArgs::parse(&["config.yml", "--playback", "--script"]).unwrap_err();
+        assert!(matches!(err, SessionError::Usage));
+
+        let err = ParsedArgs::parse(&["config.yml", "--record", "--script", "a.js"]).unwrap_err();
+        assert!(matches!(err, SessionError::ScriptsInRecord));
     }
 
     #[test]

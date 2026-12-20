@@ -433,8 +433,9 @@ QString CoreError::display() const noexcept
     case CoreErrorType::SessionRunCountOverflow:
         return QCoreApplication::translate("CoreError", "Run counter overflow (u16 exhausted)");
     case CoreErrorType::SessionUsage:
-        return QCoreApplication::translate(
-            "CoreError", "Usage: qtiva <config_path> --record[-<name>] | --playback[-<name>]");
+        return QCoreApplication::translate("CoreError",
+                                           "Usage: qtiva <config_path> --record[-<name>] | "
+                                           "--playback[-<name>] [--script <path>]...");
     case CoreErrorType::SessionConflictingModes:
         return QCoreApplication::translate("CoreError",
                                            "Cannot specify both --record and --playback");
@@ -446,6 +447,8 @@ QString CoreError::display() const noexcept
     case CoreErrorType::SessionUnknownArgument:
         assert(params_count() == 1);
         return QCoreApplication::translate("CoreError", "Unknown argument: %1").arg(param_at(0));
+    case CoreErrorType::SessionScriptsInRecord:
+        return QCoreApplication::translate("CoreError", "--script is for --playback only");
     }
     Q_UNREACHABLE();
 }
