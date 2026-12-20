@@ -29,12 +29,8 @@ void WheelAggregator::accumulate(QObject *target, const QWheelEvent *event) noex
     target_ = target;
     modifiers_ = event->modifiers();
 
-    const auto pixel = event->pixelDelta();
-    const auto angle = event->angleDelta();
-    pixelDx_ += pixel.x();
-    pixelDy_ += pixel.y();
-    angleDx_ += angle.x();
-    angleDy_ += angle.y();
+    pixelDelta_ += event->pixelDelta();
+    angleDelta_ += event->angleDelta();
 
     timer_.start();
 }
@@ -47,9 +43,8 @@ void WheelAggregator::flush() noexcept
     }
     timer_.stop();
 
-    if (pixelDx_ != 0 || pixelDy_ != 0 || angleDx_ != 0 || angleDy_ != 0) {
-        auto action = builder::wheelEvent(target_.data(), pixelDx_, pixelDy_, angleDx_, angleDy_,
-                                          modifiers_);
+    if (!pixelDelta_.isNull() || !angleDelta_.isNull()) {
+        auto action = builder::wheelEvent(target_.data(), pixelDelta_, angleDelta_, modifiers_);
         emit actionReady(action);
     }
     reset();

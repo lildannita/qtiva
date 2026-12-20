@@ -418,15 +418,15 @@ QJsonObject closeDialog(const QObject *target) noexcept
 // Wheel
 // ---------------------------------------------------------------------------
 
-QJsonObject wheelEvent(const QObject *target, int pixelDx, int pixelDy, int angleDx, int angleDy,
+QJsonObject wheelEvent(const QObject *target, QPoint pixelDelta, QPoint angleDelta,
                        Qt::KeyboardModifiers modifiers) noexcept
 {
     auto action = makeShell(QStringLiteral("wheelEvent"), target);
-    setParam(action, QLatin1String("dx"), pixelDx);
-    setParam(action, QLatin1String("dy"), pixelDy);
-    if (angleDx != 0 || angleDy != 0) {
-        setParam(action, QLatin1String("angleDx"), angleDx);
-        setParam(action, QLatin1String("angleDy"), angleDy);
+    setParam(action, QLatin1String("dx"), pixelDelta.x());
+    setParam(action, QLatin1String("dy"), pixelDelta.y());
+    if (!angleDelta.isNull()) {
+        setParam(action, QLatin1String("angleDx"), angleDelta.x());
+        setParam(action, QLatin1String("angleDy"), angleDelta.y());
     }
     setModifiers(action, modifiers);
     return action;

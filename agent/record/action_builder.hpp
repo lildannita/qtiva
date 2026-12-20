@@ -2,6 +2,7 @@
 
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QPoint>
 #include <QString>
 #include <Qt>
 #include <optional>
@@ -92,7 +93,7 @@ QJsonObject closeDialog(const QObject *target) noexcept;
 // ---------------------------------------------------------------------------
 // Wheel
 // ---------------------------------------------------------------------------
-QJsonObject wheelEvent(const QObject *target, int pixelDx, int pixelDy, int angleDx, int angleDy,
+QJsonObject wheelEvent(const QObject *target, QPoint pixelDelta, QPoint angleDelta,
                        Qt::KeyboardModifiers modifiers) noexcept;
 
 // ---------------------------------------------------------------------------

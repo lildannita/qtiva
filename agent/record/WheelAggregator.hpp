@@ -2,6 +2,7 @@
 
 #include <QJsonObject>
 #include <QObject>
+#include <QPoint>
 #include <QPointer>
 #include <QTimer>
 
@@ -27,19 +28,15 @@ public slots:
 private:
     QTimer timer_;
     QPointer<QObject> target_;
-    int pixelDx_ = 0;
-    int pixelDy_ = 0;
-    int angleDx_ = 0;
-    int angleDy_ = 0;
+    QPoint pixelDelta_;
+    QPoint angleDelta_;
     Qt::KeyboardModifiers modifiers_ = Qt::NoModifier;
 
     void reset() noexcept
     {
         target_ = nullptr;
-        pixelDx_ = 0;
-        pixelDy_ = 0;
-        angleDx_ = 0;
-        angleDy_ = 0;
+        pixelDelta_ = {};
+        angleDelta_ = {};
         modifiers_ = Qt::NoModifier;
     }
 };
