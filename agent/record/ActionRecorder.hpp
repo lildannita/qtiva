@@ -62,6 +62,25 @@ private:
         QString targetPath;
     };
 
+    // Touch double-click detection (Qt does not synthesize TouchEndDblClick)
+    struct LastTouchEnd {
+        qint64 timestampMs = 0;
+        QPoint globalPos;
+    };
+
+    // The wait for a double click after a click. The click is held whole while the double-click
+    // interval lasts: emitted on timeout, dropped when a double click comes.
+    struct DoubleClickWait {
+        QTimer timer;
+        std::optional<FilterResult> delayedResult;
+        std::unique_ptr<QMouseEvent> delayedMouseEvent;
+        bool detected = false;
+        // A second QtQuick press inside the double-click interval. Qt follows it with a double
+        // click only if the mouse stayed near the first press; with none by the release, it is
+        // a new press.
+        bool quickPressUndecided = false;
+    };
+
     struct OverlayPress {
         std::unique_ptr<QMouseEvent> pending;
         QPointer<QObject> popup;
@@ -104,15 +123,7 @@ private:
     QuickAnalyzer *quickAnalyzer_ = nullptr;
     WheelAggregator *wheelAggregator_ = nullptr;
 
-    QTimer doubleClickTimer_;
-    // Held transactionally while the double-click window is open. Emitted
-    // whole on timeout; dropped whole on DblClick arrival.
-    std::optional<FilterResult> delayedResult_;
-    std::unique_ptr<QMouseEvent> delayedMouseEvent_;
-    bool doubleClickDetected_ = false;
-    // A second QtQuick press inside the double-click interval. Qt follows it with a double click
-    // only if the mouse stayed near the first press; with none by the release, it is a new press.
-    bool quickPressUndecided_ = false;
+    DoubleClickWait doubleClick_;
     OverlayPress overlayPress_;
     // A release only the window got, kept for deferWindowRelease()
     std::unique_ptr<QMouseEvent> windowRelease_;
@@ -122,10 +133,7 @@ private:
 
     LastPress lastPress_;
     LastRelease lastRelease_;
-
-    // Touch double-click detection (Qt does not synthesize TouchEndDblClick)
-    qint64 lastTouchEndMs_ = 0;
-    QPoint lastTouchEndPos_;
+    LastTouchEnd lastTouchEnd_;
 
     bool suspended_ = false;
     bool nativeMenuActivated_ = false;

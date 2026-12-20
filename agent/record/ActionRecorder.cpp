@@ -141,24 +141,24 @@ ActionRecorder::ActionRecorder(QObject *parent) noexcept
             &ActionRecorder::emitFilterResult);
     connect(wheelAggregator_, &WheelAggregator::actionReady, this, &ActionRecorder::emitAction);
 
-    doubleClickTimer_.setSingleShot(true);
-    connect(&doubleClickTimer_, &QTimer::timeout, this, &ActionRecorder::emitDelayedClick);
+    doubleClick_.timer.setSingleShot(true);
+    connect(&doubleClick_.timer, &QTimer::timeout, this, &ActionRecorder::emitDelayedClick);
 }
 
 void ActionRecorder::emitDelayedClick() noexcept
 {
-    if (delayedResult_.has_value()) {
-        emitFilterResult(*delayedResult_);
+    if (doubleClick_.delayedResult.has_value()) {
+        emitFilterResult(*doubleClick_.delayedResult);
     }
-    delayedResult_.reset();
-    delayedMouseEvent_.reset();
-    doubleClickDetected_ = false;
+    doubleClick_.delayedResult.reset();
+    doubleClick_.delayedMouseEvent.reset();
+    doubleClick_.detected = false;
 }
 
 void ActionRecorder::flushPendingMouse() noexcept
 {
-    if (doubleClickTimer_.isActive()) {
-        doubleClickTimer_.stop();
+    if (doubleClick_.timer.isActive()) {
+        doubleClick_.timer.stop();
         emitDelayedClick();
     }
     wheelAggregator_->flush();
@@ -168,8 +168,8 @@ void ActionRecorder::resetAll() noexcept
 {
     // Flush any pending double-click delayed result first - it's a fully
     // formed (comment + actions) unit that was waiting for a potential DblClick.
-    if (delayedResult_.has_value()) {
-        emitFilterResult(*delayedResult_);
+    if (doubleClick_.delayedResult.has_value()) {
+        emitFilterResult(*doubleClick_.delayedResult);
     }
 
     if (widgetAnalyzer_ != nullptr) {
@@ -189,18 +189,17 @@ void ActionRecorder::resetAll() noexcept
     }
 
     dedup_.reset();
-    doubleClickTimer_.stop();
-    delayedResult_.reset();
-    delayedMouseEvent_.reset();
-    doubleClickDetected_ = false;
-    quickPressUndecided_ = false;
+    doubleClick_.timer.stop();
+    doubleClick_.delayedResult.reset();
+    doubleClick_.delayedMouseEvent.reset();
+    doubleClick_.detected = false;
+    doubleClick_.quickPressUndecided = false;
     overlayPress_ = {};
     windowRelease_.reset();
     windowDblClick_.reset();
     lastPress_ = {};
     lastRelease_ = {};
-    lastTouchEndMs_ = 0;
-    lastTouchEndPos_ = {};
+    lastTouchEnd_ = {};
 }
 
 ActionRecorder::TargetKind ActionRecorder::classify(QObject *receiver) const noexcept
@@ -498,24 +497,24 @@ void ActionRecorder::handleMousePress(QObject *receiver, QMouseEvent *event,
      * For QtQuick: P -> R -> P -> *D* -> R
      * This means that in QtQuick, an "unnecessary" Press event is generated.
      */
-    if (doubleClickTimer_.isActive()) {
-        if (kind == TargetKind::Widget && delayedResult_.has_value()) {
-            emitFilterResult(*delayedResult_);
-            delayedResult_.reset();
-            delayedMouseEvent_.reset();
-            doubleClickDetected_ = false;
-            doubleClickTimer_.start(QApplication::doubleClickInterval());
+    if (doubleClick_.timer.isActive()) {
+        if (kind == TargetKind::Widget && doubleClick_.delayedResult.has_value()) {
+            emitFilterResult(*doubleClick_.delayedResult);
+            doubleClick_.delayedResult.reset();
+            doubleClick_.delayedMouseEvent.reset();
+            doubleClick_.detected = false;
+            doubleClick_.timer.start(QApplication::doubleClickInterval());
             widgetAnalyzer_->setMousePressFilter(receiver, event);
         }
         else if (kind == TargetKind::Quick) {
-            doubleClickTimer_.stop();
+            doubleClick_.timer.stop();
             // The press may turn out a new one, so it gets its filter; a double click resets it
             quickAnalyzer_->setMousePressFilter(receiver, event);
-            quickPressUndecided_ = true;
+            doubleClick_.quickPressUndecided = true;
         }
     }
     else {
-        doubleClickTimer_.start(QApplication::doubleClickInterval());
+        doubleClick_.timer.start(QApplication::doubleClickInterval());
         if (kind == TargetKind::Widget) {
             widgetAnalyzer_->setMousePressFilter(receiver, event);
         }
@@ -560,20 +559,20 @@ void ActionRecorder::handleMouseRelease(QObject *receiver, QMouseEvent *event, T
     }
 
     // No double click followed the press: the first click is recorded, the press is a new one
-    if (quickPressUndecided_) {
-        quickPressUndecided_ = false;
-        if (delayedResult_.has_value()) {
-            emitFilterResult(*delayedResult_);
+    if (doubleClick_.quickPressUndecided) {
+        doubleClick_.quickPressUndecided = false;
+        if (doubleClick_.delayedResult.has_value()) {
+            emitFilterResult(*doubleClick_.delayedResult);
         }
-        delayedResult_.reset();
-        delayedMouseEvent_.reset();
-        doubleClickTimer_.start(QApplication::doubleClickInterval());
+        doubleClick_.delayedResult.reset();
+        doubleClick_.delayedMouseEvent.reset();
+        doubleClick_.timer.start(QApplication::doubleClickInterval());
     }
 
     lastRelease_.timestampMs = QDateTime::currentMSecsSinceEpoch();
     lastRelease_.targetPath = agent::utils::objectPath(receiver);
 
-    if (doubleClickTimer_.isActive()) {
+    if (doubleClick_.timer.isActive()) {
         std::optional<FilterResult> result;
         if (kind == TargetKind::Widget) {
             result = widgetAnalyzer_->handleMouseEvent(receiver, event, isContinuousPressRelease(),
@@ -584,22 +583,22 @@ void ActionRecorder::handleMouseRelease(QObject *receiver, QMouseEvent *event, T
                                                       lastRelease_.targetPath, sourceIsTouch);
         }
         markHold(result);
-        delayedResult_ = std::move(result);
+        doubleClick_.delayedResult = std::move(result);
     }
     else {
-        if (doubleClickDetected_) {
-            doubleClickDetected_ = false;
+        if (doubleClick_.detected) {
+            doubleClick_.detected = false;
             if (isContinuousPressRelease()) {
                 forwardMouseForAnalyzer(receiver, event, kind, isContinuousPressRelease(),
                                         lastRelease_.targetPath, sourceIsTouch);
             }
-            else if (delayedMouseEvent_) {
-                forwardMouseForAnalyzer(receiver, delayedMouseEvent_.get(), kind,
+            else if (doubleClick_.delayedMouseEvent) {
+                forwardMouseForAnalyzer(receiver, doubleClick_.delayedMouseEvent.get(), kind,
                                         isContinuousPressRelease(), lastRelease_.targetPath,
                                         sourceIsTouch);
             }
-            delayedResult_.reset();
-            delayedMouseEvent_.reset();
+            doubleClick_.delayedResult.reset();
+            doubleClick_.delayedMouseEvent.reset();
         }
         else {
             forwardMouseForAnalyzer(receiver, event, kind, isContinuousPressRelease(),
@@ -628,10 +627,10 @@ void ActionRecorder::handleMouseDblClick(QObject *receiver, QMouseEvent *event,
     else {
         quickAnalyzer_->setMousePressFilter(receiver, event);
     }
-    doubleClickTimer_.stop();
-    doubleClickDetected_ = true;
-    quickPressUndecided_ = false;
-    delayedMouseEvent_ = utils::cloneMouseEvent(event);
+    doubleClick_.timer.stop();
+    doubleClick_.detected = true;
+    doubleClick_.quickPressUndecided = false;
+    doubleClick_.delayedMouseEvent = utils::cloneMouseEvent(event);
     lastRelease_ = {};
 }
 
@@ -739,7 +738,7 @@ void ActionRecorder::deferWindowRelease(const QMouseEvent *event) noexcept
 void ActionRecorder::deferWindowDblClick(const QMouseEvent *event) noexcept
 {
     // The press was part of a double click, even if no item gets it
-    quickPressUndecided_ = false;
+    doubleClick_.quickPressUndecided = false;
     if (qobject_cast<QQuickItem *>(lastPress_.receiver.data()) == nullptr) {
         return;
     }
@@ -749,7 +748,7 @@ void ActionRecorder::deferWindowDblClick(const QMouseEvent *event) noexcept
         auto *pressed = qobject_cast<QQuickItem *>(lastPress_.receiver.data());
         // handleMouseDblClick() takes over the press once an item gets the
         // double click
-        if (windowDblClick_ == nullptr || doubleClickDetected_ || pressed == nullptr
+        if (windowDblClick_ == nullptr || doubleClick_.detected || pressed == nullptr
             || lastPress_.timestampMs != pressMs) {
             return;
         }
@@ -909,9 +908,10 @@ void ActionRecorder::handleTouchEvent(QObject *receiver, QEvent *event, TargetKi
     }
 
     const auto now = QDateTime::currentMSecsSinceEpoch();
-    const auto isDouble
-        = lastTouchEndMs_ != 0 && (now - lastTouchEndMs_) < QApplication::doubleClickInterval()
-          && (globalPos.toPoint() - lastTouchEndPos_).manhattanLength() < kTouchDblClickDistancePx;
+    const auto isDouble = lastTouchEnd_.timestampMs != 0
+                          && (now - lastTouchEnd_.timestampMs) < QApplication::doubleClickInterval()
+                          && (globalPos.toPoint() - lastTouchEnd_.globalPos).manhattanLength()
+                                 < kTouchDblClickDistancePx;
 
     if (isDouble) {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
@@ -934,7 +934,7 @@ void ActionRecorder::handleTouchEvent(QObject *receiver, QEvent *event, TargetKi
 #endif
         handleMouseRelease(receiver, &synthRel, kind, true);
 
-        lastTouchEndMs_ = 0;
+        lastTouchEnd_.timestampMs = 0;
     }
     else {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
@@ -945,8 +945,8 @@ void ActionRecorder::handleTouchEvent(QObject *receiver, QEvent *event, TargetKi
                           Qt::LeftButton, Qt::NoModifier);
 #endif
         handleMouseRelease(receiver, &synth, kind, /*sourceIsTouch=*/true);
-        lastTouchEndMs_ = now;
-        lastTouchEndPos_ = globalPos.toPoint();
+        lastTouchEnd_.timestampMs = now;
+        lastTouchEnd_.globalPos = globalPos.toPoint();
     }
 }
 
