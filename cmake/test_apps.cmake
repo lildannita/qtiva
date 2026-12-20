@@ -1,5 +1,4 @@
-# Test apps build output: {CMAKE_BINARY_DIR}/test_apps
-set(QTIVA_TEST_APPS_BUILD_DIR "${CMAKE_BINARY_DIR}/test_apps"
+set(QTIVA_TEST_APPS_BUILD_DIR "${PROJECT_BINARY_DIR}/test_apps"
     CACHE PATH "Output directory for test app builds")
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

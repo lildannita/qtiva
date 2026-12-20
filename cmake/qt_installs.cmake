@@ -6,7 +6,9 @@
 #   QTIVA_QT_DIRS         explicit Qt installations, they win over search results
 #   QTIVA_HOST_QT_DIR     Qt for the daemon
 # Each of them falls back to the environment variable of the same name
-# (a path list with the platform separator, like PATH).
+# (a path list with the platform separator, like PATH). Without the first two, the only
+# installation is the daemon Qt: QTIVA_HOST_QT_DIR, the Qt in CMAKE_PREFIX_PATH, or the Qt
+# already found by the project that embeds qtiva (Qt6_DIR / Qt5_DIR).
 #
 # Qt for the daemon, in order: QTIVA_HOST_QT_DIR, then CMAKE_PREFIX_PATH / Qt6_DIR / Qt5_DIR
 # (e.g. a Qt Creator kit), then the highest found desktop Qt >= QT_MIN_VERSION.
@@ -53,10 +55,36 @@ _qtiva_var_or_env(_qtiva_search_dirs QTIVA_QT_SEARCH_DIRS)
 _qtiva_var_or_env(_qtiva_qt_dirs QTIVA_QT_DIRS)
 _qtiva_var_or_env(_qtiva_host_qt_dir QTIVA_HOST_QT_DIR)
 
+# Qt from CMAKE_PREFIX_PATH (e.g. a Qt Creator kit, or the project that embeds qtiva)
+set(_qtiva_prefix_qt "")
+foreach(_dir IN LISTS CMAKE_PREFIX_PATH)
+    _qtiva_is_qt_install(_is_qt "${_dir}")
+    if(_is_qt)
+        set(_qtiva_prefix_qt "${_dir}")
+        break()
+    endif()
+endforeach()
+
+# No Qt list given: agents and test apps for the daemon Qt only
 if(NOT _qtiva_search_dirs AND NOT _qtiva_qt_dirs)
-    message(FATAL_ERROR
-        "No Qt installations given: set QTIVA_QT_SEARCH_DIRS and/or QTIVA_QT_DIRS "
-        "(CMake or environment variables).")
+    if(_qtiva_host_qt_dir)
+        set(_qtiva_qt_dirs "${_qtiva_host_qt_dir}")
+    elseif(_qtiva_prefix_qt)
+        set(_qtiva_qt_dirs "${_qtiva_prefix_qt}")
+    elseif(Qt6_DIR OR Qt5_DIR)
+        # Qt found by the embedding project before qtiva: <Qt>/lib/cmake/Qt<major>
+        if(Qt6_DIR)
+            set(_qt_cmake_dir "${Qt6_DIR}")
+        else()
+            set(_qt_cmake_dir "${Qt5_DIR}")
+        endif()
+        get_filename_component(_qtiva_qt_dirs "${_qt_cmake_dir}/../../.." REALPATH)
+    else()
+        message(FATAL_ERROR
+            "No Qt installations given: set QTIVA_QT_SEARCH_DIRS and/or QTIVA_QT_DIRS, "
+            "QTIVA_HOST_QT_DIR, a Qt in CMAKE_PREFIX_PATH or Qt5_DIR / Qt6_DIR.")
+    endif()
+    message(STATUS "qtiva: no Qt list given, using the daemon Qt: ${_qtiva_qt_dirs}")
 endif()
 
 # --- Discovery ---
@@ -91,15 +119,6 @@ file(READ "${QTIVA_QT_INSTALLS_FILE}" _qtiva_qt_installs_json)
 string(JSON _qtiva_host_default GET "${_qtiva_qt_installs_json}" host_default)
 
 # --- Qt for the daemon ---
-set(_qtiva_prefix_qt "")
-foreach(_dir IN LISTS CMAKE_PREFIX_PATH)
-    _qtiva_is_qt_install(_is_qt "${_dir}")
-    if(_is_qt)
-        set(_qtiva_prefix_qt "${_dir}")
-        break()
-    endif()
-endforeach()
-
 if(_qtiva_host_qt_dir)
     _qtiva_is_qt_install(_is_qt "${_qtiva_host_qt_dir}")
     if(NOT _is_qt)

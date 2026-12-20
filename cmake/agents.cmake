@@ -1,9 +1,6 @@
-# Agents build output: {CMAKE_BINARY_DIR}/agents (intermediate build cache)
-set(QTIVA_AGENTS_BUILD_DIR "${CMAKE_BINARY_DIR}/agents"
+set(QTIVA_AGENTS_BUILD_DIR "${PROJECT_BINARY_DIR}/agents"
     CACHE PATH "Output directory for agent builds")
-
-# Packs output: {CMAKE_BINARY_DIR}/packs
-set(QTIVA_PACKS_DIR "${CMAKE_BINARY_DIR}/packs"
+set(QTIVA_PACKS_DIR "${PROJECT_BINARY_DIR}/packs"
     CACHE PATH "Output directory for assembled packs")
 
 # Core version for pack manifests

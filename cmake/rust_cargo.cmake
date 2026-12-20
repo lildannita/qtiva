@@ -1,35 +1,3 @@
-function(find_cargo_target_directory CACHEVAR)
-    if (DEFINED ${CACHEVAR})
-        message(STATUS "Cached target path: ${${CACHEVAR}}")
-        return()
-    endif()
-
-    if (DEFINED ENV{CARGO_TARGET_DIR})
-        message(STATUS "Found CARGO_TARGET_DIR: $ENV{CARGO_TARGET_DIR}")
-        set(${CACHEVAR} "$ENV{CARGO_TARGET_DIR}" CACHE PATH "Path to cargo target directory" FORCE)
-        return()
-    endif()
-
-    set(CUR_DIR ${CMAKE_SOURCE_DIR})
-    while (TRUE)
-        get_filename_component(NEW_DIR ${CUR_DIR} DIRECTORY)
-        set(TARGET_PATH "${NEW_DIR}/target")
-        if (EXISTS "${TARGET_PATH}" AND IS_DIRECTORY "${TARGET_PATH}")
-            message(STATUS "Found cargo target directory: ${TARGET_PATH}")
-            set(${CACHEVAR} "${TARGET_PATH}" CACHE PATH "Path to cargo target directory" FORCE)
-            return()
-        endif()
-        if ("${NEW_DIR}" STREQUAL "${CUR_DIR}")
-            break()
-        endif()
-        set(CUR_DIR "${NEW_DIR}")
-    endwhile()
-
-    set(${CACHEVAR} "${CMAKE_SOURCE_DIR}/target" CACHE PATH "Path to cargo target directory" FORCE)
-    message(STATUS "Using default cargo target directory: ${${CACHEVAR}}")
-endfunction()
-
-
 function(build_library_with_cargo_and_flapigen)
     set(options)
     set(oneValueArgs RUST_BUILD_CWD LIB_NAME HEADERS_OUT_DIR)
@@ -47,12 +15,15 @@ function(build_library_with_cargo_and_flapigen)
 
     find_program(CARGO_CMD cargo REQUIRED)
 
+    # In the build tree: a target/ found elsewhere (another project around qtiva) is not ours
+    set(TARGET_PATH "${PROJECT_BINARY_DIR}/cargo")
+
     # --- Generate C++ headers via cargo check (flapigen build.rs) ---
     message(STATUS "Generating C++ headers for Rust code (flapigen)")
     execute_process(
         COMMAND ${CMAKE_COMMAND} -E env
             FLAPIGEN_CPP_INCLUDE_DIR=${HEADERS_OUT_DIR}
-            ${CARGO_CMD} check --release
+            ${CARGO_CMD} check --release --target-dir "${TARGET_PATH}"
         WORKING_DIRECTORY ${RUST_BUILD_CWD}
         RESULT_VARIABLE retcode
     )
@@ -73,10 +44,7 @@ function(build_library_with_cargo_and_flapigen)
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${dep_path}")
     endforeach()
 
-    # --- Paths ---
-    find_cargo_target_directory(TARGET_PATH)
-
-    set(CARGO_BUILD_CMD ${CARGO_CMD} build --release)
+    set(CARGO_BUILD_CMD ${CARGO_CMD} build --release --target-dir "${TARGET_PATH}")
     set(RUST_LIB_NAME "lib${RUST_CRATE_NAME}.a")
     set(RUST_LIB "${TARGET_PATH}/release/${RUST_LIB_NAME}")
 
