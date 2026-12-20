@@ -23,10 +23,19 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 
 # --- Qt ---
-set(QT_MIN_VERSION 6.8.5)
+# The daemon builds with Qt 5.15 or Qt >= 6.5
+set(QT_MIN_VERSION 5.15)
+set(QT6_MIN_VERSION 6.5)
 include(qt_installs)
-find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Widgets Network Qml)
-qtiva_check_host_qt("${Qt6_DIR}" "${Qt6_VERSION}")
+# No version here: Qt6 rejects a requested 5.x as another major version
+find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core)
+if(QT_VERSION VERSION_LESS QT_MIN_VERSION
+   OR (QT_VERSION_MAJOR EQUAL 6 AND QT_VERSION VERSION_LESS QT6_MIN_VERSION))
+    message(FATAL_ERROR
+        "The daemon needs Qt ${QT_MIN_VERSION} or Qt >= ${QT6_MIN_VERSION}, found ${QT_VERSION}")
+endif()
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Widgets Network Qml)
+qtiva_check_host_qt("${Qt${QT_VERSION_MAJOR}_DIR}" "${QT_VERSION}")
 
 # --- Rust ---
 include(rust_cargo)
@@ -94,27 +103,6 @@ set(qtiva_SOURCES
     src/CoreError.cpp
     src/main.cpp
 )
-set(qtiva_RESOURCES
-    resources/android.svg
-    resources/apps.svg
-    resources/arrow.svg
-    resources/cancel.svg
-    resources/close.svg
-    resources/close_all.svg
-    resources/comment.svg
-    resources/complete.svg
-    resources/linux.svg
-    resources/logo.svg
-    resources/macos.svg
-    resources/pause.svg
-    resources/pause_all.svg
-    resources/play.svg
-    resources/play_all.svg
-    resources/spinner.svg
-    resources/verification.svg
-    resources/warning.svg
-    resources/windows.svg
-)
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     list(APPEND qtiva_MOC_HEADERS
         src/app/WindowsInjector.hpp
@@ -124,23 +112,19 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     )
 endif()
 
-qt6_wrap_cpp(qtiva_GENERATED ${qtiva_MOC_HEADERS})
-qt6_add_executable(qtiva
+qt_wrap_cpp(qtiva_GENERATED ${qtiva_MOC_HEADERS})
+qt_add_resources(qtiva_GENERATED resources/icons.qrc)
+add_executable(qtiva
     ${qtiva_GENERATED}
     ${qtiva_MOC_HEADERS}
     ${qtiva_HEADERS}
     ${qtiva_SOURCES}
 )
-qt6_add_resources(qtiva "icons"
-    PREFIX "/icons"
-    BASE "resources"
-    FILES ${qtiva_RESOURCES}
-)
 target_link_libraries(qtiva PRIVATE
-    Qt6::Core
-    Qt6::Widgets
-    Qt6::Network
-    Qt6::Qml
+    Qt${QT_VERSION_MAJOR}::Core
+    Qt${QT_VERSION_MAJOR}::Widgets
+    Qt${QT_VERSION_MAJOR}::Network
+    Qt${QT_VERSION_MAJOR}::Qml
     qtiva_rust
 )
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")

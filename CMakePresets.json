@@ -45,12 +45,39 @@
       "cacheVariables": {
         "QTIVA_BUILD_ANDROID": "ON"
       }
+    },
+    {
+      "name": "base-qt515",
+      "hidden": true,
+      "description": "Machine paths come from the environment: QTIVA_QT_SEARCH_DIRS (read by cmake/qt_installs.cmake) and QTIVA_QT515_DIR",
+      "inherits": "base-qt68",
+      "cacheVariables": {
+        "QTIVA_HOST_QT_DIR": "$env{QTIVA_QT515_DIR}"
+      }
+    },
+    {
+      "name": "dev-qt515",
+      "displayName": "Development and tests with asserts (Debug, daemon on Qt 5.15)",
+      "inherits": "base-qt515",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "test-qt515",
+      "displayName": "Tests as users get it (RelWithDebInfo, daemon on Qt 5.15)",
+      "inherits": "base-qt515",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+      }
     }
   ],
   "buildPresets": [
     { "name": "dev-qt68", "configurePreset": "dev-qt68" },
     { "name": "dev-qt68-android", "configurePreset": "dev-qt68-android" },
     { "name": "test-qt68", "configurePreset": "test-qt68" },
-    { "name": "test-qt68-android", "configurePreset": "test-qt68-android" }
+    { "name": "test-qt68-android", "configurePreset": "test-qt68-android" },
+    { "name": "dev-qt515", "configurePreset": "dev-qt515" },
+    { "name": "test-qt515", "configurePreset": "test-qt515" }
   ]
 }

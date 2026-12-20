@@ -1,5 +1,6 @@
 #include "IpcConnector.hpp"
 
+#include <QHostAddress>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QTcpSocket>

@@ -319,9 +319,9 @@ ApplicationsPanel::ApplicationsPanel(app::AppManager &appManager, core::RecordDa
     connect(resumeAllButton_, &QToolButton::clicked, this,
             [this] { onPauseOrResumeAllClicked(true); });
     connect(closeAllButton_, &QToolButton::clicked, this, &ApplicationsPanel::onCloseAllClicked);
-    connect(appCombo_, &QComboBox::currentIndexChanged, this,
+    connect(appCombo_, qOverload<int>(&QComboBox::currentIndexChanged), this,
             &ApplicationsPanel::rebuildPlatformButtons);
-    connect(profileCombo_, &QComboBox::currentIndexChanged, this,
+    connect(profileCombo_, qOverload<int>(&QComboBox::currentIndexChanged), this,
             &ApplicationsPanel::onProfileComboChanged);
     connect(instanceIdEdit_, &QLineEdit::textChanged, this, &ApplicationsPanel::validateInstanceId);
     connect(launchButton_, &QPushButton::clicked, this, &ApplicationsPanel::onLaunchClicked);

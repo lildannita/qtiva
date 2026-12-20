@@ -8,7 +8,7 @@
 # Each of them falls back to the environment variable of the same name
 # (a path list with the platform separator, like PATH).
 #
-# Qt for the daemon, in order: QTIVA_HOST_QT_DIR, then CMAKE_PREFIX_PATH / Qt6_DIR
+# Qt for the daemon, in order: QTIVA_HOST_QT_DIR, then CMAKE_PREFIX_PATH / Qt6_DIR / Qt5_DIR
 # (e.g. a Qt Creator kit), then the highest found desktop Qt >= QT_MIN_VERSION.
 #
 # Requires QT_MIN_VERSION. Sets QTIVA_QT_INSTALLS_FILE and QTIVA_TOOLS_DIR and
@@ -120,6 +120,8 @@ elseif(_qtiva_prefix_qt)
     set(QTIVA_HOST_QT_SOURCE "CMAKE_PREFIX_PATH")
 elseif(Qt6_DIR)
     set(QTIVA_HOST_QT_SOURCE "cached Qt6_DIR")
+elseif(Qt5_DIR)
+    set(QTIVA_HOST_QT_SOURCE "cached Qt5_DIR")
 elseif(_qtiva_host_default)
     list(PREPEND CMAKE_PREFIX_PATH "${_qtiva_host_default}")
     set(QTIVA_HOST_QT_SOURCE "highest found desktop Qt >= ${QT_MIN_VERSION}")

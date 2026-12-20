@@ -33,7 +33,11 @@ QTextStream &out() noexcept
     static QTextStream s(stderr, QIODevice::WriteOnly);
     static bool configured = false;
     if (!configured) {
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+        s.setCodec("UTF-8");
+#else
         s.setEncoding(QStringConverter::Utf8);
+#endif
         configured = true;
     }
     return s;

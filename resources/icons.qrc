@@ -1,0 +1,24 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/icons">
+        <file>android.svg</file>
+        <file>apps.svg</file>
+        <file>arrow.svg</file>
+        <file>cancel.svg</file>
+        <file>close.svg</file>
+        <file>close_all.svg</file>
+        <file>comment.svg</file>
+        <file>complete.svg</file>
+        <file>linux.svg</file>
+        <file>logo.svg</file>
+        <file>macos.svg</file>
+        <file>pause.svg</file>
+        <file>pause_all.svg</file>
+        <file>play.svg</file>
+        <file>play_all.svg</file>
+        <file>spinner.svg</file>
+        <file>verification.svg</file>
+        <file>warning.svg</file>
+        <file>windows.svg</file>
+    </qresource>
+</RCC>
