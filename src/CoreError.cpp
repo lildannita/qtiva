@@ -242,6 +242,10 @@ QString CoreError::display() const noexcept
         assert(params_count() == 1);
         return QCoreApplication::translate("CoreError", "Unknown Mach-O architecture: cputype=%1")
             .arg(param_at(0));
+    case CoreErrorType::PlatformUnknownPeArch:
+        assert(params_count() == 1);
+        return QCoreApplication::translate("CoreError", "Unknown PE architecture: machine=%1")
+            .arg(param_at(0));
     case CoreErrorType::PlatformNoQtDependency:
         assert(params_count() == 1);
         return QCoreApplication::translate("CoreError", "No Qt dependency found in '%1'")
