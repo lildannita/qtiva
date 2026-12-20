@@ -39,9 +39,8 @@ mouseClick("obj_menusContextArea", MouseButton.RightButton);
 buttonClick("Rename");
 expectEvent("menusContextRename: triggered");
 
-// A click past the menu closes it; the event log under the click does not react to it
 mouseClick("obj_menusContextArea", MouseButton.RightButton);
-mouseClick("lastEvent");
+clickOutside("obj_menusContextMenu");
 verify("obj_menusContextMenu", "visible", "false");
 expectEvent("menusContextRename: triggered");
 

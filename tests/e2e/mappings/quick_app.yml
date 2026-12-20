@@ -205,3 +205,76 @@
 - id: Word_wrap
   path: "mainWindow/menuBar/menusFileMenu/menusWordWrap"
   description: "&Word wrap"
+
+- id: Popups
+  path: "mainWindow/areas/areasPopups"
+  description: "Popups"
+
+- id: Popup_button
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/popupsOpenGroup/popupsOpenPopup"
+  description: "Popup"
+
+- id: obj_popupsPopup
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/ScrollView/QQuickColumnLayout/popupsPopup"
+
+- id: Click_and_close
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/ScrollView/QQuickColumnLayout/popupsPopup/popupsPopupButton"
+  description: "Click and close"
+
+- id: Modal_popup_without_dimming
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/popupsOpenGroup/popupsOpenUndimmed"
+  description: "Modal popup without dimming"
+
+- id: obj_popupsUndimmedPopup
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/ScrollView/QQuickColumnLayout/popupsUndimmedPopup"
+
+- id: Dialog
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/popupsOpenGroup/popupsOpenDialog"
+  description: "Dialog"
+
+- id: obj_popupsDialog
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/ScrollView/QQuickColumnLayout/popupsDialog"
+
+- id: obj_popupsDialogName
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/ScrollView/QQuickColumnLayout/popupsDialog/popupsDialogName"
+
+- id: OK
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/ScrollView/QQuickColumnLayout/popupsDialog/DialogButtonBox/Button"
+  description: "OK"
+
+- id: Dialog_cancel
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/ScrollView/QQuickColumnLayout/popupsDialog/DialogButtonBox/Button_1"
+  description: "Cancel"
+
+- id: Drawer
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/popupsOpenGroup/popupsOpenDrawer"
+  description: "Drawer"
+
+- id: obj_popupsDrawer
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/ScrollView/QQuickColumnLayout/popupsDrawer"
+
+- id: In_the_drawer
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/ScrollView/QQuickColumnLayout/popupsDrawer/popupsDrawerButton"
+  description: "In the drawer"
+
+- id: Second_window
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/popupsOpenGroup/popupsOpenWindow"
+  description: "Second window"
+
+- id: obj_popupsSecondWindow
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/ScrollView/QQuickColumnLayout/popupsSecondWindow"
+
+- id: Click_me
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/ScrollView/QQuickColumnLayout/popupsSecondWindow/secondWindowButton"
+  description: "Click me"
+
+- id: Create_a_button_in_2_s
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/popupsDelayGroup/popupsStartDelay"
+  description: "Create a button in 2 s"
+
+- id: Delayed
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/popupsDelayGroup/QQuickFlow/popupsDelayedButton"
+  description: "Delayed"
+
+- id: obj_QQuickOverlay
+  path: "mainWindow/QQuickRootItem/QQuickOverlay"

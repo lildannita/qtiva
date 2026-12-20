@@ -69,3 +69,6 @@ reason = "the Qt 6 table is edited in its edit delegate"
 
 [[tests]]
 script = "quick/menus.js"
+
+[[tests]]
+script = "quick/popups.js"
