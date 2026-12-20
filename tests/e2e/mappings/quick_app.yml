@@ -288,3 +288,48 @@
 
 - id: obj_mouseFlickable
   path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/mouseArea/mouseFlickGroup/mouseFlickable"
+
+- id: Paths
+  path: "mainWindow/areas/areasPaths"
+  description: "Paths"
+
+- id: Same_1
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/pathsArea/Section/QQuickFlow/Button"
+  description: "Same 1"
+
+- id: Same_2
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/pathsArea/Section/QQuickFlow/Button_1"
+  description: "Same 2"
+
+- id: Same_3
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/pathsArea/Section/QQuickFlow/Button_2"
+  description: "Same 3"
+
+- id: obj_TextField
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/pathsArea/Section/TextField"
+
+- id: obj_TextField_1
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/pathsArea/Section/TextField_1"
+
+- id: Unnamed_check
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/pathsArea/Section/CheckBox"
+  description: "Unnamed check"
+
+- id: obj_QQuickMouseArea
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/pathsArea/Section/QQuickRectangle/QQuickMouseArea"
+
+- id: Nested
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/pathsArea/Section_1/QQuickItem/QQuickItem/QQuickRectangle/Button"
+  description: "Nested"
+
+- id: Remove_first_item
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/pathsArea/Section_2/Button_1"
+  description: "Remove first item"
+
+- id: Item_2
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/pathsArea/Section_2/QQuickFlow/Button_2"
+  description: "Item 2"
+
+- id: Add_item
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/pathsArea/Section_2/Button"
+  description: "Add item"
