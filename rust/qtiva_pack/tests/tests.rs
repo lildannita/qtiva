@@ -182,7 +182,7 @@ fn select_pack_from_multiple() {
     assert!(found.is_some());
     assert_eq!(found.unwrap().manifest.pack.id, "android-arm64-v8a-qt68");
 
-    // Select macOS — nothing matches
+    // Select macOS: nothing matches
     let found = PackInfo::select_pack(&packs, Platform::MacOS, Arch::Arm64, &QtVersion::new(6, 8));
     assert!(found.is_none());
 

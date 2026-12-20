@@ -1229,7 +1229,7 @@ mod tests {
 
     #[test]
     fn fallback_to_rpath_when_no_current_version() {
-        // current_version is 0 (unset) — fall back to RPATH detection
+        // current_version is 0 (unset), fall back to RPATH detection
         let libs = vec!["self".into(), "@rpath/libQt6Core.6.dylib".into()];
         let versions = vec![0u32];
         let rpaths = vec!["/opt/Qt-6.8.3/lib".into()];

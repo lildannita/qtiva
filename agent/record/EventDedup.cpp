@@ -35,7 +35,7 @@ bool EventDedup::shouldProcess(QObject *receiver, const QEvent *event) noexcept
     }
 
     // Layer 1: bubbling dedup. A physical user action produces one
-    // QEvent pointer that Qt re-delivers up the parent chain — pointer
+    // QEvent pointer that Qt re-delivers up the parent chain. The pointer
     // alone cannot be trusted because Qt allocates QEvent on the stack
     // and reuses the same slot for the next action. We combine pointer
     // with QInputEvent::timestamp(): same pointer + same timestamp is

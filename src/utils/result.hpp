@@ -8,9 +8,9 @@
 #include "cpp/CoreError.hpp"
 
 namespace qtiva::core {
-/// Result<Value, Error> — flapigen maps Rust's Result<T, E> to std::variant<T, E>
+/// Result<Value, Error>: flapigen maps Rust's Result<T, E> to std::variant<T, E>
 template <typename Value, typename Error = CoreError> using Result = std::variant<Value, Error>;
-/// VoidResult<Error> — for Rust's Result<(), E>, flapigen maps to std::optional<E>
+/// VoidResult<Error>: for Rust's Result<(), E>, flapigen maps to std::optional<E>
 template <typename Error = CoreError> using VoidResult = std::optional<Error>;
 
 template <typename Value, typename Error> inline bool hasError(const std::variant<Value, Error> &r)
