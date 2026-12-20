@@ -552,6 +552,16 @@ fn render_action(
             }
             true
         }
+        "clickOutside" => {
+            let button = MouseButtonArg::parse(
+                &action.action,
+                &get_required_string(params, &action.action, "button")?,
+            )?;
+            if !matches!(button, MouseButtonArg::LeftButton) {
+                args.push(JsArg::EnumExpr(button.render()));
+            }
+            true
+        }
         "clearSelection" | "closeWindow" | "closeDialog" => true,
         "checkButton" => {
             // A tristate check box is recorded with its check state instead of `checked`
@@ -1568,6 +1578,30 @@ mod tests {
             .contains("mouseClick(\"Canvas\", MouseButton.LeftButton, 10, 20, \"Ctrl+Shift\");"));
         assert!(text.contains("wheelEvent(\"Canvas\", 0, 0, 0, -120, \"Ctrl\");"));
         assert!(text.contains("buttonClick(\"Login\", \"Shift\");"));
+    }
+
+    #[test]
+    fn click_outside_renders_only_a_button_other_than_left() {
+        let mut data = RecordData::new();
+        data.add_event(EventType::Launch, "main", "app", "linux");
+        data.add_action(
+            "main",
+            "clickOutside",
+            "Main/Dialog",
+            r#"{"target_hint":"Dialog","button":"LeftButton"}"#,
+        );
+        data.add_action(
+            "main",
+            "clickOutside",
+            "Main/Menu",
+            r#"{"target_hint":"Menu","button":"RightButton"}"#,
+        );
+        let dir = tempdir().unwrap();
+        let (text, _) =
+            render_script_with_mappings(&data, &make_options(dir.path().to_path_buf(), false))
+                .unwrap();
+        assert!(text.contains("clickOutside(\"Dialog\");"));
+        assert!(text.contains("clickOutside(\"Menu\", MouseButton.RightButton);"));
     }
 
     #[test]

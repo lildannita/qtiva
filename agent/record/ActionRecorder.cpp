@@ -43,6 +43,7 @@
 #include "common/ipc_protocol.hpp"
 #include "utils/object_path.hpp"
 #include "utils/qt_compat.hpp"
+#include "utils/quick_popups.hpp"
 #include "utils/table_view_cells.hpp"
 
 namespace {
@@ -467,6 +468,18 @@ void ActionRecorder::handleEvent(QObject *watched, QEvent *event) noexcept
 void ActionRecorder::handleMousePress(QObject *receiver, QMouseEvent *event,
                                       TargetKind kind) noexcept
 {
+    // Past an open popup a press on an empty place of the page only closes the popup
+    if (overlayPress_.pending != nullptr && kind == TargetKind::Quick
+        && agent::utils::ignoresStillClick(receiver)) {
+        auto *item = static_cast<QQuickItem *>(receiver)->parentItem();
+        while (item != nullptr && !item->inherits("QQuickOverlay")) {
+            item = item->parentItem();
+        }
+        // Not a popup or a Flickable in it
+        if (item == nullptr) {
+            return;
+        }
+    }
     overlayPress_.taken = true;
     if (kind == TargetKind::Neither) {
         return;
@@ -641,8 +654,8 @@ void ActionRecorder::deferMouseRelease(QObject *receiver, const QMouseEvent *eve
 
 // A press past a modal popup goes to its dimmer, and QQuickOverlay::childMouseEventFilter()
 // takes it there: no item gets it, and the popup may close on it. A press that no item has got
-// once the window has delivered it is recorded as a click on the overlay at its point, which
-// takes the same way on playback.
+// once the window has delivered it is recorded as a click outside the topmost popup: the point
+// past it differs from one screen to another, playback finds its own.
 void ActionRecorder::deferWindowPress(QQuickWindow *window, const QMouseEvent *event) noexcept
 {
     overlayPress_.pending.reset();
@@ -657,13 +670,18 @@ void ActionRecorder::deferWindowPress(QQuickWindow *window, const QMouseEvent *e
     if (overlayIt == rootChildren.cend()) {
         return;
     }
-    const auto popups = (*overlayIt)->childItems();
-    if (std::none_of(popups.cbegin(), popups.cend(),
-                     [](const QQuickItem *popup) { return popup->isVisible(); })) {
+    // The popup the press may close on is drawn on top: the highest z, the last child of those
+    // with the same z
+    const auto popupItems = agent::utils::visiblePopupItems(*overlayIt);
+    if (popupItems.isEmpty()) {
         return;
     }
+    const auto topmostIt = std::max_element(
+        popupItems.crbegin(), popupItems.crend(),
+        [](const QQuickItem *a, const QQuickItem *b) { return a->z() < b->z(); });
     overlayPress_.pending = utils::cloneMouseEvent(event);
-    overlayPress_.overlay = *overlayIt;
+    // The popup item is a child of its QQuickPopup
+    overlayPress_.popup = (*topmostIt)->parent();
     overlayPress_.taken = false;
     QTimer::singleShot(0, this, &ActionRecorder::settleWindowPress);
 }
@@ -672,11 +690,11 @@ void ActionRecorder::deferWindowPress(QQuickWindow *window, const QMouseEvent *e
 void ActionRecorder::settleWindowPress() noexcept
 {
     const auto press = std::move(overlayPress_.pending);
-    if (press == nullptr || overlayPress_.taken || overlayPress_.overlay == nullptr || suspended_) {
+    if (press == nullptr || overlayPress_.taken || overlayPress_.popup == nullptr || suspended_) {
         return;
     }
     flushPendingMouse();
-    emitAction(builder::mouseClick(overlayPress_.overlay, press.get(), QString()));
+    emitAction(builder::clickOutside(overlayPress_.popup, press->button()));
     // The release may go to an item that grabbed the mouse (a Drawer does)
     overlayPress_.recorded = true;
 }

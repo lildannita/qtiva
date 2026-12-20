@@ -9,8 +9,6 @@
 #include <QDateTime>
 #include <QInputEvent>
 
-#include <algorithm>
-
 namespace {
 static constexpr qint64 kDebounceMs = 30;
 }
@@ -29,15 +27,11 @@ bool EventDedup::shouldProcess(QObject *receiver, const QEvent *event) noexcept
         return false;
     }
 
-    // QQuickOverlay lies over the whole scene and gets every press first. Without an open popup
-    // it lets the press pass to the item under the point, which is the one to record.
-    if (const auto *overlay = qobject_cast<QQuickItem *>(receiver);
-        overlay != nullptr && receiver->inherits("QQuickOverlay")) {
-        const auto children = overlay->childItems();
-        if (std::none_of(children.cbegin(), children.cend(),
-                         [](const QQuickItem *child) { return child->isVisible(); })) {
-            return false;
-        }
+    // QQuickOverlay lies over the whole scene and gets every press past the popups first. It may
+    // let the press pass to the item under the point, which is the one to record; a press no
+    // item takes is recorded by ActionRecorder::settleWindowPress().
+    if (receiver->inherits("QQuickOverlay")) {
+        return false;
     }
 
     // Layer 1: bubbling dedup. A physical user action produces one

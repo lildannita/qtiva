@@ -134,6 +134,13 @@ QJsonObject touchClick(const QObject *target, const QMouseEvent *synthesized,
     return action;
 }
 
+QJsonObject clickOutside(const QObject *popup, Qt::MouseButton button) noexcept
+{
+    auto action = makeShell(QStringLiteral("clickOutside"), popup);
+    setParam(action, QLatin1String("button"), utils::mouseButtonToString(button));
+    return action;
+}
+
 // ---------------------------------------------------------------------------
 // Buttons
 // ---------------------------------------------------------------------------

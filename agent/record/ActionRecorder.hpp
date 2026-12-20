@@ -17,7 +17,6 @@ QT_BEGIN_NAMESPACE
 class QAction;
 class QEvent;
 class QMouseEvent;
-class QQuickItem;
 class QQuickWindow;
 class QShortcutEvent;
 QT_END_NAMESPACE
@@ -65,7 +64,7 @@ private:
 
     struct OverlayPress {
         std::unique_ptr<QMouseEvent> pending;
-        QPointer<QQuickItem> overlay;
+        QPointer<QObject> popup;
         bool taken = false;
         bool recorded = false;
         const QEvent *droppedRelease = nullptr;

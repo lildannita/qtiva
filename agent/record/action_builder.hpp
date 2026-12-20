@@ -23,6 +23,7 @@ QJsonObject mouseClick(const QObject *target, const QMouseEvent *event,
                        const QString &targetPathOverride = QString()) noexcept;
 QJsonObject touchClick(const QObject *target, const QMouseEvent *synthesized,
                        const QString &targetPathOverride = QString()) noexcept;
+QJsonObject clickOutside(const QObject *popup, Qt::MouseButton button) noexcept;
 
 // ---------------------------------------------------------------------------
 // Buttons
