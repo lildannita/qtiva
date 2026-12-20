@@ -276,5 +276,15 @@
   path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/popupsDelayGroup/QQuickFlow/popupsDelayedButton"
   description: "Delayed"
 
-- id: obj_QQuickOverlay
-  path: "mainWindow/QQuickRootItem/QQuickOverlay"
+- id: Mouse
+  path: "mainWindow/areas/areasMouse"
+  description: "Mouse"
+
+- id: obj_mouseCanvas
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/mouseArea/mouseCanvasGroup/mouseCanvasFrame/mouseCanvas"
+
+- id: obj_mouseFlickableScrollBar
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/mouseArea/mouseFlickGroup/mouseFlickable/QQuickScrollBarAttached/mouseFlickableScrollBar"
+
+- id: obj_mouseFlickable
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/mouseArea/mouseFlickGroup/mouseFlickable"
