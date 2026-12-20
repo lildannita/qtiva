@@ -60,6 +60,7 @@ private:
     struct LastRelease {
         qint64 timestampMs = 0;
         QString targetPath;
+        QPointF globalPos;
     };
 
     // Touch double-click detection (Qt does not synthesize TouchEndDblClick)
@@ -91,6 +92,7 @@ private:
 
     TargetKind classify(QObject *receiver) const noexcept;
     bool isContinuousPressRelease() const noexcept;
+    void markDrag(std::optional<FilterResult> &result) const noexcept;
     void markHold(std::optional<FilterResult> &result) const noexcept;
     void emitDelayedClick() noexcept;
     void flushPendingMouse() noexcept;

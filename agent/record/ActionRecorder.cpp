@@ -21,6 +21,7 @@
 #include <QQuickWindow>
 #include <QScrollArea>
 #include <QShortcutEvent>
+#include <QStringList>
 #include <QStyleHints>
 #include <QStyle>
 #include <QStyleOptionTabBarBase>
@@ -225,6 +226,33 @@ bool ActionRecorder::isContinuousPressRelease() const noexcept
     // Press was held long enough before release, on the same target
     return lastPress_.event != nullptr && lastRelease_.targetPath == lastPress_.targetPath
            && (lastRelease_.timestampMs - lastPress_.timestampMs) > kPressReleaseHoldMs;
+}
+
+void ActionRecorder::markDrag(std::optional<FilterResult> &result) const noexcept
+{
+    if (!result.has_value() || lastPress_.event == nullptr) {
+        return;
+    }
+    const auto moved = (lastRelease_.globalPos - lastPress_.globalPos).manhattanLength();
+    if (moved < QGuiApplication::styleHints()->startDragDistance()) {
+        return;
+    }
+    using qtiva::ipc::playback::Command;
+    static const QStringList kClicks = {
+        QString::fromLatin1(qtiva::ipc::playback::commandName(Command::MouseClick)),
+        QString::fromLatin1(qtiva::ipc::playback::commandName(Command::TouchClick)),
+    };
+    const auto actionKey = QLatin1String(qtiva::ipc::key::kAction);
+    const auto pathKey = QLatin1String(qtiva::ipc::key::kTargetPath);
+    for (auto it = result->actions.begin(); it != result->actions.end();) {
+        if (!kClicks.contains(it->value(actionKey).toString())) {
+            ++it;
+            continue;
+        }
+        const auto target = it->value(pathKey).toString().section(QLatin1Char('/'), -1);
+        result->comment = QStringLiteral("drag on %1 is not recorded").arg(target);
+        it = result->actions.erase(it);
+    }
 }
 
 void ActionRecorder::markHold(std::optional<FilterResult> &result) const noexcept
@@ -571,6 +599,7 @@ void ActionRecorder::handleMouseRelease(QObject *receiver, QMouseEvent *event, T
 
     lastRelease_.timestampMs = QDateTime::currentMSecsSinceEpoch();
     lastRelease_.targetPath = agent::utils::objectPath(receiver);
+    lastRelease_.globalPos = agent::utils::mouseGlobalPosF(event);
 
     if (doubleClick_.timer.isActive()) {
         std::optional<FilterResult> result;
@@ -582,6 +611,7 @@ void ActionRecorder::handleMouseRelease(QObject *receiver, QMouseEvent *event, T
             result = quickAnalyzer_->handleMouseEvent(receiver, event, isContinuousPressRelease(),
                                                       lastRelease_.targetPath, sourceIsTouch);
         }
+        markDrag(result);
         markHold(result);
         doubleClick_.delayedResult = std::move(result);
     }
@@ -770,6 +800,7 @@ void ActionRecorder::forwardMouseForAnalyzer(QObject *receiver, QEvent *event, T
                                                   sourceIsTouch);
     }
     if (event->type() == QEvent::MouseButtonRelease) {
+        markDrag(result);
         markHold(result);
     }
     if (result.has_value() && !result->isEmpty()) {
