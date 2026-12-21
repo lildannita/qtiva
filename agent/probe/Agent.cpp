@@ -2,6 +2,7 @@
 
 #include <QLoggingCategory>
 #include <QCoreApplication>
+#include <QDeadlineTimer>
 #include <QGuiApplication>
 #include <QWindow>
 #include <QEvent>
@@ -244,15 +245,32 @@ void Agent::harakiri() noexcept
         }
 
         if (playbackThread_ != nullptr) {
-            // quit() queues a shutdown event after everything we posted above, so the send
-            // completes first
-            playbackThread_->quit();
-            // If it's stuck in a GuiBridge sync call the GUI thread won't be there to service it
-            // anyway so we fall through to terminate()
+            // Posted after the send above, so the send completes first: a direct quit() can
+            // stop the event loop before it. The poll timer has to be stopped in its own thread
+            QMetaObject::invokeMethod(
+                playbackDispatcher_,
+                [dispatcher = playbackDispatcher_] {
+                    dispatcher->cancelAllPending();
+                    QThread::currentThread()->quit();
+                },
+                Qt::QueuedConnection);
+
+            // The thread may be waiting for the GUI thread in a GuiBridge call: serve these calls
+            // until it stops
             constexpr int kShutdownWaitMs = 2000;
-            if (!playbackThread_->wait(kShutdownWaitMs)) {
+            constexpr int kServeIntervalMs = 5;
+            const QDeadlineTimer deadline(kShutdownWaitMs);
+            bool stopped = false;
+            while (!stopped && !deadline.hasExpired()) {
+                QCoreApplication::sendPostedEvents(guiBridge_);
+                stopped = playbackThread_->wait(kServeIntervalMs);
+            }
+            if (!stopped) {
                 playbackThread_->terminate();
                 playbackThread_->wait();
+                // Qt keeps pointers to the stack of the killed thread in the objects it was
+                // running, so deleting them crashes: they are left to the end of the process
+                break;
             }
         }
 
