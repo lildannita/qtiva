@@ -25,10 +25,10 @@ QString getApiUsageError() noexcept
 std::pair<quint64, JsOptError> unwrapHandleId(const QJSValue &handle, bool isAppHandle) noexcept
 {
     bool isIdOk = false;
-    const auto idRaw = handle
-                           .property(isAppHandle ? QLatin1String(kAppHandleMark)
-                                                 : QLatin1String(kTargetHandleMark))
-                           .toString();
+    const auto mark = handle.property(isAppHandle ? QLatin1String(kAppHandleMark)
+                                                  : QLatin1String(kTargetHandleMark));
+    // A value without the mark reads as undefined, which toString() would turn into "undefined"
+    const auto idRaw = mark.isString() ? mark.toString() : QString();
     const auto id = idRaw.toULongLong(&isIdOk);
     Q_ASSERT(isIdOk || idRaw.isEmpty());
 
