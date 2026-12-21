@@ -12,6 +12,8 @@
 #include <QPushButton>
 #include <QSortFilterProxyModel>
 #include <QStandardItemModel>
+#include <QStyle>
+#include <QStyleFactory>
 #include <QTableView>
 #include <QTreeView>
 #include <QVBoxLayout>
@@ -85,6 +87,15 @@ VerificationsPanel::VerificationsPanel(app::AppManager &appManager, core::Record
     propsProxy_->setFilterKeyColumn(-1); // Filter across all columns.
 
     propsTableView_ = new QTableView(mainPage);
+
+#ifdef Q_OS_MACOS
+    // Avoid incorrect native item-view checkbox rendering on macOS.
+    if (auto *fusionStyle = QStyleFactory::create(QStringLiteral("Fusion"))) {
+        fusionStyle->setParent(propsTableView_);
+        propsTableView_->setStyle(fusionStyle);
+    }
+#endif
+
     propsTableView_->setModel(propsProxy_);
     propsTableView_->setSelectionMode(QAbstractItemView::SingleSelection);
     propsTableView_->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -365,21 +376,23 @@ void VerificationsPanel::populateProperties(const QJsonObject &properties) noexc
 
         auto *nameItem = new QStandardItem(key);
         nameItem->setEditable(false);
+        auto *valueItem
+            = new QStandardItem(property.value(QLatin1String(ipc::key::kDisplay)).toString());
+        valueItem->setEditable(false);
+        // A check state without the checkable flag still shows the box
+        nameItem->setCheckState(Qt::Unchecked);
         if (value.isUndefined()) {
+            nameItem->setEnabled(false);
+            valueItem->setEnabled(false);
             nameItem->setToolTip(tr("Values of this type cannot be verified"));
         }
         else {
             nameItem->setCheckable(true);
-            nameItem->setCheckState(Qt::Unchecked);
             // Wrapped in an array: QJsonDocument takes no bare scalar
             const auto json = QString::fromUtf8(
                 QJsonDocument(QJsonArray{ value }).toJson(QJsonDocument::Compact));
             nameItem->setData(json.mid(1, json.size() - 2), ValueJsonRole);
         }
-
-        auto *valueItem
-            = new QStandardItem(property.value(QLatin1String(ipc::key::kDisplay)).toString());
-        valueItem->setEditable(false);
 
         propsModel_->appendRow({ nameItem, valueItem });
     }
