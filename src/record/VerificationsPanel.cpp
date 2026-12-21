@@ -155,6 +155,13 @@ void VerificationsPanel::setVerificationData(const QString &instanceId,
 
 void VerificationsPanel::updateProperties(const QJsonObject &msg) noexcept
 {
+    // A reply to an earlier click: its properties are of another element
+    const auto path = msg.value(QLatin1String(ipc::key::kSelectedPath)).toString();
+    if (path != currentElementPath_) {
+        qCDebug(lcVerifPanel) << "Ignoring properties of" << path << "while" << currentElementPath_
+                              << "is selected";
+        return;
+    }
     const auto props = msg.value(QLatin1String(ipc::key::kProperties)).toObject();
     populateProperties(props);
 }
@@ -191,6 +198,8 @@ void VerificationsPanel::onTreeItemClicked(const QModelIndex &index) noexcept
 
     const auto address = item->data(TreeDataRole::AddressRole).toString();
     currentElementPath_ = path;
+    // The old element's properties must not be accepted for the new one
+    populateProperties({});
 
     assert(!currentInstanceId_.isEmpty());
     const auto msg = QJsonObject{
@@ -223,31 +232,13 @@ void VerificationsPanel::onPropertiesRowClicked(const QModelIndex &proxyIndex) n
     const auto currentState = item->checkState();
     const auto newState = currentState == Qt::Checked ? Qt::Unchecked : Qt::Checked;
     item->setCheckState(newState);
-
-    if (newState == Qt::Checked) {
-        acceptButton_->setEnabled(true);
-    }
-    else {
-        bool hasCheckedItems = false;
-        const int rows = propsModel_->rowCount();
-        for (int i = 0; i < rows; ++i) {
-            const auto *item = propsModel_->item(i, 0);
-            assert(item != nullptr);
-
-            if (item->checkState() == Qt::Checked) {
-                hasCheckedItems = true;
-                break;
-            }
-        }
-        acceptButton_->setEnabled(hasCheckedItems);
-    }
+    updateAcceptButton();
 }
 
 void VerificationsPanel::handleMassiveSelection(bool isSelected) noexcept
 {
     // Check/uncheck all VISIBLE rows (those that pass the current filter)
     const auto proxyRows = propsProxy_->rowCount();
-    bool anyChecked = false;
     for (int i = 0; i < proxyRows; i++) {
         const auto sourceIndex = propsProxy_->mapToSource(propsProxy_->index(i, 0));
         auto *item = propsModel_->item(sourceIndex.row(), 0);
@@ -256,7 +247,19 @@ void VerificationsPanel::handleMassiveSelection(bool isSelected) noexcept
             continue;
         }
         item->setCheckState(isSelected ? Qt::Checked : Qt::Unchecked);
-        anyChecked = anyChecked || isSelected;
+    }
+    updateAcceptButton();
+}
+
+void VerificationsPanel::updateAcceptButton() noexcept
+{
+    // Rows hidden by the filter stay checked and are accepted too
+    bool anyChecked = false;
+    const auto rows = propsModel_->rowCount();
+    for (int i = 0; i < rows && !anyChecked; ++i) {
+        const auto *item = propsModel_->item(i, 0);
+        assert(item != nullptr);
+        anyChecked = item->checkState() == Qt::Checked;
     }
     acceptButton_->setEnabled(anyChecked);
 }
@@ -277,9 +280,10 @@ void VerificationsPanel::onAcceptClicked() noexcept
         }
         recordData_.addVerification(currentInstanceId_, currentElementPath_, checkItem->text(),
                                     checkItem->data(ValueJsonRole).toString());
+        checkItem->setCheckState(Qt::Unchecked);
         added++;
     }
-    handleMassiveSelection(false);
+    acceptButton_->setEnabled(false);
 
     qCInfo(lcVerifPanel) << "Added" << added << "verification(s) for" << currentInstanceId_
                          << "element" << currentElementPath_;

@@ -94,6 +94,7 @@ private:
     bool propsColumnsInitialized_ = false;
 
     void handleMassiveSelection(bool isSelected) noexcept;
+    void updateAcceptButton() noexcept;
     void populateTree(const QJsonArray &elements) noexcept;
     void populateProperties(const QJsonObject &properties) noexcept;
 };
