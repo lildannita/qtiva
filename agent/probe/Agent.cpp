@@ -212,7 +212,9 @@ void Agent::handleCloseRequest() noexcept
         qApp->exit(9222);
     }
     else {
-        qApp->quit();
+        // In Qt 6 quit() may emit aboutToQuit() right away, which deletes the agent and its
+        // socket. When recording, this runs in a signal handler of that socket
+        QMetaObject::invokeMethod(qApp, [] { QCoreApplication::quit(); }, Qt::QueuedConnection);
     }
 }
 
