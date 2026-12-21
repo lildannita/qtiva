@@ -13,29 +13,6 @@
 #include "playback/GuiBridge.hpp"
 #include "utils/property_value.hpp"
 
-namespace {
-// A declared property or a dynamic one, set with QObject::setProperty().
-// Nullopt with `exists` false if there is neither, or with `error` set if
-// the property cannot be read.
-std::optional<qtiva::agent::utils::PropertyValue>
-readNamedProperty(const QObject *target, const QString &name, bool &exists, QString &error)
-{
-    const auto key = name.toUtf8();
-    const auto *metaObject = target->metaObject();
-    const auto idx = metaObject->indexOfProperty(key.constData());
-    if (idx >= 0) {
-        exists = true;
-        return qtiva::agent::utils::readProperty(target, metaObject->property(idx), error);
-    }
-    exists = target->dynamicPropertyNames().contains(key);
-    if (!exists) {
-        return std::nullopt;
-    }
-    // Qt removes a dynamic property set to an invalid value: this one has a value
-    return qtiva::agent::utils::variantValue(target->property(key.constData()));
-}
-} // namespace
-
 namespace qtiva::agent::playback::handlers {
 
 // ---------------------------------------------------------------------------
@@ -63,7 +40,7 @@ ActionOutcome GetPropertyHandler::perform(const ActionContext &ctx) noexcept
         }
         bool exists = false;
         QString error;
-        const auto read = readNamedProperty(target, propertyName, exists, error);
+        const auto read = utils::readNamedProperty(target, propertyName, exists, error);
         if (!exists) {
             // No result: undefined in the script
             return;
@@ -148,7 +125,7 @@ bool VerifyHandler::isReady(const ActionContext &ctx, ActionOutcome *outcome) co
 
     bool exists = false;
     QString error;
-    const auto read = readNamedProperty(target, propertyName, exists, error);
+    const auto read = utils::readNamedProperty(target, propertyName, exists, error);
     if (!exists) {
         if (outcome != nullptr) {
             outcome->errorCode = qtiva::ipc::playback::Error::PropertyNotFound;

@@ -63,6 +63,9 @@ private:
         QString appId;
         QString mappingId;
         QString targetPath;
+
+        QJsonObject delegateQuery;
+        QString delegateKey;
     };
 
     struct PlaybackReply {
@@ -114,7 +117,8 @@ private:
 
     ResolveRes resolveCurrentTarget(const QString &mappingId) noexcept;
     ResolveRes resolveExplicitTarget(quint64 handleId, const QString &targetPath,
-                                     std::optional<QString> mappingId) noexcept;
+                                     std::optional<QString> mappingId, QJsonObject delegateQuery,
+                                     QString delegateKey) noexcept;
     /// For targetless commands (e.g. getEnv): produce a ResolvedTarget that
     /// points at the current AUT (handleId + instanceId + appId)
     ResolveRes resolveCurrentApp() noexcept;

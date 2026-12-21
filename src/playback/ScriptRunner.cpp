@@ -136,6 +136,7 @@ void ScriptRunner::registerApi() noexcept
         var mouseHold = function(){ return __qtiva.mouseHold.apply(__qtiva, arguments); };
         var touchHold = function(){ return __qtiva.touchHold.apply(__qtiva, arguments); };
         var clickOutside = function(){ return __qtiva.clickOutside.apply(__qtiva, arguments); };
+        var findDelegate = function(){ return __qtiva.findDelegate.apply(__qtiva, arguments); };
         var touchDblClick = function(){ return __qtiva.touchDblClick.apply(__qtiva, arguments); };
         var setText = function(){ return __qtiva.setText.apply(__qtiva, arguments); };
         var typeText = function(){ return __qtiva.typeText.apply(__qtiva, arguments); };
@@ -486,9 +487,11 @@ ScriptRunner::ResolveRes ScriptRunner::resolveCurrentTarget(const QString &mappi
              std::nullopt };
 }
 
-ScriptRunner::ResolveRes
-ScriptRunner::resolveExplicitTarget(quint64 handleId, const QString &targetPath,
-                                    std::optional<QString> mappingId) noexcept
+ScriptRunner::ResolveRes ScriptRunner::resolveExplicitTarget(quint64 handleId,
+                                                             const QString &targetPath,
+                                                             std::optional<QString> mappingId,
+                                                             QJsonObject delegateQuery,
+                                                             QString delegateKey) noexcept
 {
     if (handleId == 0 || !handles_.contains(handleId)) {
         return { {}, QCoreApplication::translate("ScriptRunner", "Invalid target reference") };
@@ -504,7 +507,7 @@ ScriptRunner::resolveExplicitTarget(quint64 handleId, const QString &targetPath,
     }
 
     return { ResolvedTarget{ handleId, state.instanceId, state.appId, mappingId.value_or(QString()),
-                             targetPath },
+                             targetPath, std::move(delegateQuery), std::move(delegateKey) },
              std::nullopt };
 }
 
@@ -538,6 +541,12 @@ ScriptRunner::ReplayRes ScriptRunner::sendPlaybackRequest(const ResolvedTarget &
     request.insert(QLatin1String(ipc::playback::key::kCommandType),
                    ipc::playback::commandToWire(command));
     request.insert(QLatin1String(ipc::key::kTargetPath), target.targetPath);
+    if (!target.delegateKey.isEmpty()) {
+        request.insert(QLatin1String(ipc::playback::key::kDelegateKey), target.delegateKey);
+    }
+    else if (!target.delegateQuery.isEmpty()) {
+        request.insert(QLatin1String(ipc::playback::key::kDelegateQuery), target.delegateQuery);
+    }
     request.insert(QLatin1String(ipc::playback::key::kTimeoutMs), timeoutMs);
     for (auto it = params.begin(), end = params.end(); it != end; ++it) {
         request.insert(it.key(), it.value());
@@ -683,6 +692,7 @@ ScriptRunner::ReplayRes ScriptRunner::sendPlaybackRequest(const ResolvedTarget &
         ctx.appId = target.appId;
         ctx.mappingId = target.mappingId;
         ctx.targetPath = target.targetPath;
+        ctx.delegateQuery = target.delegateQuery;
         ctx.timeoutMs = timeoutMs;
         ctx.command = command;
         ErrorDetails details;

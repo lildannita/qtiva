@@ -50,7 +50,12 @@ static QString formatByCode(ipc::playback::Error code, const ErrorFormatContext 
                             const ErrorDetails &details)
 {
     const auto commandToken = QString::fromLatin1(ipc::playback::commandName(ctx.command));
-    const auto objId = ctx.mappingId.isEmpty() ? ctx.targetPath : ctx.mappingId;
+    auto objId = ctx.mappingId.isEmpty() ? ctx.targetPath : ctx.mappingId;
+    if (!ctx.delegateQuery.isEmpty()) {
+        const auto query
+            = QString::fromUtf8(QJsonDocument(ctx.delegateQuery).toJson(QJsonDocument::Compact));
+        objId = QCoreApplication::translate("PlaybackError", "%1 delegate %2").arg(objId, query);
+    }
     switch (code) {
     case ipc::playback::Error::None:
         return {};

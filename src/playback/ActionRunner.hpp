@@ -23,6 +23,8 @@ inline constexpr char kTargetRefMark[] = "__qtivaTargetRef";
 inline constexpr char kTargetHandleMark[] = "__qtivaTargetHandle";
 inline constexpr char kTargetPathMark[] = "__qtivaTargetPath";
 inline constexpr char kTargetMappingIdMark[] = "__qtivaTargetMappingId";
+inline constexpr char kTargetDelegateQueryMark[] = "__qtivaTargetDelegateQuery";
+inline constexpr char kTargetDelegateKeyMark[] = "__qtivaTargetDelegateKey";
 
 // ---------------------------------------------------------------------------
 // Argument unwrapping helpers

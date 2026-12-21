@@ -9,9 +9,12 @@
 #include <QString>
 
 #include <optional>
+#include <unordered_map>
+#include <vector>
 
 #include "common/ipc_playback_protocol.hpp"
 #include "handlers/ActionHandler.hpp"
+#include "handlers/view_cell.hpp"
 
 QT_BEGIN_NAMESPACE
 class QTimer;
@@ -19,6 +22,7 @@ QT_END_NAMESPACE
 
 namespace qtiva::agent::playback {
 class GuiBridge;
+class ModelWatcher;
 
 class PlaybackDispatcher final : public QObject {
     Q_OBJECT
@@ -49,6 +53,8 @@ private:
         QString requestId;
         qtiva::ipc::playback::Command command = qtiva::ipc::playback::Command::Unknown;
         QString targetPath;
+        QJsonObject delegateQuery;
+        quint64 delegateKey = 0;
         QJsonObject params;
         int timeoutMs = 0;
         // Monotonic: a wall-clock change during the wait must not shorten or
@@ -76,6 +82,8 @@ private:
 
     GuiBridge *guiBridge_ = nullptr;
     QTimer *pollTimer_ = nullptr;
+    // Owned, on the GUI thread, unlike the dispatcher
+    ModelWatcher *modelWatcher_ = nullptr;
 
     // Raw pointers (not unique_ptr) because Qt 5's QHash::insert takes
     // its value by const-reference and copies it, which is incompatible
@@ -104,14 +112,36 @@ private:
     // rechecked on every lookup.
     QList<QObject *> rootCandidates_;
 
+    // Delegates found, by the key it gave the script. The key names the row,
+    // not the delegate: a view destroys the delegates that leave sight, and
+    // gives a reused one to another row. Keys are never reused.
+    // GUI thread only, as the tracked objects.
+    struct DelegateEntry {
+        QPointer<QObject> view;
+        handlers::QuickDelegateRow row;
+    };
+    std::unordered_map<quint64, DelegateEntry> delegateEntries_;
+    std::unordered_map<const QObject *, std::vector<quint64>> delegateKeysByView_;
+    quint64 nextDelegateKey_ = 1;
+
     // Outstanding requests being polled. Keyed by requestId.
     QHash<QString, PendingRequest> pendingRequests_;
 
     std::optional<PendingRequest> parseRequest(const QJsonObject &msg,
                                                QJsonObject *immediateResult) noexcept;
+
     /// The tracked object `path` leads to right now, or nullptr.
     /// GUI thread only!
     QObject *resolveTarget(const QString &path) const noexcept;
+    /// GUI thread only!
+    quint64 addDelegateEntry(QObject *view, const handlers::QuickDelegateRow &row) noexcept;
+    /// GUI thread only!
+    void eraseDelegateEntry(quint64 key) noexcept;
+    /// GUI thread only!
+    QObject *delegateByKey(quint64 key, ActionOutcome &outcome) noexcept;
+    /// GUI thread only. The changes of `view` its delegates are checked against.
+    handlers::ViewGenerationsGetter generationsOf(QObject *view) noexcept;
+
     /// Time left until the request's deadline, negative once it has passed.
     static qint64 remainingMs(const PendingRequest &request) noexcept;
 

@@ -13,5 +13,7 @@
         <file>pages/PopupsPage.qml</file>
         <file>pages/MousePage.qml</file>
         <file>pages/PathsPage.qml</file>
+        <file>pages/DelegatesPage.qml</file>
+        <file>pages/DownloadItem.qml</file>
     </qresource>
 </RCC>

@@ -70,6 +70,12 @@ ApplicationWindow {
             width: implicitWidth
         }
 
+        TabButton {
+            objectName: "areasDelegates"
+            text: qsTr("Delegates")
+            width: implicitWidth
+        }
+
     }
 
     ColumnLayout {
@@ -110,6 +116,10 @@ ApplicationWindow {
             }
 
             PathsPage {
+                log: eventLog
+            }
+
+            DelegatesPage {
                 log: eventLog
             }
 

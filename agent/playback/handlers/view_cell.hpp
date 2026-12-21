@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QAbstractItemModel>
 #include <QItemSelection>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -9,12 +10,14 @@
 #include <QPointF>
 #include <QString>
 
+#include <functional>
 #include <optional>
 
 #include "playback/ActionOutcome.hpp"
 
 QT_BEGIN_NAMESPACE
 class QAbstractItemView;
+class QObject;
 class QQuickItem;
 class QWidget;
 QT_END_NAMESPACE
@@ -109,4 +112,46 @@ struct QuickTreeNode {
 std::optional<QuickTreeNode> findQuickTreeNode(const QQuickItem *view,
                                                const ViewCellRequest &request,
                                                ActionOutcome &outcome) noexcept;
+
+/// How many times the model of a QML view was replaced, and its rows were
+/// changed (inserted, removed, moved, the model replaced). Counted by
+/// ModelWatcher.
+struct ViewGenerations {
+    quint64 model = 0;
+    quint64 rows = 0;
+};
+using ViewGenerationsGetter = std::function<ViewGenerations()>;
+
+/// The row of a QML view's model that a delegate shows. An item model moves
+/// `row` along with inserts, removals and moves of rows. Other models (a
+/// number, a JS array) have no rows to follow: `index` is where the delegate
+/// was found.
+struct QuickDelegateRow {
+    bool byModel = false;
+    QPersistentModelIndex row;
+    int index = -1;
+    // The model generation at the time the delegate was found
+    quint64 modelGeneration = 0;
+};
+
+struct QuickDelegate {
+    QQuickItem *item = nullptr;
+    QuickDelegateRow row;
+};
+
+/// GUI thread only. The first delegate, in the order of the model, of a QML
+/// ListView, GridView, PathView or Repeater whose properties have the values
+/// of `query`. The view is scrolled to the rows it has not created. A change
+/// of the rows while it scrolls ends the attempt without an error.
+std::optional<QuickDelegate> findQuickDelegate(QObject *view, const QJsonObject &query,
+                                               const ViewGenerationsGetter &generations,
+                                               ActionOutcome &outcome) noexcept;
+
+/// GUI thread only. The delegate of `row` in `view`, which the view is
+/// scrolled to when it has not created it, or a PathView keeps it off its
+/// path. nullptr with an error when the row was removed, the view has
+/// another model now or shows no delegate for the row.
+QQuickItem *showQuickDelegate(QObject *view, QuickDelegateRow row,
+                              const ViewGenerationsGetter &generations,
+                              ActionOutcome &outcome) noexcept;
 } // namespace qtiva::agent::playback::handlers

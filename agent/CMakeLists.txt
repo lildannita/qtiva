@@ -129,6 +129,7 @@ set(agent_MOC_HEADERS
     verification/VerificationController.hpp
     playback/PlaybackDispatcher.hpp
     playback/GuiBridge.hpp
+    playback/ModelWatcher.hpp
 )
 set(agent_HEADERS
     common/ipc_protocol.hpp
@@ -206,6 +207,7 @@ set(agent_SOURCES
     verification/VerificationController.cpp
     playback/PlaybackDispatcher.cpp
     playback/GuiBridge.cpp
+    playback/ModelWatcher.cpp
     playback/accessibility.cpp
     playback/ActionOutcome.cpp
     playback/handlers/class_check.cpp

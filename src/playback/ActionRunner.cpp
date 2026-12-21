@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QJsonDocument>
 #include <QLatin1String>
 
 #include <algorithm>
@@ -170,6 +171,7 @@ namespace {
         case Command::GetProperty:
         case Command::GetEnv:
         case Command::Verify:
+        case Command::FindDelegate:
             return false;
         case Command::ButtonClick:
         case Command::CheckButton:
@@ -271,13 +273,22 @@ QJSValue ActionRunner::run(ScriptRunner &runner, const CallSpec &spec, const QJS
                 }
                 else {
                     Q_ASSERT(unwrapRes.first != 0);
-                    const auto targetPath
-                        = target.property(QLatin1String(kTargetPathMark)).toString();
-                    const auto mappingId
-                        = target.property(QLatin1String(kTargetMappingIdMark)).toString();
+                    const auto stringMark = [&target](const char *mark) {
+                        const auto value = target.property(QLatin1String(mark));
+                        // A mark the ref lacks reads as undefined, which toString()
+                        // would turn into "undefined"
+                        return value.isString() ? value.toString() : QString();
+                    };
+                    const auto targetPath = stringMark(kTargetPathMark);
+                    const auto mappingId = stringMark(kTargetMappingIdMark);
+                    const auto delegateQuery
+                        = QJsonDocument::fromJson(stringMark(kTargetDelegateQueryMark).toUtf8())
+                              .object();
+                    const auto delegateKey = stringMark(kTargetDelegateKeyMark);
                     auto resolveRes = runner.resolveExplicitTarget(
                         unwrapRes.first, targetPath,
-                        mappingId.isEmpty() ? std::nullopt : std::optional<QString>(mappingId));
+                        mappingId.isEmpty() ? std::nullopt : std::optional<QString>(mappingId),
+                        delegateQuery, delegateKey);
                     resolvedTarget = std::move(resolveRes.first);
                     error = std::move(resolveRes.second);
                 }
@@ -300,6 +311,16 @@ QJSValue ActionRunner::run(ScriptRunner &runner, const CallSpec &spec, const QJS
     QJsonObject params;
     if (!error.has_value() && buildParams) {
         error = buildParams(extraArgs, params);
+    }
+    const auto queryKey = QLatin1String(ipc::playback::key::kDelegateQuery);
+    if (!error.has_value() && params.contains(queryKey)) {
+        if (!resolvedTarget.delegateKey.isEmpty()) {
+            error = QCoreApplication::translate(
+                "JsBridge", "findDelegate() takes a view, not a delegate found by findDelegate()");
+        }
+        else {
+            resolvedTarget.delegateQuery = params.take(queryKey).toObject();
+        }
     }
 
     // (4) IPC round-trip + result shaping
@@ -324,6 +345,24 @@ QJSValue ActionRunner::run(ScriptRunner &runner, const CallSpec &spec, const QJS
                 obj.setProperty(QLatin1String(kTargetPathMark), resolvedTarget.targetPath);
                 if (!resolvedTarget.mappingId.isEmpty()) {
                     obj.setProperty(QLatin1String(kTargetMappingIdMark), resolvedTarget.mappingId);
+                }
+                if (!resolvedTarget.delegateQuery.isEmpty()) {
+                    obj.setProperty(QLatin1String(kTargetDelegateQueryMark),
+                                    QString::fromUtf8(QJsonDocument(resolvedTarget.delegateQuery)
+                                                          .toJson(QJsonDocument::Compact)));
+                }
+                // findDelegate() answers with the key of the delegate it found,
+                // a ref to that delegate passes its key on
+                auto delegateKey = resolvedTarget.delegateKey;
+                if (spec.command == ipc::playback::Command::FindDelegate) {
+                    delegateKey = reply.result.toObject()
+                                      .value(QLatin1String(ipc::playback::key::kDelegateKey))
+                                      .toString();
+                    Q_ASSERT_X(!delegateKey.isEmpty(), "ActionRunner::run",
+                               "findDelegate answered without a key");
+                }
+                if (!delegateKey.isEmpty()) {
+                    obj.setProperty(QLatin1String(kTargetDelegateKeyMark), delegateKey);
                 }
                 result = obj;
                 break;

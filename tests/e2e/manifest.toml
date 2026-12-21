@@ -78,3 +78,6 @@ script = "quick/mouse.js"
 
 [[tests]]
 script = "quick/paths.js"
+
+[[tests]]
+script = "quick/delegates.js"

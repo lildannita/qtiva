@@ -6,11 +6,16 @@
 #include <QItemSelectionModel>
 #include <QJSEngine>
 #include <QJSValue>
+#include <QJsonObject>
+#include <QJsonValue>
 #include <QJsonArray>
 #include <QLatin1String>
 #include <QListView>
 #include <QMetaEnum>
 #include <QMetaObject>
+#include <QMetaProperty>
+#include <QMetaType>
+#include <QPointer>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -27,11 +32,14 @@
 #include <vector>
 
 #include "common/ipc_playback_protocol.hpp"
+#include "utils/property_value.hpp"
+#include "utils/qt_compat.hpp"
 #include "utils/table_view_cells.hpp"
 
 namespace {
 using namespace qtiva::agent::playback;
 using handlers::ViewCellRequest;
+using handlers::ViewGenerationsGetter;
 using qtiva::agent::utils::hasLoadedTableCells;
 using qtiva::agent::utils::isQuickTableView;
 using qtiva::agent::utils::isQuickTreeView;
@@ -828,6 +836,147 @@ std::optional<QItemSelectionRange> findSelectionRange(const QAbstractItemView *v
     return QItemSelectionRange(model->index(rows->first, columns.first, *parent),
                                model->index(rows->second, columns.second, *parent));
 }
+
+// QML delegates by their properties
+
+enum class DelegateHost {
+    // ListView, GridView, PathView: delegates by index, only some of them exist
+    View,
+    // Repeater: all delegates exist
+    Repeater,
+};
+
+std::optional<DelegateHost> delegateHost(const QObject *view) noexcept
+{
+    if (view->inherits("QQuickListView") || view->inherits("QQuickGridView")
+        || view->inherits("QQuickPathView")) {
+        return DelegateHost::View;
+    }
+    if (view->inherits("QQuickRepeater")) {
+        return DelegateHost::Repeater;
+    }
+    return std::nullopt;
+}
+
+QQuickItem *delegateAt(QObject *view, DelegateHost host, int index) noexcept
+{
+    const char *method = nullptr;
+    switch (host) {
+    case DelegateHost::View:
+        method = "itemAtIndex";
+        break;
+    case DelegateHost::Repeater:
+        method = "itemAt";
+        break;
+    }
+    QQuickItem *delegate = nullptr;
+    const auto called = QMetaObject::invokeMethod(
+        view, method, Q_RETURN_ARG(QQuickItem *, delegate), Q_ARG(int, index));
+    Q_ASSERT_X(called, "delegateAt", "a delegate host without its item lookup");
+    return called ? delegate : nullptr;
+}
+
+namespace utils = qtiva::agent::utils;
+
+// What the checked delegates told about the properties of a query, in the
+// query's order
+struct SeenProperties {
+    // Some delegate has the property
+    std::vector<bool> seen;
+    // Some delegate compared the property without an error
+    std::vector<bool> compared;
+    // An error of a delegate that matched otherwise: the type cannot be read or
+    // compared, or cannot have the expected value. An error of the search only
+    // if no delegate compared the property: a delegate of another component may
+    // have it of another type, and its value may still change.
+    std::vector<std::optional<utils::MatchResult>> errors;
+};
+
+bool delegateMatches(const QQuickItem *delegate, const QJsonObject &query,
+                     SeenProperties &seen) noexcept
+{
+    auto hasMismatch = false;
+    std::vector<std::pair<std::size_t, utils::MatchResult>> failures;
+    std::size_t i = 0;
+    for (auto it = query.begin(), end = query.end(); it != end; ++it, ++i) {
+        bool exists = false;
+        QString error;
+        const auto actual = utils::readNamedProperty(delegate, it.key(), exists, error);
+        if (!exists) {
+            hasMismatch = true;
+            // A delegate without a property of the query does not match: a DelegateChooser
+            // makes delegates of several components in one view. Every property the
+            // delegate has is compared, so what it tells does not depend on the order
+            // of the query.
+            continue;
+        }
+        seen.seen[i] = true;
+        auto match = actual.has_value()
+                         ? utils::matchValue(*actual, it.value())
+                         : utils::MatchResult{ utils::MatchKind::Unsupported, error };
+        switch (match.kind) {
+        case utils::MatchKind::Match:
+            seen.compared[i] = true;
+            break;
+        case utils::MatchKind::Mismatch:
+            seen.compared[i] = true;
+            hasMismatch = true;
+            break;
+        case utils::MatchKind::Unsupported:
+        case utils::MatchKind::InvalidExpected:
+            failures.emplace_back(i, std::move(match));
+            break;
+        }
+    }
+    if (!hasMismatch) {
+        for (auto &failure : failures) {
+            auto &error = seen.errors[failure.first];
+            if (!error.has_value()) {
+                error = std::move(failure.second);
+            }
+        }
+    }
+    return !hasMismatch && failures.empty();
+}
+
+bool layoutView(QObject *view, const ViewGenerationsGetter &generations,
+                ActionOutcome &outcome) noexcept
+{
+    if (!view->inherits("QQuickItemView")) {
+        return true;
+    }
+    const auto before = generations();
+    const QPointer<QObject> guard(view);
+    // A ListView or GridView takes the changes of its model at its next layout:
+    // until then its delegates may show other rows than their indexes tell. The
+    // layout creates delegates, and their QML code may change the rows or destroy
+    // the view.
+    if (!QMetaObject::invokeMethod(view, "forceLayout")) {
+        setNoMethod(outcome, "forceLayout");
+        return false;
+    }
+    if (guard.isNull() || generations().rows != before.rows) {
+        setMissing(outcome, QStringLiteral("the rows changed while the view laid out"));
+        return false;
+    }
+    return true;
+}
+
+QAbstractItemModel *itemModel(const QObject *view) noexcept
+{
+    return qobject_cast<QAbstractItemModel *>(view->property("model").value<QObject *>());
+}
+
+bool positionViewAt(QObject *view, int index, const char *mode, ActionOutcome &outcome) noexcept
+{
+    if (!QMetaObject::invokeMethod(view, "positionViewAtIndex", Q_ARG(int, index),
+                                   Q_ARG(int, positionMode(view, mode)))) {
+        setNoMethod(outcome, "positionViewAtIndex");
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 namespace qtiva::agent::playback::handlers {
@@ -1090,5 +1239,167 @@ std::optional<QuickTreeNode> findQuickTreeNode(const QQuickItem *view,
         return std::nullopt;
     }
     return QuickTreeNode{ index, treeCellAtIndex(view, index).y() };
+}
+
+std::optional<QuickDelegate> findQuickDelegate(QObject *view, const QJsonObject &query,
+                                               const ViewGenerationsGetter &generations,
+                                               ActionOutcome &outcome) noexcept
+{
+    const auto host = delegateHost(view);
+    if (!host.has_value()) {
+        outcome.errorCode = qtiva::ipc::playback::Error::UnsupportedObject;
+        outcome.objectClass = qtiva::agent::utils::correctedClassName(view);
+        outcome.diagnostic
+            = QStringLiteral("findDelegate() takes a QML ListView, GridView, PathView or Repeater");
+        return std::nullopt;
+    }
+    if (!layoutView(view, generations, outcome)) {
+        return std::nullopt;
+    }
+    const auto count = view->property("count").toInt();
+    const auto start = generations();
+    const auto size = static_cast<std::size_t>(query.size());
+    SeenProperties seen{ std::vector<bool>(size, false), std::vector<bool>(size, false),
+                         std::vector<std::optional<utils::MatchResult>>(size) };
+    // Scrolling creates delegates, and their QML code may change the rows or
+    // destroy the view. So may a getter of a delegate property.
+    const QPointer<QObject> guard(view);
+    const auto rowsChanged = [&] {
+        if (guard.isNull() || generations().rows != start.rows) {
+            setMissing(outcome,
+                       QStringLiteral("the rows changed while the delegates were checked"));
+            return true;
+        }
+        return false;
+    };
+
+    // Top down: the first matching row of the model, wherever the view is
+    // scrolled. The rows the view has not created are scrolled to. The roles
+    // of a model cannot skip rows: a property of the delegate may have another
+    // type than its role, an enum for an int role.
+    for (int index = 0; index < count; ++index) {
+        auto *delegate = delegateAt(view, *host, index);
+        if (delegate == nullptr && *host == DelegateHost::View) {
+            if (!positionViewAt(view, index, "Beginning", outcome) || rowsChanged()) {
+                return std::nullopt;
+            }
+            delegate = delegateAt(view, *host, index);
+        }
+        // A row without a delegate cannot be skipped: it may be the first
+        // match once its delegate is there
+        if (delegate == nullptr) {
+            setMissing(outcome, QStringLiteral("no delegate shows row %1 yet").arg(index));
+            return std::nullopt;
+        }
+        const auto matches = delegateMatches(delegate, query, seen);
+        if (rowsChanged()) {
+            return std::nullopt;
+        }
+        if (matches) {
+            QuickDelegate result{ delegate, {} };
+            result.row.index = index;
+            result.row.modelGeneration = start.model;
+            if (auto *model = itemModel(view)) {
+                result.row.byModel = true;
+                result.row.row = model->index(index, 0);
+            }
+            return result;
+        }
+    }
+
+    // Every row is checked here. A property no delegate has is a wrong name,
+    // and a property no delegate could compare is an error, unless there are
+    // no rows yet: their delegates may come from other components.
+    const auto allRows = count > 0;
+    std::size_t i = 0;
+    for (auto it = query.begin(), end = query.end(); it != end; ++it, ++i) {
+        if (!seen.seen[i]) {
+            if (allRows) {
+                outcome.errorCode = qtiva::ipc::playback::Error::PropertyNotFound;
+                outcome.missingProperty = it.key();
+                return std::nullopt;
+            }
+            setMissing(outcome,
+                       QStringLiteral("no checked delegate has the property %1 yet").arg(it.key()));
+            return std::nullopt;
+        }
+        const auto &error = seen.errors[i];
+        if (allRows && error.has_value() && !seen.compared[i]) {
+            outcome.errorCode = error->kind == utils::MatchKind::Unsupported
+                                    ? qtiva::ipc::playback::Error::UnsupportedValue
+                                    : qtiva::ipc::playback::Error::InvalidExpectedValue;
+            outcome.missingProperty = it.key();
+            outcome.diagnostic = error->diagnostic;
+            return std::nullopt;
+        }
+    }
+    setMissing(outcome,
+               QStringLiteral("none of %1 delegates has these property values").arg(count));
+    return std::nullopt;
+}
+
+QQuickItem *showQuickDelegate(QObject *view, QuickDelegateRow row,
+                              const ViewGenerationsGetter &generations,
+                              ActionOutcome &outcome) noexcept
+{
+    const auto host = delegateHost(view);
+    Q_ASSERT_X(host.has_value(), "showQuickDelegate", "a row of a view without delegates");
+    if (!host.has_value()) {
+        outcome.errorCode = qtiva::ipc::playback::Error::InternalError;
+        outcome.diagnostic = QStringLiteral("a delegate row of a view without delegates");
+        return nullptr;
+    }
+    const auto gone = [&outcome](const QString &diagnostic) -> QQuickItem * {
+        outcome.errorCode = qtiva::ipc::playback::Error::ObjectNotFound;
+        outcome.diagnostic = diagnostic;
+        return nullptr;
+    };
+    if (!layoutView(view, generations, outcome)) {
+        return nullptr;
+    }
+    const auto before = generations();
+    if (before.model != row.modelGeneration) {
+        return gone(QStringLiteral("the view has another model now"));
+    }
+    if (row.byModel && !row.row.isValid()) {
+        return gone(QStringLiteral("the row of the delegate was removed"));
+    }
+    const auto index = row.byModel ? row.row.row() : row.index;
+    if (index >= view->property("count").toInt()) {
+        return gone(QStringLiteral("the row of the delegate was removed"));
+    }
+
+    // A PathView keeps the delegates of its cache off the path, its attached
+    // object (a child of the delegate) tells them
+    const auto pathView = view->inherits("QQuickPathView");
+    const auto offPath = [pathView](const QQuickItem *delegate) {
+        if (!pathView) {
+            return false;
+        }
+        const auto children = delegate->children();
+        return std::any_of(children.cbegin(), children.cend(), [](const QObject *child) {
+            return child->inherits("QQuickPathViewAttached") && !child->property("onPath").toBool();
+        });
+    };
+    auto *delegate = delegateAt(view, *host, index);
+    if ((delegate == nullptr || offPath(delegate)) && *host == DelegateHost::View) {
+        // Scrolling creates delegates, and their QML code may change the rows
+        // or destroy the view
+        const QPointer<QObject> guard(view);
+        if (!positionViewAt(view, index, "Contain", outcome)) {
+            return nullptr;
+        }
+        if (guard.isNull() || generations().rows != before.rows) {
+            setMissing(outcome, QStringLiteral("the rows changed while the view scrolled"));
+            return nullptr;
+        }
+        delegate = delegateAt(view, *host, index);
+    }
+    if (delegate == nullptr || offPath(delegate)) {
+        // The row is there, its delegate may still be on its way
+        setMissing(outcome, QStringLiteral("no delegate shows row %1").arg(index));
+        return nullptr;
+    }
+    return delegate;
 }
 } // namespace qtiva::agent::playback::handlers

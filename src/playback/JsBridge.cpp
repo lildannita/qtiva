@@ -594,6 +594,31 @@ QJSValue JsBridge::waitForCreation(const QJSValue &target, const QJSValue &timeo
     return ActionRunner::run(runner_, spec, target, {}, timeout, {}, {});
 }
 
+QJSValue JsBridge::findDelegate(const QJSValue &target, const QJSValue &query,
+                                const QJSValue &timeout) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::FindDelegate,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::Accepted,
+        ResultShape::TargetRef,
+    };
+    static const ParamsBuilder buildParams
+        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
+        Q_ASSERT(args.size() == 1);
+        const auto query = unwrapExpectedValue(args.at(0)).value_or(QJsonValue()).toObject();
+        if (query.isEmpty() || query.contains(QString())) {
+            return QCoreApplication::translate(
+                "JsBridge",
+                "findDelegate() expects a non-empty object of property values, each null, a "
+                "bool, a finite number, a string, or an array or a plain object of them");
+        }
+        out.insert(QLatin1String(ipc::playback::key::kDelegateQuery), query);
+        return std::nullopt;
+    };
+    return ActionRunner::run(runner_, spec, target, { query }, timeout, buildParams, {});
+}
+
 void JsBridge::buttonClick(const QJSValue &target, const QJSValue &modifiers) noexcept
 {
     static const CallSpec spec{

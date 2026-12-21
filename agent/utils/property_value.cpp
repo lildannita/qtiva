@@ -483,6 +483,25 @@ std::optional<PropertyValue> readProperty(const QObject *object, const QMetaProp
     return result;
 }
 
+std::optional<PropertyValue> readNamedProperty(const QObject *object, const QString &name,
+                                               bool &exists, QString &error)
+{
+    Q_ASSERT(object != nullptr);
+    const auto key = name.toUtf8();
+    const auto *metaObject = object->metaObject();
+    const auto index = metaObject->indexOfProperty(key.constData());
+    if (index >= 0) {
+        exists = true;
+        return readProperty(object, metaObject->property(index), error);
+    }
+    exists = object->dynamicPropertyNames().contains(key);
+    if (!exists) {
+        return std::nullopt;
+    }
+    // Qt removes a dynamic property set to an invalid value: this one has a value
+    return variantValue(object->property(key.constData()));
+}
+
 ScriptValue toScriptValue(const PropertyValue &value, EnumForm enumForm)
 {
     const auto &variant = value.value;

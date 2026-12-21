@@ -29,6 +29,8 @@ public:
                                  const QJSValue &timeout = QJSValue()) noexcept;
     Q_INVOKABLE QJSValue waitForCreation(const QJSValue &target,
                                          const QJSValue &timeout = QJSValue()) noexcept;
+    Q_INVOKABLE QJSValue findDelegate(const QJSValue &target, const QJSValue &query,
+                                      const QJSValue &timeout = QJSValue()) noexcept;
     Q_INVOKABLE void buttonClick(const QJSValue &target,
                                  const QJSValue &modifiers = QJSValue()) noexcept;
     Q_INVOKABLE void buttonDblClick(const QJSValue &target,

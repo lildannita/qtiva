@@ -155,6 +155,61 @@
 - id: obj_viewsTree
   path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/itemViewsArea/viewsTablesGroup/viewsTree"
 
+- id: Delegates
+  path: "mainWindow/areas/areasDelegates"
+  description: "Delegates"
+
+- id: obj_downloadsList
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/downloadsGroup/downloadsList"
+
+- id: Remove_File_3
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/downloadsGroup/removeDownload"
+  description: "Remove File 3"
+
+- id: Insert_File_0
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/downloadsGroup/insertDownload"
+  description: "Insert File 0"
+
+- id: Move_File_28_to_the_top
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/downloadsGroup/moveDownload"
+  description: "Move File 28 to the top"
+
+- id: obj_downloadsMirror
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/downloadsGroup/downloadsMirror"
+
+- id: obj_reportsList
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/downloadsGroup/reportsList"
+
+- id: obj_cellsGrid
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/cellsGroup/cellsGrid"
+
+- id: obj_colorsRepeater
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/cellsGroup/colorsRow/colorsRepeater"
+
+- id: Replace_cells
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/cellsGroup/replaceCells"
+  description: "Replace cells"
+
+- id: obj_mixedList
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/mixedGroup/mixedList"
+
+- id: Archive_Draft_in_1_s
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/mixedGroup/archiveDraft"
+  description: "Archive Draft in 1 s"
+
+- id: obj_growingList
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/mixedGroup/growingList"
+
+- id: obj_toolsList
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/mixedGroup/toolsList"
+
+- id: Move_Hammer_to_the_end
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/mixedGroup/moveHammer"
+  description: "Move Hammer to the end"
+
+- id: obj_fruitsPath
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/mixedGroup/fruitsPath"
+
 - id: Menus
   path: "mainWindow/areas/areasMenus"
   description: "Menus"

@@ -2,10 +2,13 @@
 #include <QList>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQmlEngine>
 #include <QQuickStyle>
 #include <QStandardItem>
 #include <QStandardItemModel>
 #include <QUrl>
+
+#include "reports.hpp"
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
 #include <QtQml/qqml.h>
@@ -96,9 +99,13 @@ int main(int argc, char *argv[])
     registerTreeView();
 #endif
 
+    qmlRegisterType<ReportRow>("QuickApp", 1, 0, "ReportRow");
+
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("treeModel"), createTreeModel(&app));
     engine.rootContext()->setContextProperty(QStringLiteral("tableModel"), createTableModel(&app));
+    engine.rootContext()->setContextProperty(QStringLiteral("reportsModel"),
+                                             new ReportsModel(&app));
 
     const QUrl url(QStringLiteral("qrc:/main.qml"));
     QObject::connect(

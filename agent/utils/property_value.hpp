@@ -51,6 +51,11 @@ std::optional<PropertyValue> readProperty(const QObject *object, const QMetaProp
                                           QString &error);
 // A value without a property: a dynamic property, a container element
 PropertyValue variantValue(const QVariant &value);
+// A declared property or a dynamic one, set with QObject::setProperty().
+// Nullopt with `exists` false if there is neither, or with `error` set if
+// the property cannot be read.
+std::optional<PropertyValue> readNamedProperty(const QObject *object, const QString &name,
+                                               bool &exists, QString &error);
 
 ScriptValue toScriptValue(const PropertyValue &value, EnumForm enumForm);
 // `expected` is a JSON value from a script: never undefined, numbers finite

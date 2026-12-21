@@ -45,6 +45,9 @@ struct ActionContext {
     /// Full original request payload - handlers read action-specific
     /// params (e.g. "text", "button", "x", "y") from here.
     QJsonObject params;
+    /// What the dispatcher learned while resolving the target, for a handler
+    /// to report back.
+    QJsonObject targetInfo;
     /// Sync-call helper into the GUI thread. Handlers must use this for
     /// any work that touches QObjects from the AUT (gestures, property
     /// reads, QtTest calls).

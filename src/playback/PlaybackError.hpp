@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QJsonObject>
 #include <QJsonValue>
 #include <QString>
 
@@ -13,6 +14,7 @@ struct ErrorFormatContext {
     QString appId;
     QString mappingId;
     QString targetPath;
+    QJsonObject delegateQuery;
     int timeoutMs = 0;
     ipc::playback::Command command = ipc::playback::Command::Unknown;
 };

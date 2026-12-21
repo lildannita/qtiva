@@ -566,7 +566,7 @@ fn resolve_qt_lib_dir_from_macho(
         let dep_path = Path::new(qt_core_dep.as_str());
         if dep_path.is_file() {
             if qt_core_dep.contains(".framework/") {
-                // .../QtCore.framework/Versions/A/QtCore → directory containing
+                // .../QtCore.framework/Versions/A/QtCore -> directory containing
                 // the .framework bundle is the Qt lib dir
                 let s = qt_core_dep.as_str();
                 let idx = s.find(".framework/")?;
