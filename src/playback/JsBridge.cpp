@@ -1362,4 +1362,34 @@ void JsBridge::setDefaultTimeout(double sec) noexcept
         runner_.defaultTimeoutMs_ = timeout;
     }
 }
+
+void JsBridge::assertCondition(const QJSValue &condition, const QJSValue &message) noexcept
+{
+    ScriptRunner::StepReport step;
+    step.apiName = QStringLiteral("assert");
+    // Only a bool: a truthy number or an undefined value from a typo would
+    // pass or fail silently
+    if (!condition.isBool()) {
+        const auto type = condition.isUndefined() ? "undefined"
+                          : condition.isNull()    ? "null"
+                          : condition.isNumber()  ? "number"
+                          : condition.isString()  ? "string"
+                          : condition.isArray()   ? "array"
+                                                  : "object";
+        step.error = QCoreApplication::translate("JsBridge", "assert() expects a bool, got %1")
+                         .arg(QLatin1String(type));
+    }
+    else if (!message.isUndefined() && !message.isString()) {
+        step.error
+            = QCoreApplication::translate("JsBridge", "assert() expects a string as its message");
+    }
+    else if (!condition.toBool()) {
+        step.error = message.isUndefined()
+                         ? QCoreApplication::translate("JsBridge", "assert() failed")
+                         : QCoreApplication::translate("JsBridge", "assert() failed: %1")
+                               .arg(message.toString());
+    }
+    step.success = !step.error.has_value();
+    runner_.handleStep(step);
+}
 } // namespace qtiva::playback

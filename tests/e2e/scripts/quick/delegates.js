@@ -18,9 +18,8 @@ function expectError(action, text) {
 
 // findDelegates() found the delegates whose `property` has `values`, in this order
 function expectDelegates(refs, property, values) {
-    if (refs.length !== values.length) {
-        throw new Error("expected " + values.length + " delegates, got " + refs.length);
-    }
+    assert(refs.length === values.length,
+           "expected " + values.length + " delegates, got " + refs.length);
     refs.forEach(function(ref, i) {
         verify(ref, property, values[i]);
     });
@@ -30,10 +29,9 @@ function expectDelegates(refs, property, values) {
 // test reads it: the searches must not pile up keys
 function expectSameKey(a, b, same) {
     const key = "__qtivaTargetDelegateKey";
-    if ((a[key] === b[key]) !== same) {
-        throw new Error("expected " + (same ? "the same key" : "other keys") + ", got "
-                        + a[key] + " and " + b[key]);
-    }
+    assert((a[key] === b[key]) === same,
+           "expected " + (same ? "the same key" : "other keys") + ", got " + a[key] + " and "
+               + b[key]);
 }
 
 let quick_app = launch("quick_app");
@@ -64,9 +62,8 @@ expectEvent("downloadsList: finished File 10");
 // A search over the same rows gives the keys it gave before
 expectSameKey(firstPinned, pinned[0], true);
 let pinnedAgain = findDelegates("obj_downloadsList", { downloadItemPinned: true });
-if (pinnedAgain.length !== pinned.length) {
-    throw new Error("expected " + pinned.length + " delegates, got " + pinnedAgain.length);
-}
+assert(pinnedAgain.length === pinned.length,
+       "expected " + pinned.length + " delegates, got " + pinnedAgain.length);
 pinnedAgain.forEach(function(ref, i) {
     expectSameKey(ref, pinned[i], true);
 });
@@ -235,6 +232,29 @@ expectEvent("fruitsPath: clicked Lemon");
         mouseClick(item);
         expectEvent("fruitsPath: clicked " + fruit);
     });
+
+// --- assert() ---
+assert(pinned.length === 8);
+assert(true, "a message of a passing check");
+expectError(function() {
+    assert(captions.length === 2, "two captions");
+}, "assert() failed: two captions");
+expectError(function() {
+    assert(false);
+}, "assert() failed");
+// Only a bool: a count is no condition, nor is an array, which is true even when empty
+expectError(function() {
+    assert(pinned.length);
+}, "assert() expects a bool, got number");
+expectError(function() {
+    assert(pinned);
+}, "assert() expects a bool, got array");
+expectError(function() {
+    assert(undefined);
+}, "assert() expects a bool, got undefined");
+expectError(function() {
+    assert(true, 1);
+}, "assert() expects a string as its message");
 
 // --- Errors ---
 // A value the property of every delegate cannot have fails at once, as in verify()

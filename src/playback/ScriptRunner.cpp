@@ -164,6 +164,7 @@ void ScriptRunner::registerApi() noexcept
 
         var sleep = function(){ return __qtiva.sleep.apply(__qtiva, arguments); };
         var setDefaultTimeout = function(){ return __qtiva.setDefaultTimeout.apply(__qtiva, arguments); };
+        var assert = function(){ return __qtiva.assertCondition.apply(__qtiva, arguments); };
     )";
     engine_.evaluate(QString::fromLatin1(prelude), QStringLiteral("qtiva-prelude"));
 }

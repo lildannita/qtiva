@@ -122,6 +122,8 @@ public:
     // ============================================================================
     Q_INVOKABLE void sleep(double sec) noexcept;
     Q_INVOKABLE void setDefaultTimeout(double sec) noexcept;
+    Q_INVOKABLE void assertCondition(const QJSValue &condition,
+                                     const QJSValue &message = QJSValue()) noexcept;
 
 private:
     ScriptRunner &runner_;
