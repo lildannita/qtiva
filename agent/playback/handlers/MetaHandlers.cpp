@@ -1,5 +1,6 @@
 #include "MetaHandlers.hpp"
 
+#include <QByteArray>
 #include <QJsonValue>
 #include <QLatin1String>
 #include <QMetaObject>
@@ -13,28 +14,25 @@
 #include "utils/property_value.hpp"
 
 namespace {
-bool resolveMetaProperty(const QObject *target, const QString &propertyName,
-                         QMetaProperty &outProperty,
-                         qtiva::agent::playback::ActionOutcome *outcome) noexcept
+// A declared property or a dynamic one, set with QObject::setProperty().
+// Nullopt with `exists` false if there is neither, or with `error` set if
+// the property cannot be read.
+std::optional<qtiva::agent::utils::PropertyValue>
+readNamedProperty(const QObject *target, const QString &name, bool &exists, QString &error)
 {
-    if (propertyName.isEmpty()) {
-        if (outcome != nullptr) {
-            outcome->errorCode = qtiva::ipc::playback::Error::InvalidRequest;
-            outcome->diagnostic = QStringLiteral("property name is empty");
-        }
-        return false;
-    }
+    const auto key = name.toUtf8();
     const auto *metaObject = target->metaObject();
-    const auto idx = metaObject->indexOfProperty(propertyName.toUtf8().constData());
-    if (idx < 0) {
-        if (outcome != nullptr) {
-            outcome->errorCode = qtiva::ipc::playback::Error::PropertyNotFound;
-            outcome->missingProperty = propertyName;
-        }
-        return false;
+    const auto idx = metaObject->indexOfProperty(key.constData());
+    if (idx >= 0) {
+        exists = true;
+        return qtiva::agent::utils::readProperty(target, metaObject->property(idx), error);
     }
-    outProperty = metaObject->property(idx);
-    return true;
+    exists = target->dynamicPropertyNames().contains(key);
+    if (!exists) {
+        return std::nullopt;
+    }
+    // Qt removes a dynamic property set to an invalid value: this one has a value
+    return qtiva::agent::utils::variantValue(target->property(key.constData()));
 }
 } // namespace
 
@@ -63,14 +61,13 @@ ActionOutcome GetPropertyHandler::perform(const ActionContext &ctx) noexcept
             outcome.setTargetGone();
             return;
         }
-        const auto *metaObject = target->metaObject();
-        const auto idx = metaObject->indexOfProperty(propertyName.toUtf8().constData());
-        if (idx < 0) {
+        bool exists = false;
+        QString error;
+        const auto read = readNamedProperty(target, propertyName, exists, error);
+        if (!exists) {
             // No result: undefined in the script
             return;
         }
-        QString error;
-        const auto read = utils::readProperty(target, metaObject->property(idx), error);
         if (read.has_value()) {
             const auto value = utils::toScriptValue(*read, utils::EnumForm::Number);
             if (value.ok()) {
@@ -141,13 +138,24 @@ bool VerifyHandler::isReady(const ActionContext &ctx, ActionOutcome *outcome) co
         return false;
     }
 
-    QMetaProperty mp;
-    if (!resolveMetaProperty(target, propertyName, mp, outcome)) {
+    if (propertyName.isEmpty()) {
+        if (outcome != nullptr) {
+            outcome->errorCode = qtiva::ipc::playback::Error::InvalidRequest;
+            outcome->diagnostic = QStringLiteral("property name is empty");
+        }
         return false;
     }
 
+    bool exists = false;
     QString error;
-    const auto read = utils::readProperty(target, mp, error);
+    const auto read = readNamedProperty(target, propertyName, exists, error);
+    if (!exists) {
+        if (outcome != nullptr) {
+            outcome->errorCode = qtiva::ipc::playback::Error::PropertyNotFound;
+            outcome->missingProperty = propertyName;
+        }
+        return false;
+    }
     if (!read.has_value()) {
         if (outcome != nullptr) {
             outcome->errorCode = qtiva::ipc::playback::Error::UnsupportedValue;
