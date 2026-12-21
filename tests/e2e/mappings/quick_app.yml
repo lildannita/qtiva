@@ -217,6 +217,13 @@
 - id: obj_recordsList
   path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/mixedGroup/recordsList"
 
+- id: Grow_feed
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/mixedGroup/growFeed"
+  description: "Grow feed"
+
+- id: obj_feedList
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/mixedGroup/feedList"
+
 - id: Menus
   path: "mainWindow/areas/areasMenus"
   description: "Menus"

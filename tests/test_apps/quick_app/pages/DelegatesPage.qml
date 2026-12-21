@@ -11,7 +11,8 @@ import QuickApp 1.0
 // cellsGrid: a JS array, the view is paged through; the array is replaced. colorsRepeater: a
 // Repeater, all delegates exist. mixedList: a DelegateChooser. growingList: a delegate inserts
 // a row. toolsList: an ObjectModel. fruitsPath: a PathView with cached delegates.
-// recordsList: a C++ model that loads its rows page by page.
+// recordsList: a C++ model that loads its rows page by page. feedList: a C++ model that keeps
+// getting rows while its box is checked.
 // Clicks change a row or log which delegate was hit.
 AreaPage {
     id: page
@@ -581,6 +582,38 @@ AreaPage {
                 width: ListView.view.width
                 height: 30
                 text: recordName
+            }
+
+        }
+
+        CheckBox {
+            objectName: "growFeed"
+            text: qsTr("Grow feed")
+            onCheckedChanged: feedModel.growing = checked
+        }
+
+        ListView {
+            id: feedList
+
+            objectName: "feedList"
+            width: 300
+            height: 90
+            clip: true
+            model: feedModel
+
+            delegate: Text {
+                id: feedRow
+
+                property string messageName: model.messageName
+
+                width: ListView.view.width
+                height: 30
+                text: messageName
+
+                TapHandler {
+                    onTapped: page.report(feedList, "clicked " + feedRow.messageName)
+                }
+
             }
 
         }

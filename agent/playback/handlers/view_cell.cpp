@@ -950,7 +950,9 @@ bool layoutView(QObject *view, const ViewGenerationsGetter &generations,
     // A ListView or GridView takes the changes of its model at its next layout:
     // until then its delegates may show other rows than their indexes tell. The
     // layout creates delegates, and their QML code may change the rows or destroy
-    // the view.
+    // the view. The view tells its new count here, for changes made before the
+    // layout: only what the model tells counts, or a search in a list that keeps
+    // growing would never start.
     if (!QMetaObject::invokeMethod(view, "forceLayout")) {
         setNoMethod(outcome, "forceLayout");
         return false;
@@ -1276,7 +1278,7 @@ std::vector<QuickDelegateRow> findQuickDelegates(QObject *view, const QJsonObjec
     // destroy the view. So may a getter of a delegate property.
     const QPointer<QObject> guard(view);
     const auto rowsChanged = [&] {
-        if (guard.isNull() || generations().rows != start.rows) {
+        if (guard.isNull() || !generations().sameRows(start)) {
             setMissing(outcome,
                        QStringLiteral("the rows changed while the delegates were checked"));
             return true;
@@ -1415,7 +1417,7 @@ QQuickItem *showQuickDelegate(QObject *view, QuickDelegateRow row,
         if (!positionViewAt(view, index, "Contain", outcome)) {
             return nullptr;
         }
-        if (guard.isNull() || generations().rows != before.rows) {
+        if (guard.isNull() || !generations().sameRows(before)) {
             setMissing(outcome, QStringLiteral("the rows changed while the view scrolled"));
             return nullptr;
         }

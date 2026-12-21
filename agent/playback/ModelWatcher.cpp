@@ -18,7 +18,7 @@ void ModelWatcher::watch(QObject *view) noexcept
     // The signals of private Qt Quick classes: connected by name. countChanged
     // covers the rows of models without signals of their own (a JS array).
     const auto modelChanged = connect(view, SIGNAL(modelChanged()), this, SLOT(onModelChanged()));
-    const auto countChanged = connect(view, SIGNAL(countChanged()), this, SLOT(onRowsChanged()));
+    const auto countChanged = connect(view, SIGNAL(countChanged()), this, SLOT(onCountChanged()));
     Q_ASSERT_X(modelChanged && countChanged, "ModelWatcher::watch",
                "a QML view without modelChanged() or countChanged()");
     connect(view, &QObject::destroyed, this, &ModelWatcher::onViewDestroyed);
@@ -48,12 +48,20 @@ void ModelWatcher::onModelChanged() noexcept
 
 void ModelWatcher::onRowsChanged() noexcept
 {
-    // A view, or an item model, which several views may share
-    const auto *source = sender();
+    // Several views may share the model
+    const auto *model = sender();
     for (auto &entry : views_) {
-        if (entry.first == source || entry.second.model == source) {
+        if (entry.second.model == model) {
             ++entry.second.generations.rows;
         }
+    }
+}
+
+void ModelWatcher::onCountChanged() noexcept
+{
+    const auto it = views_.find(sender());
+    if (it != views_.end()) {
+        ++it->second.generations.count;
     }
 }
 

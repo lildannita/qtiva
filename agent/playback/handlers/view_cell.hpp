@@ -115,11 +115,18 @@ std::optional<QuickTreeNode> findQuickTreeNode(const QQuickItem *view,
                                                ActionOutcome &outcome) noexcept;
 
 /// How many times the model of a QML view was replaced, and its rows were
-/// changed (inserted, removed, moved, the model replaced). Counted by
-/// ModelWatcher.
+/// changed (inserted, removed, moved, the model replaced). `count` counts the
+/// changes of the number of rows the view told about: a ListView or GridView
+/// tells at its layout, later than its model does. Counted by ModelWatcher.
 struct ViewGenerations {
     quint64 model = 0;
     quint64 rows = 0;
+    quint64 count = 0;
+
+    bool sameRows(const ViewGenerations &other) const noexcept
+    {
+        return rows == other.rows && count == other.count;
+    }
 };
 using ViewGenerationsGetter = std::function<ViewGenerations()>;
 

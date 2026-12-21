@@ -23,6 +23,7 @@ public:
 private slots:
     void onModelChanged() noexcept;
     void onRowsChanged() noexcept;
+    void onCountChanged() noexcept;
     void onViewDestroyed(QObject *view) noexcept;
 
 private:

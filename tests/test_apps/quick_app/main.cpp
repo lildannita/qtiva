@@ -8,6 +8,7 @@
 #include <QStandardItemModel>
 #include <QUrl>
 
+#include "feed_model.hpp"
 #include "paged_model.hpp"
 #include "reports.hpp"
 
@@ -108,6 +109,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("reportsModel"),
                                              new ReportsModel(&app));
     engine.rootContext()->setContextProperty(QStringLiteral("pagedModel"), new PagedModel(&app));
+    engine.rootContext()->setContextProperty(QStringLiteral("feedModel"), new FeedModel(&app));
 
     const QUrl url(QStringLiteral("qrc:/main.qml"));
     QObject::connect(

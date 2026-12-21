@@ -210,6 +210,16 @@ expectEvent("toolsList: clicked Hammer");
 let records = findDelegates("obj_recordsList", { marked: true }, 10);
 expectDelegates(records, "recordName", ["Record 7", "Record 27", "Record 47", "Record 67"]);
 
+// --- A model that gets rows all the time ---
+// The rows added since the last frame do not stop a command: the timeouts leave time for a
+// few attempts only
+checkButton("Grow_feed", true);
+let message40 = findDelegate("obj_feedList", { messageName: "Message 40" }, 0.1);
+verify(message40, "messageName", "Message 40", 0.1);
+mouseClick(message40);
+expectEvent("feedList: clicked Message 40");
+checkButton("Grow_feed", false);
+
 // --- PathView: three delegates on the path, more in its cache off the path ---
 // Every delegate has this width
 let fruits = findDelegates("obj_fruitsPath", { width: 60 });
