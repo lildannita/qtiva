@@ -1,6 +1,6 @@
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Gui Quick QuickControls2)
 
-set(SOURCES main.cpp reports.hpp qml.qrc)
+set(SOURCES main.cpp paged_model.hpp reports.hpp qml.qrc)
 if(QT_VERSION_MAJOR EQUAL 6)
     list(APPEND SOURCES qml_qt6.qrc)
 else()

@@ -21,9 +21,10 @@ public:
     }
 };
 
-/// Maps to IPC command Command::FindDelegate. The dispatcher finds the
-/// delegate and puts the key it keeps the delegate's row under into
-/// ActionContext::targetInfo, which goes back to the script.
+/// Maps to IPC commands Command::FindDelegate and Command::FindDelegates. The
+/// dispatcher finds the delegates and puts the keys it keeps their rows under
+/// into ActionContext::targetInfo, which go back to the script: one key, or an
+/// array of them.
 class FindDelegateHandler final : public ActionHandler {
 public:
     ConditionKind conditionKind() const noexcept override
@@ -32,8 +33,11 @@ public:
     }
     ActionOutcome perform(const ActionContext &ctx) noexcept override
     {
-        const auto key = QLatin1String(qtiva::ipc::playback::key::kDelegateKey);
-        Q_ASSERT_X(ctx.targetInfo.contains(key), "FindDelegateHandler", "no key for the delegate");
+        const auto single = QLatin1String(qtiva::ipc::playback::key::kDelegateKey);
+        const auto all = QLatin1String(qtiva::ipc::playback::key::kDelegateKeys);
+        const auto key = ctx.targetInfo.contains(single) ? single : all;
+        Q_ASSERT_X(ctx.targetInfo.contains(key), "FindDelegateHandler",
+                   "no keys for the delegates");
         ActionOutcome outcome;
         outcome.result = QJsonObject{ { key, ctx.targetInfo.value(key) } };
         return outcome;

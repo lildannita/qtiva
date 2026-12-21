@@ -445,6 +445,22 @@ namespace {
         }
         return QJsonValue(object);
     }
+
+    JsOptError buildDelegateQueryParams(const char *function, const QJSValueList &args,
+                                        QJsonObject &out) noexcept
+    {
+        Q_ASSERT(args.size() == 1);
+        const auto query = unwrapExpectedValue(args.at(0)).value_or(QJsonValue()).toObject();
+        if (query.isEmpty() || query.contains(QString())) {
+            return QCoreApplication::translate(
+                       "JsBridge",
+                       "%1 expects a non-empty object of property values, each null, a bool, a "
+                       "finite number, a string, or an array or a plain object of them")
+                .arg(QLatin1String(function));
+        }
+        out.insert(QLatin1String(ipc::playback::key::kDelegateQuery), query);
+        return std::nullopt;
+    }
 } // namespace
 
 // ============================================================================
@@ -603,18 +619,23 @@ QJSValue JsBridge::findDelegate(const QJSValue &target, const QJSValue &query,
         TimeoutPolicy::Accepted,
         ResultShape::TargetRef,
     };
-    static const ParamsBuilder buildParams
-        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
-        Q_ASSERT(args.size() == 1);
-        const auto query = unwrapExpectedValue(args.at(0)).value_or(QJsonValue()).toObject();
-        if (query.isEmpty() || query.contains(QString())) {
-            return QCoreApplication::translate(
-                "JsBridge",
-                "findDelegate() expects a non-empty object of property values, each null, a "
-                "bool, a finite number, a string, or an array or a plain object of them");
-        }
-        out.insert(QLatin1String(ipc::playback::key::kDelegateQuery), query);
-        return std::nullopt;
+    static const ParamsBuilder buildParams = [](const QJSValueList &args, QJsonObject &out) {
+        return buildDelegateQueryParams("findDelegate()", args, out);
+    };
+    return ActionRunner::run(runner_, spec, target, { query }, timeout, buildParams, {});
+}
+
+QJSValue JsBridge::findDelegates(const QJSValue &target, const QJSValue &query,
+                                 const QJSValue &timeout) noexcept
+{
+    static const CallSpec spec{
+        ipc::playback::Command::FindDelegates,
+        TargetSource::TargetRefOrMapping,
+        TimeoutPolicy::Accepted,
+        ResultShape::TargetRefs,
+    };
+    static const ParamsBuilder buildParams = [](const QJSValueList &args, QJsonObject &out) {
+        return buildDelegateQueryParams("findDelegates()", args, out);
     };
     return ActionRunner::run(runner_, spec, target, { query }, timeout, buildParams, {});
 }

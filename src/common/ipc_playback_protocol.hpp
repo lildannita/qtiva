@@ -40,6 +40,7 @@ inline constexpr char kExpected[] = "expected";
 inline constexpr char kHoldMs[] = "hold_ms";
 inline constexpr char kDelegateQuery[] = "delegate_query";
 inline constexpr char kDelegateKey[] = "delegate_key";
+inline constexpr char kDelegateKeys[] = "delegate_keys";
 
 // Error context - optional structured fields the agent sends together
 // with a non-zero error_code so the daemon can build a localised
@@ -106,6 +107,7 @@ enum class Command : int {
     TouchHold = 39,
     ClickOutside = 40,
     FindDelegate = 41,
+    FindDelegates = 42,
 };
 
 /// QHash<Command, ...> support.
@@ -122,7 +124,7 @@ inline int commandToWire(Command c) noexcept
 
 inline Command wireToCommand(int v) noexcept
 {
-    if (v >= static_cast<int>(Command::Unknown) && v <= static_cast<int>(Command::FindDelegate)) {
+    if (v >= static_cast<int>(Command::Unknown) && v <= static_cast<int>(Command::FindDelegates)) {
         return static_cast<Command>(v);
     }
     Q_UNREACHABLE();
@@ -213,6 +215,8 @@ inline const char *commandName(Command c) noexcept
         return "clickOutside";
     case Command::FindDelegate:
         return "findDelegate";
+    case Command::FindDelegates:
+        return "findDelegates";
     case Command::Unknown:
         return "unknown";
     }

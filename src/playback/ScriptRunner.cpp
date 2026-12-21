@@ -137,6 +137,7 @@ void ScriptRunner::registerApi() noexcept
         var touchHold = function(){ return __qtiva.touchHold.apply(__qtiva, arguments); };
         var clickOutside = function(){ return __qtiva.clickOutside.apply(__qtiva, arguments); };
         var findDelegate = function(){ return __qtiva.findDelegate.apply(__qtiva, arguments); };
+        var findDelegates = function(){ return __qtiva.findDelegates.apply(__qtiva, arguments); };
         var touchDblClick = function(){ return __qtiva.touchDblClick.apply(__qtiva, arguments); };
         var setText = function(){ return __qtiva.setText.apply(__qtiva, arguments); };
         var typeText = function(){ return __qtiva.typeText.apply(__qtiva, arguments); };

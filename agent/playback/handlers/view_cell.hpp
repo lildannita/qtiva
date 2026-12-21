@@ -12,6 +12,7 @@
 
 #include <functional>
 #include <optional>
+#include <vector>
 
 #include "playback/ActionOutcome.hpp"
 
@@ -134,18 +135,25 @@ struct QuickDelegateRow {
     quint64 modelGeneration = 0;
 };
 
-struct QuickDelegate {
-    QQuickItem *item = nullptr;
-    QuickDelegateRow row;
+enum class DelegateSearch {
+    // The first match: findDelegate()
+    First,
+    // Every match: findDelegates()
+    All,
 };
 
-/// GUI thread only. The first delegate, in the order of the model, of a QML
-/// ListView, GridView, PathView or Repeater whose properties have the values
-/// of `query`. The view is scrolled to the rows it has not created. A change
-/// of the rows while it scrolls ends the attempt without an error.
-std::optional<QuickDelegate> findQuickDelegate(QObject *view, const QJsonObject &query,
-                                               const ViewGenerationsGetter &generations,
-                                               ActionOutcome &outcome) noexcept;
+/// GUI thread only. The rows, in the order of the model, of a QML ListView,
+/// GridView, PathView or Repeater whose delegates' properties have the values
+/// of `query`: the first one, or all of them once the model has loaded all its
+/// rows. The view is scrolled to the rows it has not created, so the delegates
+/// of the rows found first may be gone by the end: showQuickDelegate() gives a
+/// delegate of a row. Empty while no delegate matches, with an error in
+/// `outcome` when none can. A change of the rows while it scrolls ends the
+/// attempt without an error.
+std::vector<QuickDelegateRow> findQuickDelegates(QObject *view, const QJsonObject &query,
+                                                 DelegateSearch search,
+                                                 const ViewGenerationsGetter &generations,
+                                                 ActionOutcome &outcome) noexcept;
 
 /// GUI thread only. The delegate of `row` in `view`, which the view is
 /// scrolled to when it has not created it, or a PathView keeps it off its

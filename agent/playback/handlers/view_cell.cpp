@@ -1241,20 +1241,31 @@ std::optional<QuickTreeNode> findQuickTreeNode(const QQuickItem *view,
     return QuickTreeNode{ index, treeCellAtIndex(view, index).y() };
 }
 
-std::optional<QuickDelegate> findQuickDelegate(QObject *view, const QJsonObject &query,
-                                               const ViewGenerationsGetter &generations,
-                                               ActionOutcome &outcome) noexcept
+std::vector<QuickDelegateRow> findQuickDelegates(QObject *view, const QJsonObject &query,
+                                                 DelegateSearch search,
+                                                 const ViewGenerationsGetter &generations,
+                                                 ActionOutcome &outcome) noexcept
 {
     const auto host = delegateHost(view);
     if (!host.has_value()) {
+        const char *function = nullptr;
+        switch (search) {
+        case DelegateSearch::First:
+            function = "findDelegate()";
+            break;
+        case DelegateSearch::All:
+            function = "findDelegates()";
+            break;
+        }
         outcome.errorCode = qtiva::ipc::playback::Error::UnsupportedObject;
         outcome.objectClass = qtiva::agent::utils::correctedClassName(view);
         outcome.diagnostic
-            = QStringLiteral("findDelegate() takes a QML ListView, GridView, PathView or Repeater");
-        return std::nullopt;
+            = QStringLiteral("%1 takes a QML ListView, GridView, PathView or Repeater")
+                  .arg(QLatin1String(function));
+        return {};
     }
     if (!layoutView(view, generations, outcome)) {
-        return std::nullopt;
+        return {};
     }
     const auto count = view->property("count").toInt();
     const auto start = generations();
@@ -1273,38 +1284,53 @@ std::optional<QuickDelegate> findQuickDelegate(QObject *view, const QJsonObject 
         return false;
     };
 
-    // Top down: the first matching row of the model, wherever the view is
-    // scrolled. The rows the view has not created are scrolled to. The roles
-    // of a model cannot skip rows: a property of the delegate may have another
-    // type than its role, an enum for an int role.
+    // Top down: the matching rows in the order of the model, wherever the
+    // view is scrolled. The rows the view has not created are scrolled to.
+    // The roles of a model cannot skip rows: a property of the delegate may
+    // have another type than its role, an enum for an int role.
+    std::vector<QuickDelegateRow> found;
     for (int index = 0; index < count; ++index) {
         auto *delegate = delegateAt(view, *host, index);
         if (delegate == nullptr && *host == DelegateHost::View) {
             if (!positionViewAt(view, index, "Beginning", outcome) || rowsChanged()) {
-                return std::nullopt;
+                return {};
             }
             delegate = delegateAt(view, *host, index);
         }
-        // A row without a delegate cannot be skipped: it may be the first
-        // match once its delegate is there
+        // A row without a delegate cannot be skipped: it may be a match once
+        // its delegate is there
         if (delegate == nullptr) {
             setMissing(outcome, QStringLiteral("no delegate shows row %1 yet").arg(index));
-            return std::nullopt;
+            return {};
         }
         const auto matches = delegateMatches(delegate, query, seen);
         if (rowsChanged()) {
-            return std::nullopt;
+            return {};
         }
-        if (matches) {
-            QuickDelegate result{ delegate, {} };
-            result.row.index = index;
-            result.row.modelGeneration = start.model;
-            if (auto *model = itemModel(view)) {
-                result.row.byModel = true;
-                result.row.row = model->index(index, 0);
-            }
-            return result;
+        if (!matches) {
+            continue;
         }
+        QuickDelegateRow match;
+        match.index = index;
+        match.modelGeneration = start.model;
+        if (auto *model = itemModel(view)) {
+            match.byModel = true;
+            match.row = model->index(index, 0);
+        }
+        found.push_back(std::move(match));
+        if (search == DelegateSearch::First) {
+            return found;
+        }
+    }
+    if (!found.empty()) {
+        // The view asks for the next rows when it creates the last delegate, and
+        // the model gives them after this attempt
+        const auto *model = itemModel(view);
+        if (model != nullptr && model->canFetchMore(QModelIndex())) {
+            setMissing(outcome, QStringLiteral("the model has not loaded all its rows yet"));
+            return {};
+        }
+        return found;
     }
 
     // Every row is checked here. A property no delegate has is a wrong name,
@@ -1317,11 +1343,11 @@ std::optional<QuickDelegate> findQuickDelegate(QObject *view, const QJsonObject 
             if (allRows) {
                 outcome.errorCode = qtiva::ipc::playback::Error::PropertyNotFound;
                 outcome.missingProperty = it.key();
-                return std::nullopt;
+                return {};
             }
             setMissing(outcome,
                        QStringLiteral("no checked delegate has the property %1 yet").arg(it.key()));
-            return std::nullopt;
+            return {};
         }
         const auto &error = seen.errors[i];
         if (allRows && error.has_value() && !seen.compared[i]) {
@@ -1330,12 +1356,12 @@ std::optional<QuickDelegate> findQuickDelegate(QObject *view, const QJsonObject 
                                     : qtiva::ipc::playback::Error::InvalidExpectedValue;
             outcome.missingProperty = it.key();
             outcome.diagnostic = error->diagnostic;
-            return std::nullopt;
+            return {};
         }
     }
     setMissing(outcome,
                QStringLiteral("none of %1 delegates has these property values").arg(count));
-    return std::nullopt;
+    return {};
 }
 
 QQuickItem *showQuickDelegate(QObject *view, QuickDelegateRow row,

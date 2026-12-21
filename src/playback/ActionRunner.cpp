@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QLatin1String>
 
@@ -172,6 +173,7 @@ namespace {
         case Command::GetEnv:
         case Command::Verify:
         case Command::FindDelegate:
+        case Command::FindDelegates:
             return false;
         case Command::ButtonClick:
         case Command::CheckButton:
@@ -315,8 +317,9 @@ QJSValue ActionRunner::run(ScriptRunner &runner, const CallSpec &spec, const QJS
     const auto queryKey = QLatin1String(ipc::playback::key::kDelegateQuery);
     if (!error.has_value() && params.contains(queryKey)) {
         if (!resolvedTarget.delegateKey.isEmpty()) {
-            error = QCoreApplication::translate(
-                "JsBridge", "findDelegate() takes a view, not a delegate found by findDelegate()");
+            error = QCoreApplication::translate("JsBridge",
+                                                "findDelegate() and findDelegates() take a view, "
+                                                "not a delegate they found");
         }
         else {
             resolvedTarget.delegateQuery = params.take(queryKey).toObject();
@@ -334,10 +337,7 @@ QJSValue ActionRunner::run(ScriptRunner &runner, const CallSpec &spec, const QJS
         error = std::move(requestRes.second);
 
         if (!error.has_value()) {
-            switch (spec.resultShape) {
-            case ResultShape::None:
-                break;
-            case ResultShape::TargetRef: {
+            const auto makeRef = [&runner, &resolvedTarget](const QString &delegateKey) {
                 auto obj = runner.engine_.newObject();
                 obj.setProperty(QLatin1String(kTargetRefMark), true);
                 obj.setProperty(QLatin1String(kTargetHandleMark),
@@ -351,20 +351,58 @@ QJSValue ActionRunner::run(ScriptRunner &runner, const CallSpec &spec, const QJS
                                     QString::fromUtf8(QJsonDocument(resolvedTarget.delegateQuery)
                                                           .toJson(QJsonDocument::Compact)));
                 }
-                // findDelegate() answers with the key of the delegate it found,
-                // a ref to that delegate passes its key on
+                if (!delegateKey.isEmpty()) {
+                    obj.setProperty(QLatin1String(kTargetDelegateKeyMark), delegateKey);
+                }
+                return obj;
+            };
+            const auto noKeys = [&spec] {
+                Q_ASSERT_X(false, "ActionRunner::run", "the agent answered without delegate keys");
+                return QCoreApplication::translate("JsBridge",
+                                                   "Internal error: the agent answered %1 without "
+                                                   "delegate keys")
+                    .arg(QLatin1String(ipc::playback::commandName(spec.command)));
+            };
+            const auto validKey = [](const QString &key) {
+                auto ok = false;
+                const auto value = key.toULongLong(&ok);
+                return ok && value != 0;
+            };
+            switch (spec.resultShape) {
+            case ResultShape::None:
+                break;
+            case ResultShape::TargetRef: {
+                // findDelegate() answers with the key of the delegate it found
                 auto delegateKey = resolvedTarget.delegateKey;
                 if (spec.command == ipc::playback::Command::FindDelegate) {
                     delegateKey = reply.result.toObject()
                                       .value(QLatin1String(ipc::playback::key::kDelegateKey))
                                       .toString();
-                    Q_ASSERT_X(!delegateKey.isEmpty(), "ActionRunner::run",
-                               "findDelegate answered without a key");
+                    if (!validKey(delegateKey)) {
+                        error = noKeys();
+                        break;
+                    }
                 }
-                if (!delegateKey.isEmpty()) {
-                    obj.setProperty(QLatin1String(kTargetDelegateKeyMark), delegateKey);
+                result = makeRef(delegateKey);
+                break;
+            }
+            case ResultShape::TargetRefs: {
+                const auto keys = reply.result.toObject()
+                                      .value(QLatin1String(ipc::playback::key::kDelegateKeys))
+                                      .toArray();
+                const auto validKeys
+                    = !keys.isEmpty()
+                      && std::all_of(keys.begin(), keys.end(), [&validKey](const QJsonValue &key) {
+                             return validKey(key.toString());
+                         });
+                if (!validKeys) {
+                    error = noKeys();
+                    break;
                 }
-                result = obj;
+                result = runner.engine_.newArray(static_cast<uint>(keys.size()));
+                for (int i = 0; i < keys.size(); ++i) {
+                    result.setProperty(static_cast<quint32>(i), makeRef(keys.at(i).toString()));
+                }
                 break;
             }
             case ResultShape::Custom:

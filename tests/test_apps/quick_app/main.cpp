@@ -8,6 +8,7 @@
 #include <QStandardItemModel>
 #include <QUrl>
 
+#include "paged_model.hpp"
 #include "reports.hpp"
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
@@ -106,6 +107,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("tableModel"), createTableModel(&app));
     engine.rootContext()->setContextProperty(QStringLiteral("reportsModel"),
                                              new ReportsModel(&app));
+    engine.rootContext()->setContextProperty(QStringLiteral("pagedModel"), new PagedModel(&app));
 
     const QUrl url(QStringLiteral("qrc:/main.qml"));
     QObject::connect(

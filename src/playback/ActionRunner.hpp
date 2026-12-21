@@ -72,6 +72,8 @@ enum class ResultShape {
     None,
     /// Return a chainable TargetRef object built from the resolvedTarget.
     TargetRef,
+    /// Return an array of TargetRef objects.
+    TargetRefs,
     /// Return a custom value built from the reply's `result` field.
     Custom,
 };

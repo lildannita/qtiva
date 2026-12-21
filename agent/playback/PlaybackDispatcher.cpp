@@ -1,6 +1,7 @@
 #include "PlaybackDispatcher.hpp"
 
 #include <QDeadlineTimer>
+#include <QJsonArray>
 #include <QJsonValue>
 #include <QLatin1String>
 #include <QQuickItem>
@@ -63,6 +64,7 @@ PlaybackDispatcher::PlaybackDispatcher(GuiBridge *guiBridge, QObject *parent) no
     handlers_.insert(Command::WaitForCreation, new handlers::WaitForCreationHandler);
     handlers_.insert(Command::WaitFor, new handlers::WaitForHandler);
     handlers_.insert(Command::FindDelegate, new handlers::FindDelegateHandler);
+    handlers_.insert(Command::FindDelegates, new handlers::FindDelegateHandler);
     handlers_.insert(Command::ButtonClick, new handlers::ButtonClickHandler);
     handlers_.insert(Command::CheckButton, new handlers::CheckButtonHandler);
     handlers_.insert(Command::MouseClick, new handlers::MouseClickHandler);
@@ -147,13 +149,58 @@ QObject *PlaybackDispatcher::resolveTarget(const QString &path) const noexcept
     return found;
 }
 
-quint64 PlaybackDispatcher::addDelegateEntry(QObject *view,
-                                             const handlers::QuickDelegateRow &row) noexcept
+QJsonArray
+PlaybackDispatcher::delegateKeysFor(QObject *view,
+                                    const std::vector<handlers::QuickDelegateRow> &rows) noexcept
 {
-    const auto key = nextDelegateKey_++;
-    delegateEntries_.emplace(key, DelegateEntry{ view, row });
-    delegateKeysByView_[view].push_back(key);
-    return key;
+    Q_ASSERT_X(!rows.empty(), "PlaybackDispatcher::delegateKeysFor", "no rows to give keys to");
+    if (rows.empty()) {
+        return {};
+    }
+    // One search finds the rows of one model generation
+    const auto generation = rows.front().modelGeneration;
+    auto &keys = delegateKeysByView_[view];
+
+    // The entries that can show no delegate anymore go: the model was replaced
+    // or reset, or the row was removed. The others are indexed by the row they
+    // show now, so a search over the same rows (findDelegates() in a loop)
+    // gives the same keys.
+    std::unordered_map<int, quint64> known;
+    std::vector<quint64> kept;
+    kept.reserve(keys.size());
+    for (const auto key : keys) {
+        const auto entry = delegateEntries_.find(key);
+        Q_ASSERT_X(entry != delegateEntries_.end(), "PlaybackDispatcher::delegateKeysFor",
+                   "a key of a view without its entry");
+        if (entry == delegateEntries_.end()) {
+            continue;
+        }
+        const auto &row = entry->second.row;
+        if (row.modelGeneration != generation || (row.byModel && !row.row.isValid())) {
+            delegateEntries_.erase(entry);
+            continue;
+        }
+        known.emplace(row.byModel ? row.row.row() : row.index, key);
+        kept.push_back(key);
+    }
+    keys.swap(kept);
+
+    QJsonArray result;
+    for (const auto &row : rows) {
+        const auto index = row.byModel ? row.row.row() : row.index;
+        auto key = quint64(0);
+        const auto it = known.find(index);
+        if (it != known.end()) {
+            key = it->second;
+        }
+        else {
+            key = nextDelegateKey_++;
+            delegateEntries_.emplace(key, DelegateEntry{ view, row });
+            keys.push_back(key);
+        }
+        result.push_back(QString::number(key));
+    }
+    return result;
 }
 
 void PlaybackDispatcher::eraseDelegateEntry(quint64 key) noexcept
@@ -361,6 +408,7 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(PendingRequest &r
         handlers::ActionHandler *handler = nullptr;
         QString targetPath;
         QJsonObject delegateQuery;
+        handlers::DelegateSearch delegateSearch = handlers::DelegateSearch::First;
         quint64 delegateKey = 0;
         handlers::ActionContext ctx;
         Readiness readiness = Readiness::NotReady;
@@ -371,6 +419,9 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(PendingRequest &r
     attempt->handler = request.handler;
     attempt->targetPath = request.targetPath;
     attempt->delegateQuery = request.delegateQuery;
+    if (request.command == ipc::playback::Command::FindDelegates) {
+        attempt->delegateSearch = handlers::DelegateSearch::All;
+    }
     attempt->delegateKey = request.delegateKey;
     attempt->ctx.params = request.params;
     attempt->ctx.guiBridge = guiBridge_;
@@ -417,18 +468,28 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(PendingRequest &r
                 }
             }
             if (!attempt->delegateQuery.isEmpty()) {
-                const auto found = handlers::findQuickDelegate(obj, attempt->delegateQuery,
-                                                               generationsOf(obj), hardOutcome);
-                if (!found.has_value()) {
+                const auto found = handlers::findQuickDelegates(obj, attempt->delegateQuery,
+                                                                attempt->delegateSearch,
+                                                                generationsOf(obj), hardOutcome);
+                if (found.empty()) {
                     attempt->readiness
                         = hardOutcome.ok() ? Readiness::NotReady : Readiness::HardError;
                     return;
                 }
-                // FindDelegateHandler gives the key back to the script
-                const auto key = addDelegateEntry(obj, found->row);
-                attempt->ctx.targetInfo.insert(QLatin1String(ipc::playback::key::kDelegateKey),
-                                               QString::number(key));
-                obj = found->item;
+                // FindDelegateHandler gives the keys back to the script. The
+                // view stays the target: the delegates of the first rows may
+                // be gone after a scroll to the last ones.
+                const auto keys = delegateKeysFor(obj, found);
+                switch (attempt->delegateSearch) {
+                case handlers::DelegateSearch::First:
+                    attempt->ctx.targetInfo.insert(QLatin1String(ipc::playback::key::kDelegateKey),
+                                                   keys.first());
+                    break;
+                case handlers::DelegateSearch::All:
+                    attempt->ctx.targetInfo.insert(QLatin1String(ipc::playback::key::kDelegateKeys),
+                                                   keys);
+                    break;
+                }
             }
             attempt->ctx.target = LiveTarget(obj);
 
@@ -566,7 +627,8 @@ PlaybackDispatcher::parseRequest(const QJsonObject &msg, QJsonObject *immediateR
         return std::nullopt;
     }
 
-    const auto isFindDelegate = command == Command::FindDelegate;
+    const auto isFindDelegate
+        = command == Command::FindDelegate || command == Command::FindDelegates;
     const auto delegateQueryValue = msg.value(QLatin1String(key::kDelegateQuery));
     const auto delegateQuery = delegateQueryValue.toObject();
     const auto delegateKeyValue = msg.value(QLatin1String(key::kDelegateKey));
@@ -583,8 +645,9 @@ PlaybackDispatcher::parseRequest(const QJsonObject &msg, QJsonObject *immediateR
     if (invalidQuery || unexpectedKey || invalidKey) {
         *immediateResult
             = buildEarlyErrorResult(requestId, command, Error::InvalidRequest,
-                                    QStringLiteral("findDelegate takes a non-empty delegate_query, "
-                                                   "other commands may take a delegate_key"));
+                                    QStringLiteral("findDelegate() and findDelegates() take a "
+                                                   "non-empty delegate_query, other commands "
+                                                   "may take a delegate_key"));
         return std::nullopt;
     }
 

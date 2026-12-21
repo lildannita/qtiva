@@ -2,6 +2,7 @@
 
 #include <QElapsedTimer>
 #include <QHash>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
@@ -134,7 +135,8 @@ private:
     /// GUI thread only!
     QObject *resolveTarget(const QString &path) const noexcept;
     /// GUI thread only!
-    quint64 addDelegateEntry(QObject *view, const handlers::QuickDelegateRow &row) noexcept;
+    QJsonArray delegateKeysFor(QObject *view,
+                               const std::vector<handlers::QuickDelegateRow> &rows) noexcept;
     /// GUI thread only!
     void eraseDelegateEntry(quint64 key) noexcept;
     /// GUI thread only!

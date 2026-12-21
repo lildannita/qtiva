@@ -1,16 +1,17 @@
+import Qt.labs.qmlmodels 1.0
 import QtQml.Models 2.15
 import QtQuick 2.15
 import QtQuick.Controls 2.15
-import Qt.labs.qmlmodels 1.0
 import QuickApp 1.0
 
-// Delegates found by their property values: findDelegate.
+// Delegates found by their property values: findDelegate, findDelegates.
 // downloadsList: a ListModel, an item model; its delegate is a component of its own file; rows
 // are inserted, moved and removed; downloadsMirror shows the same model. reportsList: a C++
 // model and a C++ delegate whose enum property is an int role, with a dynamic property.
 // cellsGrid: a JS array, the view is paged through; the array is replaced. colorsRepeater: a
 // Repeater, all delegates exist. mixedList: a DelegateChooser. growingList: a delegate inserts
 // a row. toolsList: an ObjectModel. fruitsPath: a PathView with cached delegates.
+// recordsList: a C++ model that loads its rows page by page.
 // Clicks change a row or log which delegate was hit.
 AreaPage {
     id: page
@@ -85,7 +86,7 @@ AreaPage {
                     if (downloads.get(i).downloadItemName === "File 3") {
                         downloads.remove(i);
                         page.report(removeDownload, "removed File 3");
-                        return;
+                        return ;
                     }
                 }
             }
@@ -118,7 +119,7 @@ AreaPage {
                     if (downloads.get(i).downloadItemName === "File 28") {
                         downloads.move(i, 0, 1);
                         page.report(moveDownload, "moved File 28");
-                        return;
+                        return ;
                     }
                 }
             }
@@ -372,10 +373,30 @@ AreaPage {
                     for (let i = 0; i < mixedModel.count; ++i) {
                         if (mixedModel.get(i).text === "Draft") {
                             mixedModel.setProperty(i, "text", "Archived");
-                            return;
+                            return ;
                         }
                     }
                 }
+            }
+
+        }
+
+        // A row a script waits for with findDelegates()
+        Button {
+            id: addCaption
+
+            objectName: "addCaption"
+            text: qsTr("Add caption Late in 1 s")
+            onClicked: addCaptionTimer.start()
+
+            Timer {
+                id: addCaptionTimer
+
+                interval: 1000
+                onTriggered: mixedModel.append({
+                    "kind": "caption",
+                    "text": "Late"
+                })
             }
 
         }
@@ -404,18 +425,12 @@ AreaPage {
                 id: growingRow
 
                 property string rowName: model.rowName
-                // Matches the inserted row too, which comes before Row 25
-                property bool marked: rowName === "Row 0" || rowName === "Row 25"
+                // Row 5 matches before the insert, the inserted row before Row 25
+                property bool marked: rowName === "Row 0" || rowName === "Row 5" || rowName === "Row 25"
 
                 width: ListView.view.width
                 height: 30
                 border.width: 1
-
-                Text {
-                    anchors.centerIn: parent
-                    text: growingRow.rowName
-                }
-
                 Component.onCompleted: {
                     if (rowName === "Row 20" && !page.grown) {
                         page.grown = true;
@@ -423,6 +438,11 @@ AreaPage {
                             "rowName": "Row 0"
                         });
                     }
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: growingRow.rowName
                 }
 
                 TapHandler {
@@ -539,6 +559,28 @@ AreaPage {
                     onTapped: page.report(fruitsPath, "clicked " + fruitItem.fruit)
                 }
 
+            }
+
+        }
+
+        // The model loads the next rows when the view gets to the last one
+        ListView {
+            id: recordsList
+
+            objectName: "recordsList"
+            width: 300
+            height: 90
+            clip: true
+            model: pagedModel
+
+            delegate: Text {
+                property string recordName: model.recordName
+                // One row of every page
+                property bool marked: index % 20 === 6
+
+                width: ListView.view.width
+                height: 30
+                text: recordName
             }
 
         }

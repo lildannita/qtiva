@@ -197,6 +197,10 @@
   path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/mixedGroup/archiveDraft"
   description: "Archive Draft in 1 s"
 
+- id: Add_caption_Late_in_1_s
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/mixedGroup/addCaption"
+  description: "Add caption Late in 1 s"
+
 - id: obj_growingList
   path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/mixedGroup/growingList"
 
@@ -209,6 +213,9 @@
 
 - id: obj_fruitsPath
   path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/mixedGroup/fruitsPath"
+
+- id: obj_recordsList
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/delegatesArea/mixedGroup/recordsList"
 
 - id: Menus
   path: "mainWindow/areas/areasMenus"

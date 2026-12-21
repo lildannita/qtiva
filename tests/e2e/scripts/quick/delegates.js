@@ -16,6 +16,26 @@ function expectError(action, text) {
     throw new Error("expected an error with '" + text + "', got none");
 }
 
+// findDelegates() found the delegates whose `property` has `values`, in this order
+function expectDelegates(refs, property, values) {
+    if (refs.length !== values.length) {
+        throw new Error("expected " + values.length + " delegates, got " + refs.length);
+    }
+    refs.forEach(function(ref, i) {
+        verify(ref, property, values[i]);
+    });
+}
+
+// Refs to one row of one model carry one key. The key is internal to qtiva, only this
+// test reads it: the searches must not pile up keys
+function expectSameKey(a, b, same) {
+    const key = "__qtivaTargetDelegateKey";
+    if ((a[key] === b[key]) !== same) {
+        throw new Error("expected " + (same ? "the same key" : "other keys") + ", got "
+                        + a[key] + " and " + b[key]);
+    }
+}
+
 let quick_app = launch("quick_app");
 use(quick_app);
 buttonClick("Delegates");
@@ -33,6 +53,23 @@ verify(file28, "downloadItemState", 2);
 // Several rows match: the first one of the model, though the view shows the pinned File 30
 let firstPinned = findDelegate("obj_downloadsList", { downloadItemPinned: true });
 verify(firstPinned, "downloadItemName", "File 5");
+// All of them, in the order of the model: the view is scrolled through
+let pinned = findDelegates("obj_downloadsList", { downloadItemPinned: true });
+expectDelegates(pinned, "downloadItemName",
+                ["File 5", "File 10", "File 15", "File 20", "File 25", "File 30", "File 35", "File 40"]);
+mouseClick(pinned[7]);
+expectEvent("downloadsList: finished File 40");
+mouseClick(pinned[1]);
+expectEvent("downloadsList: finished File 10");
+// A search over the same rows gives the keys it gave before
+expectSameKey(firstPinned, pinned[0], true);
+let pinnedAgain = findDelegates("obj_downloadsList", { downloadItemPinned: true });
+if (pinnedAgain.length !== pinned.length) {
+    throw new Error("expected " + pinned.length + " delegates, got " + pinnedAgain.length);
+}
+pinnedAgain.forEach(function(ref, i) {
+    expectSameKey(ref, pinned[i], true);
+});
 
 // Several conditions: a number and a bool
 let file15 = findDelegate("obj_downloadsList", { downloadItemPinned: true, downloadItemProgress: 5 });
@@ -57,6 +94,8 @@ verify(mirror15, "downloadItemName", "File 15");
 buttonClick("Move_File_28_to_the_top");
 expectEvent("moveDownload: moved File 28");
 verify(file28, "downloadItemName", "File 28");
+// The moved row keeps its key
+expectSameKey(findDelegate("obj_downloadsList", { downloadItemName: "File 28" }), file28, true);
 verify(file15, "downloadItemName", "File 15");
 mouseClick(mirror15);
 expectEvent("downloadsMirror: clicked File 15");
@@ -71,6 +110,22 @@ let cell7 = findDelegate("obj_cellsGrid", { cellSize: { width: 7, height: 14 } }
 verify(cell7, "cellName", "Cell 7");
 let cell12 = findDelegate("obj_cellsGrid", { tags: ["Cell 12", "even"] });
 verify(cell12, "cellName", "Cell 12");
+
+// An array has no rows to follow: the keys go by the position
+let evenNames = [];
+for (let i = 2; i <= 40; i += 2) {
+    evenNames.push("Cell " + i);
+}
+let evenCells = findDelegates("obj_cellsGrid", { even: true });
+expectDelegates(evenCells, "cellName", evenNames);
+expectSameKey(evenCells[5], cell12, true);
+findDelegates("obj_cellsGrid", { even: true }).forEach(function(ref, i) {
+    expectSameKey(ref, evenCells[i], true);
+});
+mouseClick(evenCells[19]);
+expectEvent("cellsGrid: clicked Cell 40");
+mouseClick(evenCells[0]);
+expectEvent("cellsGrid: clicked Cell 2");
 
 // --- Repeater ---
 let blue = findDelegate("obj_colorsRepeater", { swatch: "blue" });
@@ -118,12 +173,23 @@ expectError(function() {
 expectError(function() {
     findDelegate("obj_mixedList", { label: "#zz", tint: "#yy" }, 5);
 }, "cannot have");
+// findDelegates() waits for one match at least
+buttonClick("Add_caption_Late_in_1_s");
+let late = findDelegates("obj_mixedList", { label: "Late" }, 5);
+expectDelegates(late, "label", ["Late"]);
+mouseClick(late[0]);
+expectEvent("mixedList: clicked Late");
+let captions = findDelegates("obj_mixedList", { kind: "caption" });
+expectDelegates(captions, "label", ["Archived", "Published", "Late"]);
 
-// --- A far delegate inserts Row 0 at the top while the search scrolls: the search starts
-// over and finds the new first match, not Row 25 ---
-let marked = findDelegate("obj_growingList", { marked: true });
-verify(marked, "rowName", "Row 0");
-mouseClick(marked);
+// --- A far delegate inserts Row 0 at the top while the search scrolls, after Row 5 matched:
+// the search starts over, without the rows it found before ---
+let marked = findDelegates("obj_growingList", { marked: true });
+expectDelegates(marked, "rowName", ["Row 0", "Row 5", "Row 25"]);
+// findDelegate() takes the same rows
+let firstMarked = findDelegate("obj_growingList", { marked: true });
+verify(firstMarked, "rowName", "Row 0");
+mouseClick(firstMarked);
 expectEvent("growingList: clicked Row 0");
 let row25 = findDelegate("obj_growingList", { rowName: "Row 25" });
 mouseClick(row25);
@@ -140,7 +206,19 @@ let movedHammer = findDelegate("obj_toolsList", { tool: "Hammer" });
 mouseClick(movedHammer);
 expectEvent("toolsList: clicked Hammer");
 
+// --- A model that loads its rows page by page: all pages are searched ---
+let records = findDelegates("obj_recordsList", { marked: true }, 10);
+expectDelegates(records, "recordName", ["Record 7", "Record 27", "Record 47", "Record 67"]);
+
 // --- PathView: three delegates on the path, more in its cache off the path ---
+// Every delegate has this width
+let fruits = findDelegates("obj_fruitsPath", { width: 60 });
+expectDelegates(fruits, "fruit",
+                ["Apple", "Banana", "Cherry", "Grape", "Lemon", "Mango", "Orange", "Peach"]);
+mouseClick(fruits[0]);
+expectEvent("fruitsPath: clicked Apple");
+mouseClick(fruits[4]);
+expectEvent("fruitsPath: clicked Lemon");
 ["Apple", "Banana", "Cherry", "Grape", "Lemon", "Mango", "Orange", "Peach"].forEach(
     function(fruit) {
         let item = findDelegate("obj_fruitsPath", { fruit: fruit });
@@ -166,6 +244,12 @@ expectError(function() {
 expectError(function() {
     findDelegate("obj_downloadsList", { downloadItemName: "File 99" }, 1);
 }, "Timed out");
+expectError(function() {
+    findDelegates("obj_downloadsList", { downloadItemName: "File 99" }, 1);
+}, "Timed out");
+expectError(function() {
+    findDelegates("obj_downloadsList", { noSuchProperty: 1 }, 5);
+}, "has no property 'noSuchProperty'");
 // An object property cannot be compared
 expectError(function() {
     findDelegate("obj_downloadsList", { contentItem: null }, 1);
@@ -173,11 +257,25 @@ expectError(function() {
 expectError(function() {
     findDelegate("obj_downloadsList", {});
 }, "findDelegate() expects a non-empty object");
+expectError(function() {
+    findDelegates("obj_downloadsList", {});
+}, "findDelegates() expects a non-empty object");
+// A delegate is no view
+expectError(function() {
+    findDelegates(pinned[0], { downloadItemPinned: true });
+}, "take a view, not a delegate they found");
+// Neither is a button
+expectError(function() {
+    findDelegates("Insert_File_0", { text: "Insert File 0" }, 5);
+}, "findDelegates() takes a QML ListView");
 
-// A ref to a removed row fails
+// A ref to a removed row fails, after a search in the view dropped its key; the row that
+// took its place keeps its own key
 let file3 = findDelegate("obj_downloadsList", { downloadItemName: "File 3" });
+let file4 = findDelegate("obj_downloadsList", { downloadItemName: "File 4" });
 buttonClick("Remove_File_3");
 expectEvent("removeDownload: removed File 3");
+expectSameKey(findDelegate("obj_downloadsList", { downloadItemName: "File 4" }), file4, true);
 setDefaultTimeout(2);
 expectError(function() {
     mouseClick(file3);
@@ -204,6 +302,8 @@ expectError(function() {
 let cell3 = findDelegate("obj_cellsGrid", { cellName: "Cell 3" });
 mouseClick(cell3);
 expectEvent("cellsGrid: clicked Cell 3");
+// A row of the array that came back gets a new key, not the key of the old ref
+expectSameKey(findDelegate("obj_cellsGrid", { cellName: "Cell 33" }), cell33, false);
 
 closeWindow("obj_mainWindow");
 close(quick_app);
