@@ -29,6 +29,7 @@ pub(crate) struct RecordedVerification {
     pub instance_id: String,
     pub target_path: String,
     pub property: String,
+    /// The expected value as JSON: its type is kept in the script
     pub value: String,
 }
 

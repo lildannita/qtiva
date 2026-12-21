@@ -4,6 +4,7 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
@@ -216,6 +217,9 @@ void VerificationsPanel::onPropertiesRowClicked(const QModelIndex &proxyIndex) n
 
     auto *item = propsModel_->item(sourceRow, 0);
     assert(item != nullptr);
+    if (!item->isCheckable()) {
+        return;
+    }
     const auto currentState = item->checkState();
     const auto newState = currentState == Qt::Checked ? Qt::Unchecked : Qt::Checked;
     item->setCheckState(newState);
@@ -243,13 +247,18 @@ void VerificationsPanel::handleMassiveSelection(bool isSelected) noexcept
 {
     // Check/uncheck all VISIBLE rows (those that pass the current filter)
     const auto proxyRows = propsProxy_->rowCount();
+    bool anyChecked = false;
     for (int i = 0; i < proxyRows; i++) {
         const auto sourceIndex = propsProxy_->mapToSource(propsProxy_->index(i, 0));
         auto *item = propsModel_->item(sourceIndex.row(), 0);
         assert(item != nullptr);
+        if (!item->isCheckable()) {
+            continue;
+        }
         item->setCheckState(isSelected ? Qt::Checked : Qt::Unchecked);
+        anyChecked = anyChecked || isSelected;
     }
-    acceptButton_->setEnabled(isSelected);
+    acceptButton_->setEnabled(anyChecked);
 }
 
 void VerificationsPanel::onAcceptClicked() noexcept
@@ -266,10 +275,8 @@ void VerificationsPanel::onAcceptClicked() noexcept
         if (checkItem->checkState() != Qt::Checked) {
             continue;
         }
-        auto *valueItem = propsModel_->item(i, 1);
-        assert(valueItem != nullptr);
         recordData_.addVerification(currentInstanceId_, currentElementPath_, checkItem->text(),
-                                    valueItem->text());
+                                    checkItem->data(ValueJsonRole).toString());
         added++;
     }
     handleMassiveSelection(false);
@@ -345,15 +352,29 @@ void VerificationsPanel::populateProperties(const QJsonObject &properties) noexc
     filterEdit_->clear();
     acceptButton_->setEnabled(false);
 
-    // Populate rows from the JSON object: { "propertyName": "value", ... }
+    // Populate rows from the JSON object:
+    // { "propertyName": { "display": "text", "value": <JSON> }, ... }
     const auto keys = properties.keys();
     for (const auto &key : keys) {
+        const auto property = properties.value(key).toObject();
+        const auto value = property.value(QLatin1String(ipc::key::kValue));
+
         auto *nameItem = new QStandardItem(key);
         nameItem->setEditable(false);
-        nameItem->setCheckable(true);
-        nameItem->setCheckState(Qt::Unchecked);
+        if (value.isUndefined()) {
+            nameItem->setToolTip(tr("Values of this type cannot be verified"));
+        }
+        else {
+            nameItem->setCheckable(true);
+            nameItem->setCheckState(Qt::Unchecked);
+            // Wrapped in an array: QJsonDocument takes no bare scalar
+            const auto json = QString::fromUtf8(
+                QJsonDocument(QJsonArray{ value }).toJson(QJsonDocument::Compact));
+            nameItem->setData(json.mid(1, json.size() - 2), ValueJsonRole);
+        }
 
-        auto *valueItem = new QStandardItem(properties.value(key).toString());
+        auto *valueItem
+            = new QStandardItem(property.value(QLatin1String(ipc::key::kDisplay)).toString());
         valueItem->setEditable(false);
 
         propsModel_->appendRow({ nameItem, valueItem });

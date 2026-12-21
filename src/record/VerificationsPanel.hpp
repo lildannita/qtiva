@@ -62,6 +62,11 @@ private:
         ObjectNameRole,
     };
 
+    enum PropertyDataRole {
+        // The value a recorded verify() expects, as compact JSON
+        ValueJsonRole = Qt::UserRole,
+    };
+
     app::AppManager &appManager_;
     core::RecordData &recordData_;
 

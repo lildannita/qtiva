@@ -71,6 +71,7 @@ namespace key {
     inline constexpr char kProperties[] = "properties";
     inline constexpr char kName[] = "name";
     inline constexpr char kValue[] = "value";
+    inline constexpr char kDisplay[] = "display";
     inline constexpr char kObjectName[] = "object_name";
     inline constexpr char kIndex[] = "index";
     inline constexpr char kParentIndex[] = "parent_index";

@@ -15,6 +15,12 @@ pub enum RecordError {
         source: serde_json::Error,
     },
 
+    #[error("Verification of property '{property}' has an invalid JSON value: {source}")]
+    InvalidVerificationValue {
+        property: String,
+        source: serde_json::Error,
+    },
+
     #[error("Action '{action}' requires JSON object params")]
     ParamsMustBeObject { action: String },
 

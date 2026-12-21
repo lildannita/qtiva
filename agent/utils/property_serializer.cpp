@@ -1,5 +1,7 @@
 #include "property_serializer.hpp"
 #include "meta_enum.hpp"
+#include "property_value.hpp"
+#include "common/ipc_protocol.hpp"
 
 #include <QObject>
 #include <QMetaObject>
@@ -687,6 +689,19 @@ QString serializeProperty(const QVariant &value)
     return variantToString(value);
 }
 
+static QJsonObject displayAndValue(const QString &display,
+                                   const qtiva::agent::utils::PropertyValue &value)
+{
+    QJsonObject result;
+    result.insert(QLatin1String(qtiva::ipc::key::kDisplay), display);
+    // An undefined value has nothing to verify() with either
+    const auto scriptValue = toScriptValue(value, EnumForm::Name);
+    if (scriptValue.ok() && !scriptValue.value.isUndefined()) {
+        result.insert(QLatin1String(qtiva::ipc::key::kValue), scriptValue.value);
+    }
+    return result;
+}
+
 QJsonObject serializeAllProperties(const QObject *object)
 {
     Q_ASSERT(object != nullptr);
@@ -700,12 +715,26 @@ QJsonObject serializeAllProperties(const QObject *object)
 
     for (int i = 0; i < propertyCount; ++i) {
         const auto p = mo->property(i);
-        result.insert(QString::fromUtf8(p.name()), serializeProperty(object, p));
+        const auto name = QString::fromUtf8(p.name());
+        QString error;
+        const auto value = readProperty(object, p, error);
+        if (!value.has_value()) {
+            result.insert(name, displayAndValue(serializeProperty(object, p), PropertyValue{}));
+            continue;
+        }
+        // The text from the same read as the value: a getter may give another
+        // value each time
+        const auto display = value->metaEnum.has_value()
+                                 ? formatEnum(*value->metaEnum, value->value)
+                                 : variantToString(value->value);
+        result.insert(name, displayAndValue(display, *value));
     }
 
     const auto dynamicNames = object->dynamicPropertyNames();
     for (const auto &name : dynamicNames) {
-        result.insert(QString::fromUtf8(name), variantToString(object->property(name.constData())));
+        const auto variant = object->property(name.constData());
+        result.insert(QString::fromUtf8(name),
+                      displayAndValue(variantToString(variant), variantValue(variant)));
     }
 
     return result;

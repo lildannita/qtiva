@@ -817,6 +817,7 @@ impl From<qtiva_recorder::RecordError> for CoreError {
                     RecordError::MissingLiveInstance { .. } => "REC_MIS_INST",
                     RecordError::DuplicateLaunch { .. } => "REC_DUB_LNCH",
                     RecordError::InvalidJsonParams { .. } => "REC_INV_JSON",
+                    RecordError::InvalidVerificationValue { .. } => "REC_INV_VRF",
                     RecordError::ParamsMustBeObject { .. } => "REC_NO_OBJ",
                     RecordError::UnsupportedAction { .. } => "REC_UNKW_ACT",
                     RecordError::MissingParam { .. } => "REC_MIS_PARAM",

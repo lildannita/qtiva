@@ -227,7 +227,14 @@ fn render_data(value: &Value) -> String {
         Value::Object(fields) => {
             let fields: Vec<String> = fields
                 .iter()
-                .map(|(key, value)| format!("{}: {}", quoted_str(key), render_data(value)))
+                .map(|(key, value)| {
+                    // A plain "__proto__" key sets the prototype in a JS literal
+                    if key == "__proto__" {
+                        format!("[{}]: {}", quoted_str(key), render_data(value))
+                    } else {
+                        format!("{}: {}", quoted_str(key), render_data(value))
+                    }
+                })
                 .collect();
             format!("{{{}}}", fields.join(", "))
         }
@@ -446,12 +453,18 @@ fn render_script_with_mappings(
                     .entry(live.app_id.clone())
                     .or_insert_with(|| MappingState::new(&[]));
                 let target_id = mapping_state.resolve_id(&verification.target_path, None);
+                let value: Value = serde_json::from_str(&verification.value).map_err(|source| {
+                    RecordError::InvalidVerificationValue {
+                        property: verification.property.clone(),
+                        source,
+                    }
+                })?;
                 items.push(ScriptItem::Verify {
                     rendered_call: format!(
                         "verify({}, {}, {});",
                         quoted_str(&target_id),
                         quoted_str(&verification.property),
-                        quoted_str(&verification.value)
+                        render_data(&value)
                     ),
                 });
             }
@@ -1514,6 +1527,64 @@ mod tests {
             render_script_with_mappings(&data, &make_options(dir.path().to_path_buf(), false))
                 .unwrap();
         assert!(text.contains("checkButton(\"Tristate\", CheckState.PartiallyChecked);\n"));
+    }
+
+    #[test]
+    fn verification_keeps_value_type() {
+        let mut data = RecordData::new();
+        data.add_event(EventType::Launch, "main", "app", "linux");
+        data.add_verification("main", "Main/Box", "checked", "false");
+        data.add_verification("main", "Main/Box", "value", "100");
+        data.add_verification("main", "Main/Box", "text", r#""""#);
+        data.add_verification("main", "Main/Box", "checkState", r#""Checked""#);
+        data.add_verification("main", "Main/Box", "pos", r#"{"x":10,"y":20}"#);
+        let dir = tempdir().unwrap();
+        let (text, _) =
+            render_script_with_mappings(&data, &make_options(dir.path().to_path_buf(), false))
+                .unwrap();
+        assert!(text.contains(
+            "verify(\"obj_Box\", \"checked\", false);\n\
+             verify(\"obj_Box\", \"value\", 100);\n\
+             verify(\"obj_Box\", \"text\", \"\");\n\
+             verify(\"obj_Box\", \"checkState\", \"Checked\");\n\
+             verify(\"obj_Box\", \"pos\", {\"x\": 10, \"y\": 20});\n"
+        ));
+    }
+
+    #[test]
+    fn verification_values_render_as_js_literals() {
+        let mut data = RecordData::new();
+        data.add_event(EventType::Launch, "main", "app", "linux");
+        data.add_verification("main", "Main/Box", "color", "null");
+        data.add_verification("main", "Main/Box", "ratio", "0.9558255970054029");
+        data.add_verification("main", "Main/Box", "list", r#"[1,"a",[true],{"b":null}]"#);
+        data.add_verification("main", "Main/Box", "text", r#""a\"b\\c\nd""#);
+        data.add_verification("main", "Main/Box", "map", r#"{"__proto__":42,"x":10}"#);
+        let dir = tempdir().unwrap();
+        let (text, _) =
+            render_script_with_mappings(&data, &make_options(dir.path().to_path_buf(), false))
+                .unwrap();
+        assert!(text.contains(
+            "verify(\"obj_Box\", \"color\", null);\n\
+             verify(\"obj_Box\", \"ratio\", 0.9558255970054029);\n\
+             verify(\"obj_Box\", \"list\", [1, \"a\", [true], {\"b\": null}]);\n\
+             verify(\"obj_Box\", \"text\", \"a\\\"b\\\\c\\nd\");\n\
+             verify(\"obj_Box\", \"map\", {[\"__proto__\"]: 42, \"x\": 10});\n"
+        ));
+    }
+
+    #[test]
+    fn invalid_verification_value_is_an_error() {
+        let mut data = RecordData::new();
+        data.add_event(EventType::Launch, "main", "app", "linux");
+        data.add_verification("main", "Main/Box", "value", "{bad");
+        let dir = tempdir().unwrap();
+        let result =
+            render_script_with_mappings(&data, &make_options(dir.path().to_path_buf(), false));
+        assert!(matches!(
+            result,
+            Err(RecordError::InvalidVerificationValue { ref property, .. }) if property == "value"
+        ));
     }
 
     #[test]
