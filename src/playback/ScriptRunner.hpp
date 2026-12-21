@@ -70,6 +70,8 @@ private:
 
     struct PlaybackReply {
         bool ok = false;
+        // The app exited cleanly without a reply: `ok` is a guess
+        bool appClosed = false;
 
         ipc::playback::Error errorCode = ipc::playback::Error::None;
         QString errorObjectClass;

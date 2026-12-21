@@ -658,8 +658,10 @@ ScriptRunner::ReplayRes ScriptRunner::sendPlaybackRequest(const ResolvedTarget &
         // No reply arrived during the grace window. Synthesise success - the command's most
         // plausible outcome is that it triggered the clean exit we just observed. A reply with
         // ok=false would have pre-empted us via appAgentMessage; absence of any reply combined with
-        // a clean exit is, by elimination, success.
+        // a clean exit is, by elimination, success. A command that only waits or reads cannot
+        // trigger an exit: ActionRunner turns appClosed into an error for it.
         reply.ok = true;
+        reply.appClosed = true;
         if (loop.isRunning()) {
             loop.quit();
         }

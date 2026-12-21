@@ -2,8 +2,8 @@ import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Window 2.15
 
-// Popups: popup, modal popup without dimming, modal dialog, drawer, second window and a button
-// created later.
+// Popups: popup, modal popup without dimming, modal dialog, drawer, second window, a button
+// created later and an exit of the app after a delay.
 // Commands: closeDialog, closeWindow, waitFor, waitForCreation.
 AreaPage {
     id: page
@@ -75,6 +75,20 @@ AreaPage {
                     page.report(button, "created");
                 }
             }
+        }
+
+        // The app exits while a script waits for something
+        Button {
+            objectName: "popupsStartExit"
+            text: qsTr("Exit in 1 s")
+            onClicked: exitTimer.start()
+        }
+
+        Timer {
+            id: exitTimer
+
+            interval: 1000
+            onTriggered: Qt.quit()
         }
 
         Component {

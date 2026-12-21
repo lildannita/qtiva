@@ -338,6 +338,10 @@
   path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/popupsDelayGroup/QQuickFlow/popupsDelayedButton"
   description: "Delayed"
 
+- id: Exit_in_1_s
+  path: "mainWindow/QQuickColumnLayout/QQuickStackLayout/popupsArea/popupsDelayGroup/popupsStartExit"
+  description: "Exit in 1 s"
+
 - id: Mouse
   path: "mainWindow/areas/areasMouse"
   description: "Mouse"

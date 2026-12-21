@@ -43,7 +43,7 @@ public slots:
     void updateObject(QObject *object) noexcept;
     void removeObject(QObject *object) noexcept;
 
-    // Invoked on the playback thread when the IPC link is lost
+    // Invoked on the playback thread when the IPC link is lost or the AUT exits
     void cancelAllPending() noexcept;
 
 private slots:

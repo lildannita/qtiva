@@ -335,6 +335,12 @@ QJSValue ActionRunner::run(ScriptRunner &runner, const CallSpec &spec, const QJS
                                                      std::move(params), timeoutMs);
         const auto reply = requestRes.first;
         error = std::move(requestRes.second);
+        if (!error.has_value() && reply.appClosed && !isAppAction(spec.command)) {
+            error
+                = QCoreApplication::translate("JsBridge", "AUT '%1' closed while '%2' was pending")
+                      .arg(resolvedTarget.appId,
+                           QLatin1String(ipc::playback::commandName(spec.command)));
+        }
 
         if (!error.has_value()) {
             const auto makeRef = [&runner, &resolvedTarget](const QString &delegateKey) {

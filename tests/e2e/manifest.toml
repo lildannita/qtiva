@@ -74,6 +74,9 @@ script = "quick/menus.js"
 script = "quick/popups.js"
 
 [[tests]]
+script = "quick/app_exit.js"
+
+[[tests]]
 script = "quick/mouse.js"
 
 [[tests]]
