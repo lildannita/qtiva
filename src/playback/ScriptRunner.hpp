@@ -73,8 +73,9 @@ private:
         QString errorMissingProperty;
         QString errorDiagnostic;
         // Filled only for Error::VerificationFailed
-        QString errorActual;
-        QString errorExpected;
+        QJsonValue errorActual{ QJsonValue::Undefined };
+        QString errorActualType;
+        QJsonValue errorExpected{ QJsonValue::Undefined };
 
         qint64 elapsedMs = 0;
         QJsonValue result;

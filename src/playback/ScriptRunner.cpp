@@ -596,10 +596,10 @@ ScriptRunner::ReplayRes ScriptRunner::sendPlaybackRequest(const ResolvedTarget &
                 = msg.value(QLatin1String(ipc::playback::key::kErrorMissingProperty)).toString();
             reply.errorDiagnostic
                 = msg.value(QLatin1String(ipc::playback::key::kErrorDiagnostic)).toString();
-            reply.errorActual
-                = msg.value(QLatin1String(ipc::playback::key::kErrorActual)).toString();
-            reply.errorExpected
-                = msg.value(QLatin1String(ipc::playback::key::kErrorExpected)).toString();
+            reply.errorActual = msg.value(QLatin1String(ipc::playback::key::kErrorActual));
+            reply.errorActualType
+                = msg.value(QLatin1String(ipc::playback::key::kErrorActualType)).toString();
+            reply.errorExpected = msg.value(QLatin1String(ipc::playback::key::kErrorExpected));
             reply.elapsedMs = msg.value(QLatin1String(ipc::playback::key::kElapsedMs)).toInt(0);
             reply.result = msg.value(QLatin1String(ipc::playback::key::kResult));
 
@@ -690,6 +690,7 @@ ScriptRunner::ReplayRes ScriptRunner::sendPlaybackRequest(const ResolvedTarget &
         details.missingProperty = reply.errorMissingProperty;
         details.diagnostic = reply.errorDiagnostic;
         details.actualValue = reply.errorActual;
+        details.actualType = reply.errorActualType;
         details.expectedValue = reply.errorExpected;
         return { reply, formatPlaybackError(reply.errorCode, ctx, details) };
     }

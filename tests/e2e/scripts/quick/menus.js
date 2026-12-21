@@ -28,11 +28,11 @@ expectEvent("menusPaste: clicked");
 buttonClick("Popup");
 buttonClick("Second");
 expectEvent("menusPopupSecond: triggered");
-verify("obj_menusPopupMenu", "visible", "false");
+verify("obj_menusPopupMenu", "visible", false);
 
 buttonClick("Popup");
 keyEvent("obj_menusPopupList", "Esc");
-verify("obj_menusPopupMenu", "visible", "false");
+verify("obj_menusPopupMenu", "visible", false);
 
 // --- Context menu ---
 mouseClick("obj_menusContextArea", MouseButton.RightButton);
@@ -41,7 +41,7 @@ expectEvent("menusContextRename: triggered");
 
 mouseClick("obj_menusContextArea", MouseButton.RightButton);
 clickOutside("obj_menusContextMenu");
-verify("obj_menusContextMenu", "visible", "false");
+verify("obj_menusContextMenu", "visible", false);
 expectEvent("menusContextRename: triggered");
 
 // --- Shortcuts ---

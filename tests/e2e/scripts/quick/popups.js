@@ -15,21 +15,21 @@ expectEvent("popupsPopup: closed");
 
 buttonClick("Popup_button");
 clickOutside("obj_popupsPopup");
-verify("obj_popupsPopup", "visible", "false");
+verify("obj_popupsPopup", "visible", false);
 expectEvent("popupsPopup: closed");
 
 // A click past a popup that is not modal reaches the button under it too
 buttonClick("Popup_button");
 buttonClick("Dialog");
-verify("obj_popupsPopup", "visible", "false");
-verify("obj_popupsDialog", "visible", "true");
+verify("obj_popupsPopup", "visible", false);
+verify("obj_popupsDialog", "visible", true);
 buttonClick("Dialog_cancel");
 expectEvent("popupsDialog: rejected");
 
 // --- Modal popup without dimming ---
 buttonClick("Modal_popup_without_dimming");
 clickOutside("obj_popupsUndimmedPopup");
-verify("obj_popupsUndimmedPopup", "visible", "false");
+verify("obj_popupsUndimmedPopup", "visible", false);
 expectEvent("popupsUndimmedPopup: closed");
 
 // --- Dialog ---
@@ -40,12 +40,12 @@ expectEvent("popupsDialog: accepted name = Yana");
 
 buttonClick("Dialog");
 keyEvent("obj_popupsDialogName", "Esc");
-verify("obj_popupsDialog", "visible", "false");
+verify("obj_popupsDialog", "visible", false);
 expectEvent("popupsDialog: rejected");
 
 buttonClick("Dialog");
 clickOutside("obj_popupsDialog");
-verify("obj_popupsDialog", "visible", "false");
+verify("obj_popupsDialog", "visible", false);
 expectEvent("popupsDialog: rejected");
 
 // --- Drawer ---
@@ -53,11 +53,11 @@ buttonClick("Drawer");
 buttonClick("In_the_drawer");
 expectEvent("popupsDrawerButton: clicked");
 clickOutside("obj_popupsDrawer");
-verify("obj_popupsDrawer", "visible", "false");
+verify("obj_popupsDrawer", "visible", false);
 
 buttonClick("Drawer");
 keyEvent("In_the_drawer", "Esc");
-verify("obj_popupsDrawer", "visible", "false");
+verify("obj_popupsDrawer", "visible", false);
 
 // --- Second window ---
 buttonClick("Second_window");

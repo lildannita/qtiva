@@ -47,6 +47,7 @@ inline constexpr char kErrorMissingProperty[] = "error_missing_property";
 inline constexpr char kErrorDiagnostic[] = "error_diagnostic";
 inline constexpr char kErrorActual[] = "error_actual";
 inline constexpr char kErrorExpected[] = "error_expected";
+inline constexpr char kErrorActualType[] = "error_actual_type";
 } // namespace qtiva::ipc::playback::key
 
 namespace qtiva::ipc::playback::msg {
@@ -230,6 +231,8 @@ enum class Error : int {
     InternalError = 9,
     UnsupportedEnum = 10,
     VerificationFailed = 11,
+    UnsupportedValue = 12,
+    InvalidExpectedValue = 13,
 };
 
 inline int errorToWire(Error e) noexcept
@@ -239,7 +242,7 @@ inline int errorToWire(Error e) noexcept
 
 inline Error wireToError(int v) noexcept
 {
-    if (v >= static_cast<int>(Error::None) && v <= static_cast<int>(Error::VerificationFailed)) {
+    if (v >= static_cast<int>(Error::None) && v <= static_cast<int>(Error::InvalidExpectedValue)) {
         return static_cast<Error>(v);
     }
     Q_UNREACHABLE();

@@ -10,7 +10,7 @@
 
 #include "common/ipc_playback_protocol.hpp"
 #include "playback/GuiBridge.hpp"
-#include "utils/property_serializer.hpp"
+#include "utils/property_value.hpp"
 
 namespace {
 bool resolveMetaProperty(const QObject *target, const QString &propertyName,
@@ -34,15 +34,6 @@ bool resolveMetaProperty(const QObject *target, const QString &propertyName,
         return false;
     }
     outProperty = metaObject->property(idx);
-    // TODO: do we need to treat not readable property as error?
-    // if (!outProperty.isReadable()) {
-    //     if (outcome != nullptr) {
-    //         outcome->errorCode = pb::Error::PropertyNotFound;
-    //         outcome->missingProperty = propertyName;
-    //         outcome->diagnostic = QStringLiteral("property exists but is not readable");
-    //     }
-    //     return false;
-    // }
     return true;
 }
 } // namespace
@@ -75,18 +66,22 @@ ActionOutcome GetPropertyHandler::perform(const ActionContext &ctx) noexcept
         const auto *metaObject = target->metaObject();
         const auto idx = metaObject->indexOfProperty(propertyName.toUtf8().constData());
         if (idx < 0) {
-            outcome.result = QJsonValue(QJsonValue::Null);
+            // No result: undefined in the script
             return;
         }
-        const auto mp = metaObject->property(idx);
-        // TODO: do we need to treat not readable property as error?
-        // if (!mp.isReadable()) {
-        //     outcome.errorCode = pb::Error::PropertyNotFound;
-        //     outcome.missingProperty = propertyName;
-        //     outcome.diagnostic = QStringLiteral("property exists but is not readable");
-        //     return;
-        // }
-        outcome.result = utils::serializeProperty(target, mp);
+        QString error;
+        const auto read = utils::readProperty(target, metaObject->property(idx), error);
+        if (read.has_value()) {
+            const auto value = utils::toScriptValue(*read, utils::EnumForm::Number);
+            if (value.ok()) {
+                outcome.result = value.value;
+                return;
+            }
+            error = value.error;
+        }
+        outcome.errorCode = qtiva::ipc::playback::Error::UnsupportedValue;
+        outcome.missingProperty = propertyName;
+        outcome.diagnostic = error;
     });
     return outcome;
 }
@@ -137,24 +132,57 @@ bool VerifyHandler::isReady(const ActionContext &ctx, ActionOutcome *outcome) co
 
     const auto propertyName
         = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kProperty)).toString();
-    const auto expected
-        = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kExpected)).toString();
+    const auto expected = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kExpected));
+    if (expected.isUndefined()) {
+        if (outcome != nullptr) {
+            outcome->errorCode = qtiva::ipc::playback::Error::InvalidRequest;
+            outcome->diagnostic = QStringLiteral("expected value is missing");
+        }
+        return false;
+    }
 
     QMetaProperty mp;
     if (!resolveMetaProperty(target, propertyName, mp, outcome)) {
         return false;
     }
 
-    const auto actual = utils::serializeProperty(target, mp);
-    if (actual == expected) {
-        // Match -> ready
+    QString error;
+    const auto read = utils::readProperty(target, mp, error);
+    if (!read.has_value()) {
+        if (outcome != nullptr) {
+            outcome->errorCode = qtiva::ipc::playback::Error::UnsupportedValue;
+            outcome->missingProperty = propertyName;
+            outcome->diagnostic = error;
+        }
+        return false;
+    }
+    const auto &actual = *read;
+    const auto match = utils::matchValue(actual, expected);
+    switch (match.kind) {
+    case utils::MatchKind::Match:
         return true;
+    case utils::MatchKind::Unsupported:
+    case utils::MatchKind::InvalidExpected:
+        if (outcome != nullptr) {
+            outcome->errorCode = match.kind == utils::MatchKind::Unsupported
+                                     ? qtiva::ipc::playback::Error::UnsupportedValue
+                                     : qtiva::ipc::playback::Error::InvalidExpectedValue;
+            outcome->missingProperty = propertyName;
+            outcome->diagnostic = match.diagnostic;
+        }
+        return false;
+    case utils::MatchKind::Mismatch:
+        break;
     }
 
     // Mismatch is a SOFT outcome: errorCode stays None so the dispatcher
-    // sees Readiness::NotReady (not HardError) and keeps polling.
+    // sees Readiness::NotReady (not HardError) and keeps polling. A value
+    // of another type too: a QML var may change its type.
     if (outcome != nullptr) {
-        outcome->actualValue = actual;
+        outcome->mismatch = true;
+        // A value with no JS form (NaN) stays undefined
+        outcome->actualValue = utils::toScriptValue(actual, utils::EnumForm::Number).value;
+        outcome->actualType = utils::valueTypeName(actual);
         outcome->expectedValue = expected;
         outcome->missingProperty = propertyName;
     }

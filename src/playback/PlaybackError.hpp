@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QJsonValue>
 #include <QString>
 
 #include "common/ipc_playback_protocol.hpp"
@@ -23,8 +24,9 @@ struct ErrorDetails {
     // The agent's reason in plain English, appended to the message
     QString diagnostic;
     // For Error::VerificationFailed
-    QString actualValue;
-    QString expectedValue;
+    QJsonValue actualValue{ QJsonValue::Undefined };
+    QString actualType;
+    QJsonValue expectedValue{ QJsonValue::Undefined };
 };
 
 /// Builds a localised, user-visible message for a non-zero playback error.

@@ -22,7 +22,7 @@ setValue("obj_QScrollBar", 534);
 expectEvent("mouseScroll: scrolled to 534");
 setValue("obj_QScrollBar", 368);
 expectEvent("mouseScroll: scrolled to 368");
-const pageStep = Number(getProperty("obj_QScrollBar", "pageStep"));
+const pageStep = getProperty("obj_QScrollBar", "pageStep");
 changeValue("obj_QScrollBar", ChangeType.PageStepAdd);
 expectEvent("mouseScroll: scrolled to " + (368 + pageStep));
 changeValue("obj_QScrollBar", ChangeType.PageStepAdd);

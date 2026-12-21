@@ -24,9 +24,9 @@ expectEvent("mouseCanvas: wheel -120");
 
 // --- Flickable ---
 setValue("obj_mouseFlickableScrollBar", 0.5);
-verify("obj_mouseFlickableScrollBar", "position", "0.5");
+verify("obj_mouseFlickableScrollBar", "position", 0.5);
 expectEvent("mouseFlickable: scrolled to "
-            + Math.round(Number(getProperty("obj_mouseFlickable", "contentY"))));
+            + Math.round(getProperty("obj_mouseFlickable", "contentY")));
 setValue("obj_mouseFlickableScrollBar", 0);
 expectEvent("mouseFlickable: scrolled to 0");
 

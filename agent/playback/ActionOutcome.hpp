@@ -15,13 +15,13 @@ struct ActionOutcome {
     QString missingProperty;
     QString diagnostic;
 
-    // Set together with errorCode == VerificationFailed - carries the
-    // last observed property value and the user-supplied expected value
-    // so the daemon can build a precise localised message
-    QString actualValue;
-    QString expectedValue;
+    bool mismatch = false;
+    QJsonValue actualValue{ QJsonValue::Undefined };
+    QString actualType;
+    QJsonValue expectedValue{ QJsonValue::Undefined };
 
-    QJsonValue result;
+    // Undefined: the command gives no result. A JSON null is a result.
+    QJsonValue result{ QJsonValue::Undefined };
 
     // A gesture refused before it acted: its point is not in sight, see dispatchInSight()
     bool outOfSight = false;

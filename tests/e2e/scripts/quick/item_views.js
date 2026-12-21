@@ -27,7 +27,7 @@ expectEvent("viewsGrid: clicked Item 26");
 delegateClick("obj_viewsPath", 2);
 expectEvent("viewsPath: clicked Cherry");
 selectViewItem("obj_viewsPath", 3);
-verify("obj_viewsPath", "currentIndex", "3");
+verify("obj_viewsPath", "currentIndex", 3);
 delegateClick("obj_viewsPath", 7);
 expectEvent("viewsPath: clicked Peach");
 delegateDblClick("obj_viewsPath", 5);

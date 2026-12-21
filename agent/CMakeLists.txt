@@ -134,8 +134,10 @@ set(agent_HEADERS
     common/ipc_protocol.hpp
     common/ipc_playback_protocol.hpp
     common/change_type.hpp
+    utils/meta_enum.hpp
     utils/object_path.hpp
     utils/property_serializer.hpp
+    utils/property_value.hpp
     utils/qt_compat.hpp
     utils/quick_popups.hpp
     utils/table_view_cells.hpp
@@ -175,8 +177,10 @@ set(agent_HEADERS
     playback/gestures/scroll_gesture.hpp
 )
 set(agent_SOURCES
+    utils/meta_enum.cpp
     utils/object_path.cpp
     utils/property_serializer.cpp
+    utils/property_value.cpp
     utils/quick_popups.cpp
     utils/table_view_cells.cpp
     probe/AgentInitializer.cpp

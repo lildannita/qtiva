@@ -387,6 +387,64 @@ namespace {
         }
         return error;
     }
+
+    // The expected value of verify() as JSON: null, a bool, a finite number,
+    // a string, or arrays and plain objects of them
+    std::optional<QJsonValue> unwrapExpectedValue(const QJSValue &raw, int depth = 0) noexcept
+    {
+        // Deep enough for any real value, and a cycle in it ends here
+        constexpr int kMaxExpectedDepth = 64;
+        if (depth > kMaxExpectedDepth) {
+            return std::nullopt;
+        }
+        if (raw.isNull()) {
+            return QJsonValue(QJsonValue::Null);
+        }
+        if (raw.isBool()) {
+            return QJsonValue(raw.toBool());
+        }
+        if (raw.isNumber()) {
+            const auto number = raw.toNumber();
+            if (!std::isfinite(number)) {
+                return std::nullopt;
+            }
+            return QJsonValue(number);
+        }
+        if (raw.isString()) {
+            return QJsonValue(raw.toString());
+        }
+        if (raw.isArray()) {
+            const auto length = raw.property(QStringLiteral("length")).toUInt();
+            QJsonArray array;
+            for (quint32 i = 0; i < length; ++i) {
+                const auto element = unwrapExpectedValue(raw.property(i), depth + 1);
+                if (!element.has_value()) {
+                    return std::nullopt;
+                }
+                array.append(*element);
+            }
+            return QJsonValue(array);
+        }
+        const bool plainObject = raw.isObject() && !raw.isCallable() && !raw.isDate()
+                                 && !raw.isRegExp() && !raw.isQObject() && !raw.isQMetaObject()
+                                 && !raw.hasProperty(QLatin1String(kTargetRefMark))
+                                 && !raw.hasProperty(QLatin1String(kAppHandleMark));
+        if (!plainObject) {
+            // undefined, a function, a Date, a target reference
+            return std::nullopt;
+        }
+        QJsonObject object;
+        QJSValueIterator it(raw);
+        while (it.hasNext()) {
+            it.next();
+            const auto field = unwrapExpectedValue(it.value(), depth + 1);
+            if (!field.has_value()) {
+                return std::nullopt;
+            }
+            object.insert(it.name(), *field);
+        }
+        return QJsonValue(object);
+    }
 } // namespace
 
 // ============================================================================
@@ -926,12 +984,11 @@ QJSValue JsBridge::getProperty(const QJSValue &target, const QJSValue &property)
     };
     static const ResultMapper mapResult
         = [](const QJsonValue &reply, QJSEngine &engine) -> QJSValue {
-        Q_UNUSED(engine);
-        if (reply.isNull() || reply.isUndefined()) {
+        // No result: the object has no such property
+        if (reply.isUndefined()) {
             return QJSValue(QJSValue::UndefinedValue);
         }
-        Q_ASSERT(reply.isString());
-        return QJSValue(reply.toString());
+        return engine.toScriptValue(reply);
     };
     return ActionRunner::run(runner_, spec, target, { property }, QJSValue(), buildParams,
                              mapResult);
@@ -984,13 +1041,14 @@ void JsBridge::verify(const QJSValue &target, const QJSValue &property, const QJ
         if (propRes.second.has_value()) {
             return propRes.second;
         }
-        // Expected value is required but may be empty
-        auto expected = unwrapString(args.at(1), /*nonEmpty=*/false);
-        if (expected.second.has_value()) {
-            return expected.second;
+        const auto expected = unwrapExpectedValue(args.at(1));
+        if (!expected.has_value()) {
+            return QCoreApplication::translate(
+                "JsBridge", "verify() expects null, a bool, a finite number, a string, or an "
+                            "array or a plain object of them");
         }
         out.insert(QLatin1String(ipc::playback::key::kProperty), propRes.first);
-        out.insert(QLatin1String(ipc::playback::key::kExpected), expected.first);
+        out.insert(QLatin1String(ipc::playback::key::kExpected), *expected);
         return std::nullopt;
     };
     ActionRunner::run(runner_, spec, target, { property, expected }, timeout, buildParams, {});

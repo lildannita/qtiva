@@ -1,4 +1,5 @@
 #include "property_serializer.hpp"
+#include "meta_enum.hpp"
 
 #include <QObject>
 #include <QMetaObject>
@@ -95,21 +96,8 @@ static const char kMarkerEmpty[] = "<empty>";
 static const char kMarkerNull[] = "<null>";
 static const char kMarkerUnknown[] = "<unknown>";
 
-const QMetaObject *metaObjectForTypeName(const QByteArray &typeName)
-{
-    if (typeName.isEmpty()) {
-        return nullptr;
-    }
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    return QMetaType::fromName(typeName).metaObject();
-#else
-    const int id = QMetaType::type(typeName.constData());
-    if (id == QMetaType::UnknownType) {
-        return nullptr;
-    }
-    return QMetaType::metaObjectForType(id);
-#endif
-}
+using qtiva::agent::utils::findMetaEnum;
+using qtiva::agent::utils::isVariantEnum;
 
 QString objectToString(const QObject *obj)
 {
@@ -168,66 +156,6 @@ template <typename V> QString vectorToString(const V &vector, int dimension)
         parts.push_back(QString::number(vector[i]));
     }
     return QLatin1Char('[') + parts.join(QStringLiteral(", ")) + QLatin1Char(']');
-}
-
-bool isVariantEnum(const QVariant &value)
-{
-    if (!value.isValid()) {
-        return false;
-    }
-    const QMetaType mt(value.userType());
-    if (!mt.isValid()) {
-        return false;
-    }
-    const auto flags = mt.flags();
-    if (flags & QMetaType::IsEnumeration) {
-        return true;
-    }
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    if (flags & QMetaType::IsUnsignedEnumeration) {
-        return true;
-    }
-#endif
-    return false;
-}
-
-std::optional<QMetaEnum> findMetaEnum(const QVariant &value,
-                                      const char *canonicalTypeName = nullptr)
-{
-    QByteArray typeName(canonicalTypeName ? canonicalTypeName : value.typeName());
-    if (typeName.isEmpty()) {
-        return std::nullopt;
-    }
-
-    QByteArray enumName = typeName;
-    const auto sep = enumName.lastIndexOf("::");
-    if (sep >= 0) {
-        enumName = enumName.mid(sep + 2);
-    }
-
-    if (const auto *mo = metaObjectForTypeName(typeName)) {
-        const auto idx = mo->indexOfEnumerator(enumName.constData());
-        if (idx >= 0) {
-            return mo->enumerator(idx);
-        }
-    }
-
-    {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        const QMetaObject *mo = &Qt::staticMetaObject;
-#else
-        struct QtMetaObjectAccessor : public QObject {
-            using QObject::staticQtMetaObject;
-        };
-        const auto *mo = &QtMetaObjectAccessor::staticQtMetaObject;
-#endif
-        const auto idx = mo->indexOfEnumerator(enumName.constData());
-        if (idx >= 0) {
-            return mo->enumerator(idx);
-        }
-    }
-
-    return std::nullopt;
 }
 
 QString formatEnum(const QMetaEnum &me, const QVariant &value)

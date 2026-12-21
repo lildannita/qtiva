@@ -372,8 +372,7 @@ PlaybackDispatcher::AttemptKind PlaybackDispatcher::tryProcess(PendingRequest &r
         // last observed property value so the timeout result can carry
         // accurate actual / expected fields, the delegate handlers to tell
         // which cell never showed up.
-        if (!hardOutcome.ok() || !hardOutcome.actualValue.isEmpty()
-            || !hardOutcome.expectedValue.isEmpty() || !hardOutcome.diagnostic.isEmpty()) {
+        if (!hardOutcome.ok() || hardOutcome.mismatch || !hardOutcome.diagnostic.isEmpty()) {
             request.lastSoftOutcome = hardOutcome;
         }
         return AttemptKind::KeepWaiting;
@@ -494,10 +493,14 @@ QJsonObject PlaybackDispatcher::buildResult(const PendingRequest &request,
         putIfSet(result, key::kErrorObjectClass, outcome.objectClass);
         putIfSet(result, key::kErrorMissingProperty, outcome.missingProperty);
         putIfSet(result, key::kErrorDiagnostic, outcome.diagnostic);
-        putIfSet(result, key::kErrorActual, outcome.actualValue);
-        putIfSet(result, key::kErrorExpected, outcome.expectedValue);
+        if (outcome.mismatch) {
+            // An undefined actual value is left out
+            result.insert(QLatin1String(key::kErrorActual), outcome.actualValue);
+            putIfSet(result, key::kErrorActualType, outcome.actualType);
+            result.insert(QLatin1String(key::kErrorExpected), outcome.expectedValue);
+        }
     }
-    if (!outcome.result.isNull() && !outcome.result.isUndefined()) {
+    if (!outcome.result.isUndefined()) {
         result.insert(QLatin1String(key::kResult), outcome.result);
     }
     return result;
@@ -512,9 +515,11 @@ QJsonObject PlaybackDispatcher::buildTimeoutResult(const PendingRequest &request
     // because the AUT was unavailable - it failed because the value never
     // matched. Surface VerificationFailed with the last observed values.
     const auto &soft = request.lastSoftOutcome;
-    if (!soft.actualValue.isEmpty() || !soft.expectedValue.isEmpty()) {
+    if (soft.mismatch) {
         outcome.errorCode = qtiva::ipc::playback::Error::VerificationFailed;
+        outcome.mismatch = true;
         outcome.actualValue = soft.actualValue;
+        outcome.actualType = soft.actualType;
         outcome.expectedValue = soft.expectedValue;
         outcome.missingProperty = soft.missingProperty;
         return buildResult(request, outcome);
