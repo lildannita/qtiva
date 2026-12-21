@@ -59,6 +59,8 @@ private:
         bool active = true;
     };
 
+    enum class AppState { Running, Closed, Failed };
+
     struct ResolvedTarget {
         quint64 handleId = 0;
         QString instanceId;
@@ -115,6 +117,8 @@ private:
                                               int timeoutMs) noexcept;
     JsOptError closeImpl(quint64 handleId) noexcept;
     JsOptError useImpl(quint64 handleId) noexcept;
+    JsOptError waitForCloseImpl(quint64 handleId, int timeoutMs) noexcept;
+    AppState appStateOf(const QString &instanceId) const noexcept;
 
     using ResolveRes = std::pair<ResolvedTarget, JsOptError>;
     using ReplayRes = std::pair<PlaybackReply, JsOptError>;

@@ -584,6 +584,66 @@ void JsBridge::close(const QJSValue &handle) noexcept
     runner_.handleStep(step);
 }
 
+QJSValue JsBridge::appState(const QJSValue &handle) noexcept
+{
+    auto [id, error] = unwrapHandleId(handle, true);
+    if (!error.has_value() && !runner_.handles_.contains(id)) {
+        error = QCoreApplication::translate("JsBridge", "Invalid application handle");
+    }
+
+    ScriptRunner::StepReport step;
+    step.apiName = QStringLiteral("appState");
+    std::optional<ScriptRunner::AppState> state;
+    if (!error.has_value()) {
+        // Between commands the daemon handles no events: let it see an exit that has
+        // already happened
+        QCoreApplication::processEvents();
+        const auto handleState = runner_.handles_.value(id);
+        step.appId = handleState.appId;
+        state = runner_.appStateOf(handleState.instanceId);
+    }
+    step.success = !error.has_value();
+    step.error = std::move(error);
+    runner_.handleStep(step);
+
+    if (!state.has_value()) {
+        return QJSValue(QJSValue::UndefinedValue);
+    }
+    return QJSValue(static_cast<int>(*state));
+}
+
+void JsBridge::waitForClose(const QJSValue &handle, const QJSValue &timeout) noexcept
+{
+    QElapsedTimer timer;
+    timer.start();
+
+    auto [id, error] = unwrapHandleId(handle, true);
+    auto timeoutMs = runner_.defaultTimeoutMs_;
+    if (!error.has_value() && argPassed(timeout)) {
+        if (timeout.isNumber()) {
+            auto unwrapRes = unwrapJsTimeout(timeout);
+            timeoutMs = unwrapRes.first;
+            error = std::move(unwrapRes.second);
+        }
+        else {
+            error = getApiUsageError();
+        }
+    }
+    if (!error.has_value()) {
+        error = runner_.waitForCloseImpl(id, timeoutMs);
+    }
+
+    ScriptRunner::StepReport step;
+    step.success = !error.has_value();
+    step.elapsedMs = timer.elapsed();
+    step.apiName = QStringLiteral("waitForClose");
+    if (runner_.handles_.contains(id)) {
+        step.appId = runner_.handles_.value(id).appId;
+    }
+    step.error = std::move(error);
+    runner_.handleStep(step);
+}
+
 // ============================================================================
 // Test API
 // ============================================================================

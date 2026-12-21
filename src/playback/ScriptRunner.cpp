@@ -137,10 +137,18 @@ void ScriptRunner::registerApi() noexcept
     checkState.setProperty(QStringLiteral("Checked"), int(Qt::Checked));
     engine_.globalObject().setProperty(QStringLiteral("CheckState"), checkState);
 
+    auto appState = engine_.newObject();
+    appState.setProperty(QStringLiteral("Running"), int(AppState::Running));
+    appState.setProperty(QStringLiteral("Closed"), int(AppState::Closed));
+    appState.setProperty(QStringLiteral("Failed"), int(AppState::Failed));
+    engine_.globalObject().setProperty(QStringLiteral("AppState"), appState);
+
     const char *prelude = R"(
         var launch = function(){ return __qtiva.launch.apply(__qtiva, arguments); };
         var use = function(){ return __qtiva.use.apply(__qtiva, arguments); };
         var close = function(){ return __qtiva.close.apply(__qtiva, arguments); };
+        var appState = function(){ return __qtiva.appState.apply(__qtiva, arguments); };
+        var waitForClose = function(){ return __qtiva.waitForClose.apply(__qtiva, arguments); };
 
         var waitFor = function(){ return __qtiva.waitFor.apply(__qtiva, arguments); };
         var waitForCreation = function(){ return __qtiva.waitForCreation.apply(__qtiva, arguments); };
@@ -476,6 +484,70 @@ JsOptError ScriptRunner::useImpl(quint64 handleId) noexcept
 
     currentHandle_ = handleId;
     return std::nullopt;
+}
+
+JsOptError ScriptRunner::waitForCloseImpl(quint64 handleId, int timeoutMs) noexcept
+{
+    if (!handles_.contains(handleId)) {
+        return QCoreApplication::translate("ScriptRunner", "Invalid app handle");
+    }
+
+    auto &state = handles_[handleId];
+    if (appStateOf(state.instanceId) == AppState::Running) {
+        QEventLoop loop;
+        QTimer timer;
+        timer.setSingleShot(true);
+        const auto ended = [&loop, &state](const QString &id) {
+            if (id == state.instanceId) {
+                loop.quit();
+            }
+        };
+        QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+        QObject::connect(&appManager_, &app::AppManager::appClosed, &loop, ended);
+        QObject::connect(&appManager_, &app::AppManager::appCriticalError, &loop,
+                         [&ended](const QString &id, const QString &) { ended(id); });
+        timer.start(timeoutMs);
+        loop.exec();
+    }
+
+    const auto appState = appStateOf(state.instanceId);
+    if (appState == AppState::Running) {
+        return QCoreApplication::translate("ScriptRunner",
+                                           "Application is still running after %1 ms")
+            .arg(timeoutMs);
+    }
+    const auto term = appManager_.terminalState(state.instanceId);
+    // The daemon closes the other apps when one fails. A handle that is still active was not
+    // closed by the script
+    const auto closedByFailure
+        = state.active && term->closeRequested && appManager_.isShuttingDown();
+    state.active = false;
+    if (currentHandle_ == handleId) {
+        currentHandle_ = 0;
+    }
+    if (appState == AppState::Closed) {
+        if (closedByFailure) {
+            return QCoreApplication::translate(
+                "ScriptRunner", "Application was closed because another application failed");
+        }
+        return std::nullopt;
+    }
+    return term->error.isEmpty() ? QCoreApplication::translate(
+                                       "ScriptRunner", "Application terminated unsuccessfully")
+                                 : term->error;
+}
+
+ScriptRunner::AppState ScriptRunner::appStateOf(const QString &instanceId) const noexcept
+{
+    // The terminal state comes first: after a critical error the instance may still be
+    // shutting down
+    const auto term = appManager_.terminalState(instanceId);
+    if (!term.has_value()) {
+        Q_ASSERT_X(appManager_.instance(instanceId) != nullptr, "ScriptRunner::appStateOf",
+                   "a launched app is gone without a terminal state");
+        return AppState::Running;
+    }
+    return term->closedSuccessfully ? AppState::Closed : AppState::Failed;
 }
 
 ScriptRunner::ResolveRes ScriptRunner::resolveCurrentTarget(const QString &mappingId) noexcept

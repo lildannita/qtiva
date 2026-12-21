@@ -52,6 +52,8 @@ bool AppManager::launchApp(const QString &appId, const QString &profileKey,
     auto *instance = new AppInstance(instanceId, std::move(launchInfo), this);
     wireInstance(instanceId, instance);
     instances_.insert(instanceId, instance);
+    // The record panel offers the ID of a closed app again
+    terminalStates_.remove(instanceId);
 
     qCInfo(lcAppMgr) << "Launching" << appId << "profile" << profileKey << "as" << instanceId;
     emit appLaunchStarted(instanceId);
@@ -65,6 +67,7 @@ void AppManager::closeApp(const QString &instanceId) noexcept
     if (!instance) {
         return;
     }
+    closeRequested_.insert(instanceId);
     instance->close();
 }
 
@@ -86,6 +89,9 @@ void AppManager::forceCloseAll() noexcept
     // Collect values first - forceClose() emits closed() synchronously,
     // which triggers removeInstance() and mutates instances_.
     const auto snapshot = instances_.values();
+    for (const auto &id : instances_.keys()) {
+        closeRequested_.insert(id);
+    }
     for (auto *instance : snapshot) {
         instance->forceClose();
     }
@@ -324,8 +330,9 @@ AppManager::terminalState(const QString &instanceId) const noexcept
 void AppManager::updateTerminalState(const QString &instanceId, bool isOk,
                                      const QString &error) noexcept
 {
+    const auto closeRequested = closeRequested_.erase(instanceId) > 0;
     if (!terminalStates_.contains(instanceId)) {
-        terminalStates_.insert(instanceId, TerminalState{ isOk, error });
+        terminalStates_.insert(instanceId, TerminalState{ isOk, closeRequested, error });
     }
 }
 } // namespace qtiva::app

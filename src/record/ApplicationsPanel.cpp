@@ -519,8 +519,13 @@ void ApplicationsPanel::onAppClosed(const QString &instanceId) noexcept
     closingInstances_.remove(instanceId);
     pendingLaunches_.remove(instanceId);
 
-    // Record the close event
-    recordData_.addEvent(core::EventType::Close, instanceId, QString(), QString());
+    // An app that closed on its own is waited for in the script, not closed
+    const auto term = appManager_.terminalState(instanceId);
+    Q_ASSERT_X(term.has_value(), "ApplicationsPanel::onAppClosed",
+               "a closed app has no terminal state");
+    const auto closedByApp = term.has_value() && !term->closeRequested;
+    recordData_.addEvent(closedByApp ? core::EventType::ClosedByApp : core::EventType::Close,
+                         instanceId, QString(), QString());
 
     // Remove the row
     auto *row = runningRows_.value(instanceId, nullptr);

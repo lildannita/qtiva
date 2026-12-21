@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QTimer>
 #include <optional>
+#include <unordered_set>
 
 #include "cpp/Session.hpp"
 
@@ -20,6 +21,8 @@ public:
     /// Terminal cache info for Playback mode
     struct TerminalState {
         bool closedSuccessfully = false;
+        // False when the app ended on its own
+        bool closeRequested = false;
         QString error;
     };
 
@@ -97,6 +100,7 @@ private:
     core::Session &session_;
     QMap<QString, AppInstance *> instances_;
     QHash<QString, TerminalState> terminalStates_;
+    std::unordered_set<QString> closeRequested_;
     bool logAppOutput_ = false;
 
     bool shuttingDown_ = false;

@@ -6,6 +6,8 @@ pub enum EventType {
     Launch,
     #[strum(serialize = "close")]
     Close,
+    #[strum(serialize = "closed_by_app")]
+    ClosedByApp,
 }
 
 #[derive(Debug)]

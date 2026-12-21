@@ -306,6 +306,7 @@ enum ScriptItem {
     },
     Close {
         js_var: String,
+        by_app: bool,
     },
     Use {
         js_var: String,
@@ -401,7 +402,7 @@ fn render_script_with_mappings(
                         profile_key,
                     });
                 }
-                EventType::Close => {
+                EventType::Close | EventType::ClosedByApp => {
                     let live = live_instances.remove(&event.instance_id).ok_or_else(|| {
                         RecordError::MissingLiveInstance {
                             instance_id: event.instance_id.clone(),
@@ -412,6 +413,7 @@ fn render_script_with_mappings(
                     }
                     items.push(ScriptItem::Close {
                         js_var: live.js_var,
+                        by_app: event.event_type == EventType::ClosedByApp,
                     });
                 }
             },
@@ -994,8 +996,9 @@ fn render_item_into(item: &ScriptItem, indent_width: u32, output: &mut String) {
                 quoted_str(app_id)
             )),
         },
-        ScriptItem::Close { js_var } => {
-            output.push_str(&format!("close({});\n", js_var));
+        ScriptItem::Close { js_var, by_app } => {
+            let function = if *by_app { "waitForClose" } else { "close" };
+            output.push_str(&format!("{}({});\n", function, js_var));
         }
         ScriptItem::Use { js_var } => {
             output.push_str(&format!("use({});\n", js_var));
@@ -1510,6 +1513,20 @@ mod tests {
             "let main = launch(\"app\", \"linux\");\n\nuse(main);\nbuttonClick(\"Login\");\n"
         ));
         assert_eq!(mappings["app"][0].id(), "Login");
+    }
+
+    #[test]
+    fn app_closed_on_its_own_is_waited_for() {
+        let mut data = RecordData::new();
+        data.add_event(EventType::Launch, "main", "app", "linux");
+        data.add_event(EventType::Launch, "second", "app", "linux");
+        data.add_event(EventType::ClosedByApp, "main", "", "");
+        data.add_event(EventType::Close, "second", "", "");
+        let dir = tempdir().unwrap();
+        let (text, _) =
+            render_script_with_mappings(&data, &make_options(dir.path().to_path_buf(), false))
+                .unwrap();
+        assert!(text.contains("waitForClose(main);\nclose(second);\n"));
     }
 
     #[test]

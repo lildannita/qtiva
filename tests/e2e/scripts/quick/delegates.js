@@ -335,5 +335,21 @@ expectEvent("cellsGrid: clicked Cell 3");
 // A row of the array that came back gets a new key, not the key of the old ref
 expectSameKey(findDelegate("obj_cellsGrid", { cellName: "Cell 33" }), cell33, false);
 
+// --- appState() and waitForClose() ---
+assert(appState(quick_app) === AppState.Running);
+expectError(function() {
+    waitForClose(quick_app, 0.5);
+}, "Application is still running after 500 ms");
+expectError(function() {
+    appState({});
+}, "Invalid application handle");
+expectError(function() {
+    waitForClose(quick_app, "1");
+}, "Incorrect API usage");
+// The app closes on its own when its last window closes
 closeWindow("obj_mainWindow");
+waitForClose(quick_app);
+assert(appState(quick_app) === AppState.Closed);
+// close() of an app that has closed on its own passes
 close(quick_app);
+assert(appState(quick_app) === AppState.Closed);
