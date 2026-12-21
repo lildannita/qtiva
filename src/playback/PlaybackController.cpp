@@ -17,6 +17,20 @@ struct Summary {
     std::vector<qtiva::playback::ScriptRunner::ScriptReport> reports;
 };
 
+// Empty when the error has no line in the script
+QString buildErrorLocation(const qtiva::playback::ScriptRunner::ScriptReport &r) noexcept
+{
+    if (r.errorLine == 0) {
+        return {};
+    }
+    if (r.callerLine == 0) {
+        return QCoreApplication::translate("PlaybackController", "line %1").arg(r.errorLine);
+    }
+    return QCoreApplication::translate("PlaybackController", "line %1, called from line %2")
+        .arg(r.errorLine)
+        .arg(r.callerLine);
+}
+
 // Build the one-line "head" of a failed step for the session report.
 // Each combination of present/absent (mapping, app) becomes its own
 // translation string so translators control word order independently
@@ -34,19 +48,21 @@ buildFailedStepHead(const qtiva::playback::ScriptRunner::ScriptReport &r) noexce
     const bool hasMapping = step.mappingId.has_value() && !step.mappingId->isEmpty();
     const bool hasApp = step.appId.has_value() && !step.appId->isEmpty();
 
+    auto head = step.apiName;
     if (hasMapping && hasApp) {
-        return QCoreApplication::translate("PlaybackController", "%1 @ %2 (%3)")
-            .arg(step.apiName, *step.mappingId, *step.appId);
+        head = QCoreApplication::translate("PlaybackController", "%1 @ %2 (%3)")
+                   .arg(step.apiName, *step.mappingId, *step.appId);
     }
-    if (hasMapping) {
-        return QCoreApplication::translate("PlaybackController", "%1 @ %2")
-            .arg(step.apiName, *step.mappingId);
+    else if (hasMapping) {
+        head = QCoreApplication::translate("PlaybackController", "%1 @ %2")
+                   .arg(step.apiName, *step.mappingId);
     }
-    if (hasApp) {
-        return QCoreApplication::translate("PlaybackController", "%1 (%2)")
-            .arg(step.apiName, *step.appId);
+    else if (hasApp) {
+        head = QCoreApplication::translate("PlaybackController", "%1 (%2)")
+                   .arg(step.apiName, *step.appId);
     }
-    return step.apiName;
+    const auto location = buildErrorLocation(r);
+    return location.isEmpty() ? head : head + QStringLiteral(", ") + location;
 }
 
 std::optional<QString>
@@ -59,12 +75,8 @@ buildFailedDetail(const qtiva::playback::ScriptRunner::ScriptReport &r) noexcept
         return std::nullopt;
     }
 
-    auto detail = *r.error;
-    const QString unwanted = QStringLiteral("file://") + r.scriptPath + QLatin1Char(':');
-    if (detail.startsWith(unwanted)) {
-        detail = detail.mid(unwanted.length());
-    }
-    return detail;
+    const auto location = buildErrorLocation(r);
+    return location.isEmpty() ? *r.error : location + QStringLiteral(": ") + *r.error;
 }
 } // namespace
 

@@ -35,6 +35,8 @@ public:
         quint64 passedSteps = 0;
         quint64 totalSteps = 0;
         JsOptError error;
+        int errorLine = 0;
+        int callerLine = 0;
         std::optional<StepReport> failedStep;
     };
 

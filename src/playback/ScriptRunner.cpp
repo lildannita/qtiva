@@ -5,6 +5,7 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QTimer>
+#include <QUrl>
 
 #include <limits>
 
@@ -61,10 +62,31 @@ bool ScriptRunner::runScript(const QString &path) noexcept
     report_.elapsedMs = timer.elapsed();
     if (result.isError()) {
         report_.success = false;
-        report_.error = QStringLiteral("%1:%2: %3")
-                            .arg(result.property(QStringLiteral("fileName")).toString())
-                            .arg(result.property(QStringLiteral("lineNumber")).toInt())
-                            .arg(result.toString());
+        report_.error = result.toString();
+        // A frame a line, "<function>@<url>:<line>", the innermost first. The lineNumber of the
+        // error is of no use: for a qtiva command it is a line of the prelude
+        const auto frames
+            = result.property(QStringLiteral("stack")).toString().split(QLatin1Char('\n'));
+        const QString scriptMark
+            = QLatin1Char('@') + QUrl::fromLocalFile(path).toString() + QLatin1Char(':');
+        for (const auto &frame : frames) {
+            const auto at = frame.indexOf(scriptMark);
+            if (at < 0) {
+                continue;
+            }
+            const auto line = frame.mid(at + scriptMark.size()).toInt();
+            if (report_.errorLine == 0) {
+                report_.errorLine = line;
+            }
+            else {
+                report_.callerLine = line;
+            }
+        }
+        // The script caught the error of the step and failed later with another one
+        if (report_.failedStep.has_value()
+            && report_.failedStep->error != result.property(QStringLiteral("message")).toString()) {
+            report_.failedStep.reset();
+        }
         finalizeActiveHandles();
         return false;
     }
@@ -73,6 +95,7 @@ bool ScriptRunner::runScript(const QString &path) noexcept
     if (closeResult.has_value()) {
         report_.success = false;
         report_.error = std::move(*closeResult);
+        report_.failedStep.reset();
         return false;
     }
 

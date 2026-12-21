@@ -29,7 +29,7 @@ struct ScriptLine {
     bool ok = false;
     quint64 totalSteps = 0;
     qint64 elapsedMs = 0;
-    /// "<api> @ <mapping> (<app>)" - only set when ok == false and the
+    /// "<api> @ <mapping> (<app>), line <n>" - only set when ok == false and the
     /// failure was a playback step (not a script-load or JS-engine error).
     std::optional<QString> failedStepHead;
     /// Diagnostic line for the failed step.
