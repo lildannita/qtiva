@@ -8,6 +8,9 @@ pub enum PackError {
     )]
     NoPacksDir,
 
+    #[error("QTIVA_PACKS_DIR is not a directory: '{path}'")]
+    PacksDirEnvInvalid { path: PathBuf },
+
     #[error("No qtiva packs found in directories: {0}")]
     NoPacksFound(String),
 

@@ -1,7 +1,6 @@
 set(QTIVA_AGENTS_BUILD_DIR "${PROJECT_BINARY_DIR}/agents"
     CACHE PATH "Output directory for agent builds")
-set(QTIVA_PACKS_DIR "${PROJECT_BINARY_DIR}/packs"
-    CACHE PATH "Output directory for assembled packs")
+set(_PACKS_DIR "${PROJECT_BINARY_DIR}/packs")
 
 # Core version for pack manifests
 if(DEFINED QTIVA_VERSION_MAJOR AND DEFINED QTIVA_VERSION_MINOR AND DEFINED QTIVA_VERSION_PATCH)
@@ -44,7 +43,7 @@ add_custom_command(
         --output-dir "${QTIVA_AGENTS_BUILD_DIR}"
         --source-dir "${_AGENT_SRC_DIR}"
         --build-type "${_AGENT_BUILD_TYPE}"
-        --packs-dir "${QTIVA_PACKS_DIR}"
+        --packs-dir "${_PACKS_DIR}"
         --core-version "${QTIVA_CORE_VERSION}"
         ${QTIVA_MULTIBUILD_ARGS}
     COMMAND ${CMAKE_COMMAND} -E touch "${_AGENTS_STAMP}"
@@ -55,4 +54,4 @@ add_custom_command(
 )
 add_custom_target(qtiva_agents ALL DEPENDS "${_AGENTS_STAMP}")
 
-message(STATUS "Agents + packs enabled. Packs: ${QTIVA_PACKS_DIR}")
+message(STATUS "Agents + packs enabled. Packs: ${_PACKS_DIR}")

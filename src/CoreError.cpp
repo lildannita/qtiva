@@ -200,6 +200,10 @@ QString CoreError::display() const noexcept
         return QCoreApplication::translate(
             "CoreError",
             "No packs directory found (set QTIVA_PACKS_DIR or install packs to a system location)");
+    case CoreErrorType::PackPacksDirEnvInvalid:
+        assert(params_count() == 1);
+        return QCoreApplication::translate("CoreError", "QTIVA_PACKS_DIR is not a directory: '%1'")
+            .arg(param_at(0));
     case CoreErrorType::PackNoPacksFound:
         assert(params_count() == 1);
         return QCoreApplication::translate("CoreError", "No qtiva packs found in directories: %1")

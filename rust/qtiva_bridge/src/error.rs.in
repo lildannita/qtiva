@@ -42,6 +42,7 @@ foreign_enum!(
         MappingDuplicateId = CoreErrorType::MappingDuplicateId,
         MappingNotASequence = CoreErrorType::MappingNotASequence,
         PackNoPacksDir = CoreErrorType::PackNoPacksDir,
+        PackPacksDirEnvInvalid = CoreErrorType::PackPacksDirEnvInvalid,
         PackNoPacksFound = CoreErrorType::PackNoPacksFound,
         PackPacksDirReadFailed = CoreErrorType::PackPacksDirReadFailed,
         PackManifestReadFailed = CoreErrorType::PackManifestReadFailed,

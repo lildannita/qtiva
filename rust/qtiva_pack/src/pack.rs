@@ -102,17 +102,30 @@ impl PackInfo {
 /// Find the candidates of packs root directories.
 fn find_packs_dirs() -> Result<Vec<PathBuf>, PackError> {
     // 1. Environment variable - exclusive
-    if let Ok(dir) = std::env::var(PACKS_DIR_ENV) {
-        let path = PathBuf::from(&dir);
+    if let Some(dir) = std::env::var_os(PACKS_DIR_ENV) {
+        let path = PathBuf::from(dir);
         if path.is_dir() {
             debug!("Packs dir from {PACKS_DIR_ENV}: {}", path.display());
             return Ok(vec![path]);
         }
-        debug!("{PACKS_DIR_ENV} is set but not a directory: {dir}");
-        return Err(PackError::NoPacksDir);
+        return Err(PackError::PacksDirEnvInvalid { path });
     }
 
-    // 2. System-specific standard locations
+    // 2. <program>/../packs (build tree, Conan package) - exclusive
+    match std::env::current_exe().and_then(|exe| exe.canonicalize()) {
+        Ok(exe) => {
+            if let Some(root) = exe.parent().and_then(Path::parent) {
+                let path = root.join("packs");
+                if path.is_dir() {
+                    debug!("Packs dir next to the program: {}", path.display());
+                    return Ok(vec![path]);
+                }
+            }
+        }
+        Err(e) => debug!("Failed to get the program path: {e}"),
+    }
+
+    // 3. System-specific standard locations
     let system_packs_dir = system_packs_dirs();
     if system_packs_dir.is_empty() {
         Err(PackError::NoPacksDir)
@@ -178,5 +191,15 @@ mod tests {
         // but the list should be non-empty on Linux/macOS/Windows.
         #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         assert!(!dirs.is_empty());
+    }
+
+    #[test]
+    fn invalid_env_dir_is_an_error_with_the_path() {
+        let missing = std::env::temp_dir().join("qtiva_no_such_packs_dir");
+        std::env::set_var(PACKS_DIR_ENV, &missing);
+        let result = find_packs_dirs();
+        std::env::remove_var(PACKS_DIR_ENV);
+
+        assert!(matches!(result, Err(PackError::PacksDirEnvInvalid { path }) if path == missing));
     }
 }

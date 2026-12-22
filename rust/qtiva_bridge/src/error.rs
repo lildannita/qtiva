@@ -42,6 +42,7 @@ pub enum CoreErrorType {
     MappingNotASequence,
     // Pack:
     PackNoPacksDir,
+    PackPacksDirEnvInvalid,
     PackNoPacksFound,
     PackPacksDirReadFailed,
     PackManifestReadFailed,
@@ -437,6 +438,11 @@ impl From<qtiva_pack::PackError> for CoreError {
         let message = error.to_string();
         let (err_type, abbr, params) = match &error {
             PackError::NoPacksDir => (CoreErrorType::PackNoPacksDir, "PK_NO_DIR", vec![]),
+            PackError::PacksDirEnvInvalid { path } => (
+                CoreErrorType::PackPacksDirEnvInvalid,
+                "PK_DIR_ENV",
+                vec![path.to_string_lossy().to_string()],
+            ),
             PackError::NoPacksFound(dirs) => (
                 CoreErrorType::PackNoPacksFound,
                 "PK_NO_FOUND",
