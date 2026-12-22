@@ -22,7 +22,7 @@ from buildlib.constants import (
 )
 from buildlib.cmake import cmake_configure, cmake_build, qt_cmake_arg
 from buildlib.log import log, warn, die
-from buildlib.platform import detect_host, check_required_tools, find_generator
+from buildlib.platform import detect_host, check_required_tools, find_generator, JOBS
 from buildlib.android import (
     resolve_android_sdk,
     resolve_android_ndk,
@@ -220,7 +220,7 @@ def build_desktop(
         qt6_install=qt_install if qt_major == QT6_VERSION_MAJOR else None,
         generator=generator,
     )
-    cmake_build(build_dir)
+    cmake_build(build_dir, JOBS)
 
     return build_dir
 
@@ -280,7 +280,8 @@ def build_android(
     else:
         die(f"Unknown Qt major version: {qt_major}")
 
-    cmake_build(build_dir, env=env)
+    # A single job: parallel Android packaging (Gradle) runs conflict
+    cmake_build(build_dir, 1, env=env)
 
     return build_dir
 

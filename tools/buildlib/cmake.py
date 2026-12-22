@@ -60,6 +60,5 @@ def cmake_configure(
     run(cmd, env=env)
 
 
-def cmake_build(build_dir: Path, env: Optional[Dict[str, str]] = None) -> None:
-    # Use a single job to avoid parallel Android packaging/Gradle conflicts
-    run(["cmake", "--build", str(build_dir), "--parallel", "1"], env=env)
+def cmake_build(build_dir: Path, jobs: int, env: Optional[Dict[str, str]] = None) -> None:
+    run(["cmake", "--build", str(build_dir), "--parallel", str(jobs)], env=env)
