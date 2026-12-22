@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <limits>
 
 #include "common/change_type.hpp"
 
@@ -45,12 +47,21 @@ std::pair<quint64, JsOptError> unwrapHandleId(const QJSValue &handle, bool isApp
 
 std::pair<int, JsOptError> unwrapTimeout(double timeout) noexcept
 {
+    // What undefined turns into. It passes any check with < or >
+    if (std::isnan(timeout)) {
+        return { -1, QCoreApplication::translate("JsBridge", "Timeout value must be a number") };
+    }
     if (timeout < 1e-3) {
         return { -1, QCoreApplication::translate("JsBridge",
                                                  "Timeout value must be >= 1 millisecond") };
     }
-    // TODO: check if timeout <= int::max()
-    return { static_cast<int>(timeout * 1000.0), std::nullopt };
+    const auto timeoutMs = timeout * 1000.0;
+    constexpr auto kMaxTimeoutMs = std::numeric_limits<int>::max();
+    if (timeoutMs > kMaxTimeoutMs) {
+        return { -1, QCoreApplication::translate("JsBridge", "Timeout value must be <= %1 seconds")
+                         .arg(kMaxTimeoutMs / 1000) };
+    }
+    return { static_cast<int>(timeoutMs), std::nullopt };
 }
 
 std::pair<int, JsOptError> unwrapJsTimeout(const QJSValue &raw) noexcept
