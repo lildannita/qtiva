@@ -27,17 +27,7 @@ list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 set(QT_MIN_VERSION 5.15)
 set(QT6_MIN_VERSION 6.5)
 include(qt_installs)
-find_package(QtivaDaemonQt NAMES ${QTIVA_DAEMON_QT_NAMES} REQUIRED COMPONENTS Core)
-set(QTIVA_DAEMON_QT_VERSION "${QtivaDaemonQt_VERSION}")
-set(QTIVA_DAEMON_QT_MAJOR "${QtivaDaemonQt_VERSION_MAJOR}")
-if(QTIVA_DAEMON_QT_VERSION VERSION_LESS QT_MIN_VERSION
-   OR (QTIVA_DAEMON_QT_MAJOR EQUAL 6 AND QTIVA_DAEMON_QT_VERSION VERSION_LESS QT6_MIN_VERSION))
-    message(FATAL_ERROR
-        "The daemon needs Qt ${QT_MIN_VERSION} or Qt >= ${QT6_MIN_VERSION}, "
-        "found ${QTIVA_DAEMON_QT_VERSION}")
-endif()
 find_package(Qt${QTIVA_DAEMON_QT_MAJOR} REQUIRED COMPONENTS Core Widgets Network Qml)
-qtiva_check_daemon_qt("${Qt${QTIVA_DAEMON_QT_MAJOR}_DIR}" "${QTIVA_DAEMON_QT_VERSION}")
 
 # --- Rust ---
 include(rust_cargo)

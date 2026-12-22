@@ -29,6 +29,7 @@ from typing import Collection, Dict, Final, List, Optional, Sequence, Set, Tuple
 
 from buildlib.constants import ANDROID_ABIS, QT5_VERSION_MAJOR, QT6_VERSION_MAJOR
 from buildlib.log import info, log, warn, die
+from buildlib.process import capture
 
 
 KIND_DESKTOP: Final[str] = "desktop"
@@ -67,6 +68,17 @@ class QtInstall:
     mkspec: str
     platform: str  # empty if the mkspec maps to no known platform
     archs: Tuple[str, ...]  # desktop: target architectures, Android: ABIs
+
+
+@dataclass(frozen=True)
+class DaemonQt:
+    path: Path
+    version: str
+    source: str  # where the choice comes from, for the log
+
+    @property
+    def cmake_dir(self) -> Path:
+        return self.path / "lib" / "cmake" / f"Qt{_version_key(self.version)[0]}"
 
 
 @dataclass
@@ -335,19 +347,87 @@ def resolve_qt_targets(
     return targets
 
 
-def default_daemon_qt(targets: Sequence[QtTarget], min_version: str) -> Optional[QtTarget]:
-    """The highest desktop Qt not older than `min_version`.
+# =============================================================================
+# Qt for the daemon
+# =============================================================================
+
+def _suits_daemon(version: str, min_versions: Sequence[str]) -> bool:
+    """`min_versions` has one minimum per Qt major."""
+    key = _version_key(version)
+    return any(key[0] == m[0] and key >= m for m in map(_version_key, min_versions))
+
+
+def _daemon_needs(min_versions: Sequence[str]) -> str:
+    majors = " or ".join(f"Qt {_version_key(v)[0]} >= {v}" for v in min_versions)
+    return f"the daemon needs a desktop {majors}"
+
+
+def given_daemon_qt(
+    project_qt: str,
+    daemon_qt_dir: str,
+    qmake: str,
+    prefix_paths: Sequence[Path],
+    host_platform: str,
+    min_versions: Sequence[str],
+) -> Optional[DaemonQt]:
+    """The daemon Qt named by the embedding project, the user or the Qt Creator kit, in this order.
+
+    None if nobody names one. A named Qt that does not suit is an error, not a reason to
+    look further.
+    """
+    if project_qt:
+        path, source = _abs(Path(project_qt)), "loaded by the embedding project"
+        if daemon_qt_dir:
+            wanted = probe_qt_installs(_abs(Path(daemon_qt_dir)))
+            if not any(w.path.resolve() == p.path.resolve() and w.version == p.version
+                       for w in wanted for p in probe_qt_installs(path)):
+                die(f"QTIVA_DAEMON_QT_DIR={daemon_qt_dir}, but the project that embeds qtiva "
+                    f"has already loaded Qt from {path}. Unset QTIVA_DAEMON_QT_DIR (CMake or "
+                    "environment variable): the daemon is built with the Qt of the project.")
+    elif daemon_qt_dir:
+        path, source = _abs(Path(daemon_qt_dir)), "QTIVA_DAEMON_QT_DIR"
+    elif qmake:
+        lines = capture([qmake, "-query"]).splitlines()
+        query = dict(line.split(":", 1) for line in lines if ":" in line)
+        major = query["QT_VERSION"].split(".")[0]
+        path = Path(query["QT_INSTALL_PREFIX"]) / "lib" / "cmake" / f"Qt{major}"
+        source = "QT_QMAKE_EXECUTABLE"
+    else:
+        prefix_qt = next((p for p in map(_abs, prefix_paths) if probe_qt_installs(p)), None)
+        if prefix_qt is None:
+            return None
+        path, source = prefix_qt, "CMAKE_PREFIX_PATH"
+
+    installs = probe_qt_installs(path)
+    if not installs:
+        die(f"Not a Qt installation: {path} ({source})")
+    suitable = [
+        i for i in installs
+        if i.platform in ("", host_platform) and _suits_daemon(i.version, min_versions)
+    ]
+    if not suitable:
+        found = ", ".join(f"{i.version} for {i.platform or 'unknown platform'}" for i in installs)
+        die(f"{path} ({source}) has {found}, but {_daemon_needs(min_versions)}.")
+    best = max(suitable, key=lambda i: _version_key(i.version))
+    return DaemonQt(best.path, best.version, source)
+
+
+def highest_daemon_qt(targets: Sequence[QtTarget], min_versions: Sequence[str]) -> DaemonQt:
+    """The highest suitable desktop Qt of the agents.
 
     Desktop targets disabled for the agents still count: the daemon needs a host Qt anyway.
     """
-    min_key = _version_key(min_version)
     candidates = [
         t for t in targets
         if t.kind == KIND_DESKTOP
         and t.skip in ("", _disabled_reason(KIND_DESKTOP))
-        and t.version_key >= min_key
+        and _suits_daemon(t.version, min_versions)
     ]
-    return max(candidates, key=lambda t: t.version_key) if candidates else None
+    if not candidates:
+        die(f"No suitable Qt among the found installations: {_daemon_needs(min_versions)}. "
+            "Set QTIVA_DAEMON_QT_DIR.")
+    best = max(candidates, key=lambda t: t.version_key)
+    return DaemonQt(best.path, best.version, "highest in QTIVA_AGENT_QT_DIRS")
 
 
 # =============================================================================
@@ -391,9 +471,13 @@ def log_qt_targets(targets: Sequence[QtTarget]) -> None:
         info("    " + "  ".join(cell.ljust(width) for cell, width in zip(row, widths)) + "  " + row[4])
 
 
-def save_qt_targets(path: Path, targets: Sequence[QtTarget], daemon_default: Optional[Path]) -> None:
+def save_qt_targets(path: Path, targets: Sequence[QtTarget], daemon: DaemonQt) -> None:
     data = {
-        "daemon_default": str(daemon_default) if daemon_default else "",
+        "daemon": {
+            "path": daemon.path.as_posix(),
+            "version": daemon.version,
+            "cmake_dir": daemon.cmake_dir.as_posix(),
+        },
         "targets": [
             {
                 "path": str(t.path),
