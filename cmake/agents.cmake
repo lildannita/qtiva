@@ -14,13 +14,6 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 set(_AGENT_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/agent")
 
-# Generate C++ header with the path to the packs directory
-configure_file(
-    "${_AGENT_SRC_DIR}/packs_config.hpp.in"
-    "${PROJECT_BINARY_DIR}/generated/packs_config.hpp"
-    @ONLY
-)
-
 # Stamp file: rebuild only when sources change
 set(_AGENTS_STAMP "${QTIVA_AGENTS_BUILD_DIR}/.build_stamp")
 file(GLOB_RECURSE _AGENT_SOURCES

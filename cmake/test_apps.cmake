@@ -5,13 +5,6 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 set(_TEST_APPS_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_apps")
 
-# Generate C++ header with the path to built test apps
-configure_file(
-    "${_TEST_APPS_SRC_DIR}/test_apps_config.hpp.in"
-    "${PROJECT_BINARY_DIR}/generated/test_apps_config.hpp"
-    @ONLY
-)
-
 # Stamp file: rebuild only when sources change
 set(_TEST_APPS_STAMP "${QTIVA_TEST_APPS_BUILD_DIR}/.build_stamp")
 file(GLOB_RECURSE _TEST_APPS_SOURCES
