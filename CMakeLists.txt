@@ -37,7 +37,7 @@ if(QTIVA_DAEMON_QT_VERSION VERSION_LESS QT_MIN_VERSION
         "found ${QTIVA_DAEMON_QT_VERSION}")
 endif()
 find_package(Qt${QTIVA_DAEMON_QT_MAJOR} REQUIRED COMPONENTS Core Widgets Network Qml)
-qtiva_check_host_qt("${Qt${QTIVA_DAEMON_QT_MAJOR}_DIR}" "${QTIVA_DAEMON_QT_VERSION}")
+qtiva_check_daemon_qt("${Qt${QTIVA_DAEMON_QT_MAJOR}_DIR}" "${QTIVA_DAEMON_QT_VERSION}")
 
 # --- Rust ---
 include(rust_cargo)

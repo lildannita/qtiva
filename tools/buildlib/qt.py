@@ -278,38 +278,33 @@ def apply_disabled_kinds(targets: Sequence[QtTarget], disabled_kinds: Collection
 
 
 def resolve_qt_targets(
-    search_dirs: Sequence[Path],
     qt_dirs: Sequence[Path],
     host_platform: str,
     host_arch: str,
     android_abis: Sequence[str],
     disabled_kinds: Collection[str],
 ) -> List[QtTarget]:
-    """Collect build targets from explicit installations and search roots.
+    """Collect build targets from `qt_dirs`: installations and directories searched for them.
 
     Every target is returned; the ones that are not built carry a `skip` reason.
     """
-    if not search_dirs and not qt_dirs:
-        die("No Qt search directories or Qt installations given.")
+    if not qt_dirs:
+        die("No Qt directories given.")
 
     # Keyed by the resolved path and version so that one installation reached twice counts once.
     installs: Dict[Tuple[Path, str], Tuple[QtInstall, bool]] = {}
     for qt_dir in qt_dirs:
         path = _abs(qt_dir)
         found = probe_qt_installs(path)
+        explicit = bool(found)
+        if not explicit:
+            found = search_qt_installs(path)
         if not found:
-            die(f"Not a Qt installation: {path}")
+            die(f"No Qt installations found in: {path}")
         for install in found:
-            installs.setdefault((install.path.resolve(), install.version), (install, True))
-    for search_dir in search_dirs:
-        root = _abs(search_dir)
-        if not root.is_dir():
-            die(f"Qt search directory does not exist: {root}")
-        for install in search_qt_installs(root):
-            installs.setdefault((install.path.resolve(), install.version), (install, False))
-
-    if not installs:
-        die("No Qt installations found in: " + ", ".join(str(_abs(d)) for d in search_dirs))
+            key = (install.path.resolve(), install.version)
+            if key not in installs or (explicit and not installs[key][1]):
+                installs[key] = (install, explicit)
 
     targets: List[QtTarget] = []
     for install, explicit in installs.values():
@@ -340,7 +335,7 @@ def resolve_qt_targets(
     return targets
 
 
-def default_host_qt(targets: Sequence[QtTarget], min_version: str) -> Optional[QtTarget]:
+def default_daemon_qt(targets: Sequence[QtTarget], min_version: str) -> Optional[QtTarget]:
     """The highest desktop Qt not older than `min_version`.
 
     Desktop targets disabled for the agents still count: the daemon needs a host Qt anyway.
@@ -361,18 +356,12 @@ def default_host_qt(targets: Sequence[QtTarget], min_version: str) -> Optional[Q
 
 def add_qt_search_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
-        "--qt-search-dir",
-        type=Path,
-        action="append",
-        default=[],
-        help="Directory searched recursively for Qt installations (repeatable).",
-    )
-    parser.add_argument(
         "--qt-dir",
         type=Path,
         action="append",
         default=[],
-        help="Qt installation to use; wins over search results (repeatable).",
+        help="Qt installation, or a directory searched recursively for them (repeatable). "
+             "Installations given directly win over the found ones.",
     )
     parser.add_argument(
         "--android-abis",
@@ -402,9 +391,9 @@ def log_qt_targets(targets: Sequence[QtTarget]) -> None:
         info("    " + "  ".join(cell.ljust(width) for cell, width in zip(row, widths)) + "  " + row[4])
 
 
-def save_qt_targets(path: Path, targets: Sequence[QtTarget], host_default: Optional[Path]) -> None:
+def save_qt_targets(path: Path, targets: Sequence[QtTarget], daemon_default: Optional[Path]) -> None:
     data = {
-        "host_default": str(host_default) if host_default else "",
+        "daemon_default": str(daemon_default) if daemon_default else "",
         "targets": [
             {
                 "path": str(t.path),

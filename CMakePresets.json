@@ -5,11 +5,11 @@
     {
       "name": "base-qt68",
       "hidden": true,
-      "description": "Machine paths come from the environment: QTIVA_QT_SEARCH_DIRS (read by cmake/qt_installs.cmake) and QTIVA_QT68_DIR",
+      "description": "Machine paths come from the environment: QTIVA_AGENT_QT_DIRS (read by cmake/qt_installs.cmake) and QTIVA_QT68_DIR",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/builds/${presetName}",
       "cacheVariables": {
-        "QTIVA_HOST_QT_DIR": "$env{QTIVA_QT68_DIR}",
+        "QTIVA_DAEMON_QT_DIR": "$env{QTIVA_QT68_DIR}",
         "QTIVA_BUILD_TEST_APPS": "ON",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
       }
@@ -27,7 +27,7 @@
       "displayName": "Development and tests with asserts (Debug, daemon on Qt 6.8, with Android)",
       "inherits": "dev-qt68",
       "cacheVariables": {
-        "QTIVA_BUILD_ANDROID": "ON"
+        "QTIVA_BUILD_ANDROID_AGENTS": "ON"
       }
     },
     {
@@ -43,16 +43,16 @@
       "displayName": "Tests as users get it (RelWithDebInfo, daemon on Qt 6.8, with Android)",
       "inherits": "test-qt68",
       "cacheVariables": {
-        "QTIVA_BUILD_ANDROID": "ON"
+        "QTIVA_BUILD_ANDROID_AGENTS": "ON"
       }
     },
     {
       "name": "base-qt515",
       "hidden": true,
-      "description": "Machine paths come from the environment: QTIVA_QT_SEARCH_DIRS (read by cmake/qt_installs.cmake) and QTIVA_QT515_DIR",
+      "description": "Machine paths come from the environment: QTIVA_AGENT_QT_DIRS (read by cmake/qt_installs.cmake) and QTIVA_QT515_DIR",
       "inherits": "base-qt68",
       "cacheVariables": {
-        "QTIVA_HOST_QT_DIR": "$env{QTIVA_QT515_DIR}"
+        "QTIVA_DAEMON_QT_DIR": "$env{QTIVA_QT515_DIR}"
       }
     },
     {

@@ -2,29 +2,29 @@
 #
 # Installations are recognised by their contents, not by directory names
 # (rules: tools/buildlib/qt.py):
-#   QTIVA_QT_SEARCH_DIRS  roots searched recursively for Qt installations
-#   QTIVA_QT_DIRS         explicit Qt installations, they win over search results
-#   QTIVA_HOST_QT_DIR     Qt for the daemon
-# Each of them falls back to the environment variable of the same name
-# (a path list with the platform separator, like PATH). Without the first two, the only
-# installation is the daemon Qt. Where one directory holds both Qt 5 and Qt 6 (/usr),
-# <prefix>/lib/cmake/Qt<major> names one of them in QTIVA_QT_DIRS and QTIVA_HOST_QT_DIR.
+#   QTIVA_DAEMON_QT_DIR  Qt for the daemon
+#   QTIVA_AGENT_QT_DIRS  Qt for the agents and the test apps: Qt installations and directories
+#                        searched recursively for them; the listed installations win
+# Both fall back to the environment variable of the same name (a path list with the platform
+# separator, like PATH). Without QTIVA_AGENT_QT_DIRS the only installation is the daemon Qt.
+# Where one directory holds both Qt 5 and Qt 6 (/usr), <prefix>/lib/cmake/Qt<major> names one
+# of them in both variables.
 #
 # Qt for the daemon, in order: the Qt already loaded by the project that embeds qtiva,
-# QTIVA_HOST_QT_DIR, then CMAKE_PREFIX_PATH / Qt6_DIR / Qt5_DIR (e.g. a Qt Creator kit),
+# QTIVA_DAEMON_QT_DIR, then CMAKE_PREFIX_PATH / Qt6_DIR / Qt5_DIR (e.g. a Qt Creator kit),
 # then the highest found desktop Qt >= QT_MIN_VERSION.
 #
 # Requires QT_MIN_VERSION. Sets QTIVA_QT_INSTALLS_FILE, QTIVA_TOOLS_DIR and
 # QTIVA_DAEMON_QT_NAMES (for find_package) and prepends the daemon Qt to CMAKE_PREFIX_PATH
 # when it has to be chosen here.
-# Call qtiva_check_host_qt() after find_package() of the daemon Qt.
+# Call qtiva_check_daemon_qt() after find_package() of the daemon Qt.
 
-option(QTIVA_BUILD_DESKTOP "Build desktop agents/test apps in multi-Qt helper targets" ON)
-option(QTIVA_BUILD_ANDROID "Build Android agents/test apps in multi-Qt helper targets" OFF)
+option(QTIVA_BUILD_DESKTOP_AGENTS "Build desktop agents/test apps in multi-Qt helper targets" ON)
+option(QTIVA_BUILD_ANDROID_AGENTS "Build Android agents/test apps in multi-Qt helper targets" OFF)
 
-set(QTIVA_QT_SEARCH_DIRS "" CACHE STRING "Directories searched recursively for Qt installations")
-set(QTIVA_QT_DIRS "" CACHE STRING "Explicit Qt installations (win over search results)")
-set(QTIVA_HOST_QT_DIR "" CACHE PATH "Qt installation for the daemon")
+set(QTIVA_DAEMON_QT_DIR "" CACHE PATH "Qt installation for the daemon")
+set(QTIVA_AGENT_QT_DIRS "" CACHE STRING
+    "Qt installations for the agents, or directories searched for them")
 set(QTIVA_ANDROID_ABIS "arm64-v8a;x86_64" CACHE STRING "Android ABIs to build")
 set(QTIVA_ANDROID_API_LEVEL "24" CACHE STRING "Android native API level")
 
@@ -64,11 +64,10 @@ function(_qtiva_split_qt_dir OUT_PREFIX OUT_MAJOR DIR)
     endif()
 endfunction()
 
-_qtiva_var_or_env(_qtiva_search_dirs QTIVA_QT_SEARCH_DIRS)
-_qtiva_var_or_env(_qtiva_qt_dirs QTIVA_QT_DIRS)
-_qtiva_var_or_env(_qtiva_host_qt QTIVA_HOST_QT_DIR)
-_qtiva_split_qt_dir(_qtiva_host_qt_dir _qtiva_host_qt_major "${_qtiva_host_qt}")
-set(QTIVA_HOST_QT_SOURCE "QTIVA_HOST_QT_DIR")
+_qtiva_var_or_env(_qtiva_agent_qt_dirs QTIVA_AGENT_QT_DIRS)
+_qtiva_var_or_env(_qtiva_wanted_qt QTIVA_DAEMON_QT_DIR)
+_qtiva_split_qt_dir(_qtiva_wanted_qt_dir _qtiva_wanted_qt_major "${_qtiva_wanted_qt}")
+set(QTIVA_DAEMON_QT_SOURCE "QTIVA_DAEMON_QT_DIR")
 
 # CMake cannot load two Qt versions into one project
 set(_qtiva_project_qt "")
@@ -80,25 +79,25 @@ foreach(_major IN ITEMS 6 5)
 endforeach()
 if(_qtiva_project_qt)
     _qtiva_split_qt_dir(_project_qt_dir _project_qt_major "${_qtiva_project_qt}")
-    if(_qtiva_host_qt)
+    if(_qtiva_wanted_qt)
         file(REAL_PATH "${_project_qt_dir}" _project_real)
-        file(REAL_PATH "${_qtiva_host_qt_dir}" _host_real)
-        if(NOT _project_real STREQUAL _host_real
-           OR (_qtiva_host_qt_major AND NOT _qtiva_host_qt_major EQUAL _project_qt_major))
+        file(REAL_PATH "${_qtiva_wanted_qt_dir}" _wanted_real)
+        if(NOT _project_real STREQUAL _wanted_real
+           OR (_qtiva_wanted_qt_major AND NOT _qtiva_wanted_qt_major EQUAL _project_qt_major))
             message(FATAL_ERROR
-                "QTIVA_HOST_QT_DIR=${_qtiva_host_qt}, but the project that embeds qtiva has "
-                "already loaded Qt from ${_qtiva_project_qt}. Unset QTIVA_HOST_QT_DIR (CMake or "
+                "QTIVA_DAEMON_QT_DIR=${_qtiva_wanted_qt}, but the project that embeds qtiva has "
+                "already loaded Qt from ${_qtiva_project_qt}. Unset QTIVA_DAEMON_QT_DIR (CMake or "
                 "environment variable): the daemon is built with the Qt of the project.")
         endif()
     endif()
-    set(_qtiva_host_qt "${_qtiva_project_qt}")
-    set(_qtiva_host_qt_dir "${_project_qt_dir}")
-    set(_qtiva_host_qt_major "${_project_qt_major}")
-    set(QTIVA_HOST_QT_SOURCE "loaded by the embedding project")
+    set(_qtiva_wanted_qt "${_qtiva_project_qt}")
+    set(_qtiva_wanted_qt_dir "${_project_qt_dir}")
+    set(_qtiva_wanted_qt_major "${_project_qt_major}")
+    set(QTIVA_DAEMON_QT_SOURCE "loaded by the embedding project")
 endif()
 
-if(_qtiva_host_qt_major)
-    set(QTIVA_DAEMON_QT_NAMES Qt${_qtiva_host_qt_major})
+if(_qtiva_wanted_qt_major)
+    set(QTIVA_DAEMON_QT_NAMES Qt${_qtiva_wanted_qt_major})
 else()
     set(QTIVA_DAEMON_QT_NAMES Qt6 Qt5)
 endif()
@@ -114,11 +113,11 @@ foreach(_dir IN LISTS CMAKE_PREFIX_PATH)
 endforeach()
 
 # No Qt list given: agents and test apps for the daemon Qt only
-if(NOT _qtiva_search_dirs AND NOT _qtiva_qt_dirs)
-    if(_qtiva_host_qt)
-        set(_qtiva_qt_dirs "${_qtiva_host_qt}")
+if(NOT _qtiva_agent_qt_dirs)
+    if(_qtiva_wanted_qt)
+        set(_qtiva_agent_qt_dirs "${_qtiva_wanted_qt}")
     elseif(_qtiva_prefix_qt)
-        set(_qtiva_qt_dirs "${_qtiva_prefix_qt}")
+        set(_qtiva_agent_qt_dirs "${_qtiva_prefix_qt}")
     elseif(Qt6_DIR OR Qt5_DIR)
         # Qt found by the embedding project before qtiva: <Qt>/lib/cmake/Qt<major>
         if(Qt6_DIR)
@@ -126,36 +125,33 @@ if(NOT _qtiva_search_dirs AND NOT _qtiva_qt_dirs)
         else()
             set(_qt_cmake_dir "${Qt5_DIR}")
         endif()
-        get_filename_component(_qtiva_qt_dirs "${_qt_cmake_dir}/../../.." REALPATH)
+        get_filename_component(_qtiva_agent_qt_dirs "${_qt_cmake_dir}/../../.." REALPATH)
     else()
         message(FATAL_ERROR
-            "No Qt installations given: set QTIVA_QT_SEARCH_DIRS and/or QTIVA_QT_DIRS, "
-            "QTIVA_HOST_QT_DIR, a Qt in CMAKE_PREFIX_PATH or Qt5_DIR / Qt6_DIR.")
+            "No Qt installations given: set QTIVA_AGENT_QT_DIRS, QTIVA_DAEMON_QT_DIR, "
+            "a Qt in CMAKE_PREFIX_PATH or Qt5_DIR / Qt6_DIR.")
     endif()
-    message(STATUS "qtiva: no Qt list given, using the daemon Qt: ${_qtiva_qt_dirs}")
+    message(STATUS "qtiva: no Qt list given, using the daemon Qt: ${_qtiva_agent_qt_dirs}")
 endif()
 
 # --- Discovery ---
 set(_qtiva_find_qt_args "")
-foreach(_dir IN LISTS _qtiva_search_dirs)
-    list(APPEND _qtiva_find_qt_args --qt-search-dir "${_dir}")
-endforeach()
-foreach(_dir IN LISTS _qtiva_qt_dirs)
+foreach(_dir IN LISTS _qtiva_agent_qt_dirs)
     list(APPEND _qtiva_find_qt_args --qt-dir "${_dir}")
 endforeach()
 string(JOIN "," _qtiva_android_abis ${QTIVA_ANDROID_ABIS})
 list(APPEND _qtiva_find_qt_args --android-abis "${_qtiva_android_abis}")
-if(NOT QTIVA_BUILD_DESKTOP)
+if(NOT QTIVA_BUILD_DESKTOP_AGENTS)
     list(APPEND _qtiva_find_qt_args --skip-desktop)
 endif()
-if(NOT QTIVA_BUILD_ANDROID)
+if(NOT QTIVA_BUILD_ANDROID_AGENTS)
     list(APPEND _qtiva_find_qt_args --skip-android)
 endif()
 
 execute_process(
     COMMAND "${Python3_EXECUTABLE}" "${QTIVA_TOOLS_DIR}/find-qt.py"
         ${_qtiva_find_qt_args}
-        --host-min-version "${QT_MIN_VERSION}"
+        --daemon-min-version "${QT_MIN_VERSION}"
         --output "${QTIVA_QT_INSTALLS_FILE}"
     RESULT_VARIABLE _qtiva_find_qt_result
 )
@@ -164,46 +160,46 @@ if(NOT _qtiva_find_qt_result EQUAL 0)
 endif()
 
 file(READ "${QTIVA_QT_INSTALLS_FILE}" _qtiva_qt_installs_json)
-string(JSON _qtiva_host_default GET "${_qtiva_qt_installs_json}" host_default)
+string(JSON _qtiva_daemon_default GET "${_qtiva_qt_installs_json}" daemon_default)
 
 # --- Qt for the daemon ---
-if(_qtiva_host_qt_dir)
-    _qtiva_is_qt_install(_is_qt "${_qtiva_host_qt_dir}")
+if(_qtiva_wanted_qt_dir)
+    _qtiva_is_qt_install(_is_qt "${_qtiva_wanted_qt_dir}")
     if(NOT _is_qt)
-        message(FATAL_ERROR "QTIVA_HOST_QT_DIR is not a Qt installation: ${_qtiva_host_qt_dir}")
+        message(FATAL_ERROR "QTIVA_DAEMON_QT_DIR is not a Qt installation: ${_qtiva_wanted_qt_dir}")
     endif()
     if(_qtiva_prefix_qt AND NOT _qtiva_project_qt)
         file(REAL_PATH "${_qtiva_prefix_qt}" _prefix_real)
-        file(REAL_PATH "${_qtiva_host_qt_dir}" _host_real)
-        if(NOT _prefix_real STREQUAL _host_real)
+        file(REAL_PATH "${_qtiva_wanted_qt_dir}" _wanted_real)
+        if(NOT _prefix_real STREQUAL _wanted_real)
             message(WARNING
                 "CMAKE_PREFIX_PATH points to Qt at ${_qtiva_prefix_qt}, "
-                "but the daemon is built with QTIVA_HOST_QT_DIR=${_qtiva_host_qt_dir}.")
+                "but the daemon is built with QTIVA_DAEMON_QT_DIR=${_qtiva_wanted_qt_dir}.")
         endif()
     endif()
-    list(PREPEND CMAKE_PREFIX_PATH "${_qtiva_host_qt_dir}")
-    set(_qtiva_daemon_qt "${_qtiva_host_qt_dir}")
+    list(PREPEND CMAKE_PREFIX_PATH "${_qtiva_wanted_qt_dir}")
+    set(_qtiva_daemon_qt "${_qtiva_wanted_qt_dir}")
 elseif(_qtiva_prefix_qt)
-    set(QTIVA_HOST_QT_SOURCE "CMAKE_PREFIX_PATH")
+    set(QTIVA_DAEMON_QT_SOURCE "CMAKE_PREFIX_PATH")
     set(_qtiva_daemon_qt "${_qtiva_prefix_qt}")
 elseif(Qt6_DIR)
-    set(QTIVA_HOST_QT_SOURCE "cached Qt6_DIR")
+    set(QTIVA_DAEMON_QT_SOURCE "cached Qt6_DIR")
 elseif(Qt5_DIR)
-    set(QTIVA_HOST_QT_SOURCE "cached Qt5_DIR")
-elseif(_qtiva_host_default)
-    list(PREPEND CMAKE_PREFIX_PATH "${_qtiva_host_default}")
-    set(QTIVA_HOST_QT_SOURCE "highest found desktop Qt >= ${QT_MIN_VERSION}")
-    set(_qtiva_daemon_qt "${_qtiva_host_default}")
+    set(QTIVA_DAEMON_QT_SOURCE "cached Qt5_DIR")
+elseif(_qtiva_daemon_default)
+    list(PREPEND CMAKE_PREFIX_PATH "${_qtiva_daemon_default}")
+    set(QTIVA_DAEMON_QT_SOURCE "highest found desktop Qt >= ${QT_MIN_VERSION}")
+    set(_qtiva_daemon_qt "${_qtiva_daemon_default}")
 else()
     message(FATAL_ERROR
         "No Qt for the daemon: no desktop Qt >= ${QT_MIN_VERSION} among the found "
-        "installations. Set QTIVA_HOST_QT_DIR or CMAKE_PREFIX_PATH.")
+        "installations. Set QTIVA_DAEMON_QT_DIR or CMAKE_PREFIX_PATH.")
 endif()
 
 # find_package() takes a cached <Package>_DIR as it is and searches no more, so a Qt
 # cached by an earlier configure (found through PATH, say) would win over the one
 # chosen above. Qt5_DIR / Qt6_DIR of a project that embeds qtiva are its own: they
-# are left alone, and qtiva_check_host_qt() tells when they lead to another Qt.
+# are left alone, and qtiva_check_daemon_qt() tells when they lead to another Qt.
 if(_qtiva_daemon_qt)
     file(REAL_PATH "${_qtiva_daemon_qt}" _daemon_real)
     set(_qtiva_cached_qt_vars QtivaDaemonQt_DIR)
@@ -222,13 +218,13 @@ if(_qtiva_daemon_qt)
 endif()
 
 # QT_CMAKE_DIR is <Qt>/lib/cmake/Qt<major> as found by find_package().
-function(qtiva_check_host_qt QT_CMAKE_DIR QT_VERSION)
+function(qtiva_check_daemon_qt QT_CMAKE_DIR QT_VERSION)
     get_filename_component(_used "${QT_CMAKE_DIR}/../../.." REALPATH)
-    if(_qtiva_host_qt_dir)
-        file(REAL_PATH "${_qtiva_host_qt_dir}" _wanted)
+    if(_qtiva_wanted_qt_dir)
+        file(REAL_PATH "${_qtiva_wanted_qt_dir}" _wanted)
         if(NOT _used STREQUAL _wanted)
             message(FATAL_ERROR
-                "The daemon Qt was found at ${_used}, not at QTIVA_HOST_QT_DIR=${_qtiva_host_qt_dir}. "
+                "The daemon Qt was found at ${_used}, not at QTIVA_DAEMON_QT_DIR=${_qtiva_wanted_qt_dir}. "
                 "The build directory caches Qt from another configuration; use a fresh build directory.")
         endif()
     endif()
@@ -238,5 +234,5 @@ function(qtiva_check_host_qt QT_CMAKE_DIR QT_VERSION)
             message(FATAL_ERROR "The daemon Qt is an Android installation: ${_used}")
         endif()
     endif()
-    message(STATUS "qtiva: daemon Qt ${QT_VERSION}: ${_used} (${QTIVA_HOST_QT_SOURCE})")
+    message(STATUS "qtiva: daemon Qt ${QT_VERSION}: ${_used} (${QTIVA_DAEMON_QT_SOURCE})")
 endfunction()

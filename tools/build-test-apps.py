@@ -4,7 +4,7 @@
 Build test applications for all available Qt versions, platforms, and architectures.
 
 Takes the Qt build targets from find-qt.py (--qt-installs-file) or finds Qt
-installations itself (--qt-search-dir / --qt-dir, rules in buildlib/qt.py).
+installations itself (--qt-dir, rules in buildlib/qt.py).
 
 For each Qt installation found, builds:
     - Desktop (native host platform)

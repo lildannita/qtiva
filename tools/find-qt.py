@@ -22,7 +22,7 @@ from buildlib.log import set_tag, log
 from buildlib.platform import detect_host
 from buildlib.qt import (
     add_qt_search_args,
-    default_host_qt,
+    default_daemon_qt,
     disabled_kinds,
     log_qt_targets,
     parse_android_abis,
@@ -40,7 +40,7 @@ def main() -> None:
     )
     add_qt_search_args(parser)
     parser.add_argument(
-        "--host-min-version",
+        "--daemon-min-version",
         default=None,
         help="Minimal Qt version for the daemon; picks the default daemon Qt.",
     )
@@ -49,7 +49,6 @@ def main() -> None:
 
     host_platform, host_arch = detect_host()
     targets = resolve_qt_targets(
-        search_dirs=args.qt_search_dir,
         qt_dirs=args.qt_dir,
         host_platform=host_platform,
         host_arch=host_arch,
@@ -58,12 +57,12 @@ def main() -> None:
     )
     log_qt_targets(targets)
 
-    host = default_host_qt(targets, args.host_min_version) if args.host_min_version else None
-    if args.host_min_version:
-        log(f"Default daemon Qt (highest desktop Qt >= {args.host_min_version}): "
-            f"{host.path if host else 'none'}")
+    daemon = default_daemon_qt(targets, args.daemon_min_version) if args.daemon_min_version else None
+    if args.daemon_min_version:
+        log(f"Default daemon Qt (highest desktop Qt >= {args.daemon_min_version}): "
+            f"{daemon.path if daemon else 'none'}")
 
-    save_qt_targets(args.output.resolve(), targets, host.path if host else None)
+    save_qt_targets(args.output.resolve(), targets, daemon.path if daemon else None)
 
 
 if __name__ == "__main__":

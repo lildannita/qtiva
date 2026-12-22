@@ -73,7 +73,7 @@ def add_common_args(parser: argparse.ArgumentParser) -> None:
         "--qt-installs-file",
         type=Path,
         default=None,
-        help="Qt build targets written by find-qt.py (instead of --qt-search-dir / --qt-dir).",
+        help="Qt build targets written by find-qt.py (instead of --qt-dir).",
     )
     add_qt_search_args(parser)
     parser.add_argument(
@@ -129,7 +129,6 @@ def qt_targets_from_args(
         targets = load_qt_targets(args.qt_installs_file.resolve())
     else:
         targets = resolve_qt_targets(
-            search_dirs=args.qt_search_dir,
             qt_dirs=args.qt_dir,
             host_platform=host_platform,
             host_arch=host_arch,
@@ -172,7 +171,7 @@ def resolve_android_env(
         die(
             "Android targets are enabled but the Android environment is incomplete. "
             "Set the Android SDK / NDK / Java 17 or disable Android builds "
-            "(--skip-android, QTIVA_BUILD_ANDROID=OFF in CMake)."
+            "(--skip-android, QTIVA_BUILD_ANDROID_AGENTS=OFF in CMake)."
         )
         return None  # unreachable
 
