@@ -539,6 +539,13 @@ void ApplicationsPanel::onAppClosed(const QString &instanceId) noexcept
         activeInstanceId_.clear();
     }
 
+    // The ID of the closed app is free again. An ID typed by hand stays
+    const auto appId = currentAppId();
+    if (!appId.isEmpty() && !instanceIdEdit_->isModified()) {
+        const QSignalBlocker blocker(instanceIdEdit_);
+        instanceIdEdit_->setText(generateInstanceId(appId));
+    }
+
     updateRunningSection();
     updateTransitionState();
     updateBottomButtons();
