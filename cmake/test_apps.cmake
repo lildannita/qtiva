@@ -33,6 +33,6 @@ add_custom_command(
     COMMENT "Building test applications for all Qt versions..."
     USES_TERMINAL
 )
-add_custom_target(build_test_apps ALL DEPENDS "${_TEST_APPS_STAMP}")
+add_custom_target(qtiva_test_apps ALL DEPENDS "${_TEST_APPS_STAMP}")
 
 message(STATUS "Test apps enabled. Output: ${QTIVA_TEST_APPS_BUILD_DIR}")

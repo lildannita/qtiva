@@ -116,13 +116,17 @@ endif()
 
 qt_wrap_cpp(qtiva_GENERATED ${qtiva_MOC_HEADERS})
 qt_add_resources(qtiva_GENERATED resources/icons.qrc)
-add_executable(qtiva
+add_executable(qtiva_daemon
     ${qtiva_GENERATED}
     ${qtiva_MOC_HEADERS}
     ${qtiva_HEADERS}
     ${qtiva_SOURCES}
 )
-target_link_libraries(qtiva PRIVATE
+set_target_properties(qtiva_daemon PROPERTIES
+    OUTPUT_NAME "qtiva"
+    RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/bin"
+)
+target_link_libraries(qtiva_daemon PRIVATE
     Qt${QTIVA_DAEMON_QT_MAJOR}::Core
     Qt${QTIVA_DAEMON_QT_MAJOR}::Widgets
     Qt${QTIVA_DAEMON_QT_MAJOR}::Network
@@ -130,19 +134,24 @@ target_link_libraries(qtiva PRIVATE
     qtiva_rust
 )
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-    target_link_libraries(qtiva PRIVATE ntdll)
+    target_link_libraries(qtiva_daemon PRIVATE ntdll)
 endif()
-target_include_directories(qtiva PRIVATE
+target_include_directories(qtiva_daemon PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
+
+add_custom_target(qtiva)
+add_dependencies(qtiva qtiva_daemon)
 
 include(multibuild_args)
 
 # --- Agents ---
 include(agents)
+add_dependencies(qtiva qtiva_agents)
 
 # --- Test applications ---
 option(QTIVA_BUILD_TEST_APPS "Build test applications for all available Qt installations" OFF)
 if(QTIVA_BUILD_TEST_APPS)
     include(test_apps)
+    add_dependencies(qtiva qtiva_test_apps)
 endif()

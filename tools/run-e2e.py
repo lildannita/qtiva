@@ -288,7 +288,7 @@ def main() -> None:
         die("No build: pass --build-dir or set QTIVA_BUILD_DIR")
     args.build_dir = Path(args.build_dir).resolve()
     host_platform, host_arch = detect_host()
-    args.qtiva = args.build_dir / ("qtiva.exe" if host_platform == "windows" else "qtiva")
+    args.qtiva = args.build_dir / "bin" / ("qtiva.exe" if host_platform == "windows" else "qtiva")
     if not args.qtiva.is_file():
         die(f"{args.qtiva} not found: build qtiva first")
 

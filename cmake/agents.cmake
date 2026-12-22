@@ -60,6 +60,6 @@ add_custom_command(
     COMMENT "Building agent libraries and assembling packs..."
     USES_TERMINAL
 )
-add_custom_target(build_agents ALL DEPENDS "${_AGENTS_STAMP}")
+add_custom_target(qtiva_agents ALL DEPENDS "${_AGENTS_STAMP}")
 
 message(STATUS "Agents + packs enabled. Packs: ${QTIVA_PACKS_DIR}")
