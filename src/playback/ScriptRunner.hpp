@@ -56,6 +56,7 @@ private:
         QString instanceId;
         QString appId;
         QString profileKey;
+        // False when the script knows that the app is gone
         bool active = true;
     };
 

@@ -231,6 +231,10 @@ JsOptError ScriptRunner::finalizeActiveHandles() noexcept
     QTimer timer;
     timer.setSingleShot(true);
 
+    // Between commands the daemon handles no events: let it see a crash that has already happened,
+    // closeAll() would take it for a normal exit
+    QCoreApplication::processEvents();
+
     JsOptError error;
     bool done = !appManager_.hasActiveInstances();
 
@@ -269,9 +273,16 @@ JsOptError ScriptRunner::finalizeActiveHandles() noexcept
 
     for (auto it = handles_.begin(); it != handles_.end(); ++it) {
         auto term = appManager_.terminalState(it->instanceId);
-        if (term.has_value()) {
-            it->active = false;
+        if (!term.has_value()) {
+            continue;
         }
+        // The handle is still active: no command has told the script about the failure
+        if (it->active && !term->closedSuccessfully) {
+            error = QCoreApplication::translate("ScriptRunner",
+                                                "Application '%1' terminated unsuccessfully: %2")
+                        .arg(it->appId, term->error);
+        }
+        it->active = false;
     }
 
     if (currentHandle_ != 0 && handles_.contains(currentHandle_)
@@ -428,6 +439,8 @@ JsOptError ScriptRunner::closeImpl(quint64 handleId) noexcept
                                      : term->error;
     };
 
+    // A crash that has already happened must not pass for a normal exit
+    QCoreApplication::processEvents();
     if (!state.active || appManager_.instance(state.instanceId) == nullptr) {
         return finishFromTerminal();
     }
@@ -720,6 +733,7 @@ ScriptRunner::ReplayRes ScriptRunner::sendPlaybackRequest(const ResolvedTarget &
                          }
 
                          done = true;
+                         handles_[target.handleId].active = false;
                          waitError = error.isEmpty() ? QCoreApplication::translate(
                                                            "ScriptRunner",
                                                            "AUT '%1' failed while '%2' was pending")

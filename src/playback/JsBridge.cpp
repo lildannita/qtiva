@@ -598,9 +598,12 @@ QJSValue JsBridge::appState(const QJSValue &handle) noexcept
         // Between commands the daemon handles no events: let it see an exit that has
         // already happened
         QCoreApplication::processEvents();
-        const auto handleState = runner_.handles_.value(id);
+        auto &handleState = runner_.handles_[id];
         step.appId = handleState.appId;
         state = runner_.appStateOf(handleState.instanceId);
+        if (*state == ScriptRunner::AppState::Failed) {
+            handleState.active = false;
+        }
     }
     step.success = !error.has_value();
     step.error = std::move(error);

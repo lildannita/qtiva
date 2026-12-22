@@ -52,6 +52,7 @@ class Test:
     platforms: List[str]
     qt: List[str]
     fixed_qt: bool
+    fails_with: str
     reason: str
 
 
@@ -84,7 +85,7 @@ def load_manifest() -> tuple:
         script = raw.get("script")
         if not script:
             die(f"{MANIFEST}: a test without \"script\"")
-        unknown = set(raw) - {"script", "platforms", "qt", "fixed_qt", "reason"}
+        unknown = set(raw) - {"script", "platforms", "qt", "fixed_qt", "fails_with", "reason"}
         if unknown:
             die(f"{MANIFEST}: {script}: unknown fields {sorted(unknown)}")
         platforms = raw.get("platforms", list(PLATFORMS))
@@ -95,7 +96,8 @@ def load_manifest() -> tuple:
         for v in qt:
             if v not in versions:
                 die(f"{MANIFEST}: {script}: Qt {v} is not in \"qt\"")
-        tests.append(Test(script, platforms, qt, raw.get("fixed_qt", False), raw.get("reason", "")))
+        tests.append(Test(script, platforms, qt, raw.get("fixed_qt", False),
+                          raw.get("fails_with", ""), raw.get("reason", "")))
     return versions, tests
 
 
@@ -147,8 +149,25 @@ def run_env(args: argparse.Namespace, target: Target, full_qt: str, qt_path: Pat
     return env
 
 
-def play(args: argparse.Namespace, target: Target, full_qt: str, qt_path: Path, script: str,
+def check_run(test: Test, returncode: int, log_path: Path, output_start: int) -> Result:
+    if not test.fails_with:
+        return Result(PASSED) if returncode == 0 else Result(FAILED, f"exit code {returncode}")
+    if returncode == 0:
+        return Result(FAILED, "passed, but had to fail")
+    # 1 is a failed script, anything else is a problem of qtiva itself
+    if returncode != 1:
+        return Result(FAILED, f"exit code {returncode}")
+    with log_path.open("rb") as log:
+        log.seek(output_start)
+        output = log.read().decode("utf-8", errors="replace")
+    if test.fails_with not in output:
+        return Result(FAILED, f"failed without \"{test.fails_with}\"")
+    return Result(PASSED)
+
+
+def play(args: argparse.Namespace, target: Target, full_qt: str, qt_path: Path, test: Test,
          log_file: TextIO) -> Result:
+    script = test.script
     if not (E2E_DIR / "scripts" / script).is_file():
         return Result(FAILED, "no such script")
 
@@ -161,11 +180,12 @@ def play(args: argparse.Namespace, target: Target, full_qt: str, qt_path: Path, 
     log_file.flush()
     info(f"[{target.platform} qt-{full_qt}] {script} ...")
 
+    output_start = Path(log_file.name).stat().st_size
     started = time.monotonic()
     try:
         proc = subprocess.run(cmd, env=run_env(args, target, full_qt, qt_path, script),
                               stdout=log_file, stderr=subprocess.STDOUT, timeout=args.timeout)
-        result = Result(PASSED) if proc.returncode == 0 else Result(FAILED, f"exit code {proc.returncode}")
+        result = check_run(test, proc.returncode, Path(log_file.name), output_start)
     except subprocess.TimeoutExpired:
         result = Result(FAILED, f"timeout {args.timeout} s")
     elapsed = time.monotonic() - started
@@ -191,7 +211,7 @@ def run_all(args: argparse.Namespace, target: Target, versions: List[str], tests
                 row["fixed"] = Result(SKIPPED, f"the build has no Qt {newest}")
                 continue
             full_qt, qt_path = target.qt[newest]
-            row["fixed"] = play(args, target, full_qt, qt_path, test.script, log_file)
+            row["fixed"] = play(args, target, full_qt, qt_path, test, log_file)
             continue
         for major_minor in versions:
             if major_minor not in test.qt:
@@ -200,7 +220,7 @@ def run_all(args: argparse.Namespace, target: Target, versions: List[str], tests
                 row[major_minor] = Result(SKIPPED, f"the build has no Qt {major_minor}")
             else:
                 full_qt, qt_path = target.qt[major_minor]
-                row[major_minor] = play(args, target, full_qt, qt_path, test.script, log_file)
+                row[major_minor] = play(args, target, full_qt, qt_path, test, log_file)
     return results
 
 

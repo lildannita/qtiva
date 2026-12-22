@@ -15,8 +15,11 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include <cstdlib>
+
 namespace {
 constexpr int kCreationDelayMs = 2000;
+constexpr int kCrashDelayMs = 1000;
 
 class SecondWindow : public QWidget {
 public:
@@ -139,6 +142,23 @@ WindowsArea::WindowsArea(EventLog *log, QWidget *parent)
             });
         });
         row->addWidget(start);
+
+        row->addStretch();
+        layout->addWidget(group);
+    }
+
+    // --- Crash ---
+    // The delay lets the click finish: the app dies between two commands
+    {
+        auto *group = areas::makeGroup("windowsCrashGroup", tr("Crash"), this);
+        auto *row = new QHBoxLayout(group);
+
+        auto *crash = areas::makeButton("windowsStartCrash", tr("Crash in 1 s"), group);
+        QObject::connect(crash, &QPushButton::clicked, group, [group] {
+            // Not abort(): macOS shows a crash dialog for it
+            QTimer::singleShot(kCrashDelayMs, group, [] { std::_Exit(EXIT_FAILURE); });
+        });
+        row->addWidget(crash);
 
         row->addStretch();
         layout->addWidget(group);

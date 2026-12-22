@@ -7,6 +7,7 @@
 #   qt         Qt versions (major.minor) of the app (default: all of "qt" below)
 #   fixed_qt   true: the apps name their Qt version (widgets_app_515, ...), one run only;
 #              desktop only, set "platforms" accordingly
+#   fails_with the scenario must fail, and its output must have this text
 #   reason     printed when the scenario is skipped
 #
 # Example:
@@ -44,6 +45,14 @@ script = "widgets/undo.js"
 
 [[tests]]
 script = "widgets/windows.js"
+
+[[tests]]
+script = "widgets/app_crash.js"
+
+# The app crashes and the script does not touch it any more
+[[tests]]
+script = "widgets/app_crash_unnoticed.js"
+fails_with = "Application 'widgets_app' terminated unsuccessfully"
 
 [[tests]]
 script = "widgets/mouse.js"
