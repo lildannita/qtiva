@@ -7,14 +7,16 @@
 #   QTIVA_HOST_QT_DIR     Qt for the daemon
 # Each of them falls back to the environment variable of the same name
 # (a path list with the platform separator, like PATH). Without the first two, the only
-# installation is the daemon Qt: QTIVA_HOST_QT_DIR, the Qt in CMAKE_PREFIX_PATH, or the Qt
-# already found by the project that embeds qtiva (Qt6_DIR / Qt5_DIR).
+# installation is the daemon Qt. Where one directory holds both Qt 5 and Qt 6 (/usr),
+# <prefix>/lib/cmake/Qt<major> names one of them in QTIVA_QT_DIRS and QTIVA_HOST_QT_DIR.
 #
-# Qt for the daemon, in order: QTIVA_HOST_QT_DIR, then CMAKE_PREFIX_PATH / Qt6_DIR / Qt5_DIR
-# (e.g. a Qt Creator kit), then the highest found desktop Qt >= QT_MIN_VERSION.
+# Qt for the daemon, in order: the Qt already loaded by the project that embeds qtiva,
+# QTIVA_HOST_QT_DIR, then CMAKE_PREFIX_PATH / Qt6_DIR / Qt5_DIR (e.g. a Qt Creator kit),
+# then the highest found desktop Qt >= QT_MIN_VERSION.
 #
-# Requires QT_MIN_VERSION. Sets QTIVA_QT_INSTALLS_FILE and QTIVA_TOOLS_DIR and
-# prepends the daemon Qt to CMAKE_PREFIX_PATH when it has to be chosen here.
+# Requires QT_MIN_VERSION. Sets QTIVA_QT_INSTALLS_FILE, QTIVA_TOOLS_DIR and
+# QTIVA_DAEMON_QT_NAMES (for find_package) and prepends the daemon Qt to CMAKE_PREFIX_PATH
+# when it has to be chosen here.
 # Call qtiva_check_host_qt() after find_package() of the daemon Qt.
 
 option(QTIVA_BUILD_DESKTOP "Build desktop agents/test apps in multi-Qt helper targets" ON)
@@ -51,9 +53,55 @@ function(_qtiva_is_qt_install OUT_VAR DIR)
     endif()
 endfunction()
 
+# <prefix>/lib/cmake/Qt<major> -> prefix and major; for a plain prefix the major is empty.
+function(_qtiva_split_qt_dir OUT_PREFIX OUT_MAJOR DIR)
+    if(DIR MATCHES "^(.+)/lib/cmake/Qt([56])/?$")
+        set(${OUT_PREFIX} "${CMAKE_MATCH_1}" PARENT_SCOPE)
+        set(${OUT_MAJOR} "${CMAKE_MATCH_2}" PARENT_SCOPE)
+    else()
+        set(${OUT_PREFIX} "${DIR}" PARENT_SCOPE)
+        set(${OUT_MAJOR} "" PARENT_SCOPE)
+    endif()
+endfunction()
+
 _qtiva_var_or_env(_qtiva_search_dirs QTIVA_QT_SEARCH_DIRS)
 _qtiva_var_or_env(_qtiva_qt_dirs QTIVA_QT_DIRS)
-_qtiva_var_or_env(_qtiva_host_qt_dir QTIVA_HOST_QT_DIR)
+_qtiva_var_or_env(_qtiva_host_qt QTIVA_HOST_QT_DIR)
+_qtiva_split_qt_dir(_qtiva_host_qt_dir _qtiva_host_qt_major "${_qtiva_host_qt}")
+set(QTIVA_HOST_QT_SOURCE "QTIVA_HOST_QT_DIR")
+
+# CMake cannot load two Qt versions into one project
+set(_qtiva_project_qt "")
+foreach(_major IN ITEMS 6 5)
+    if(TARGET Qt${_major}::Core)
+        get_filename_component(_qtiva_project_qt "${Qt${_major}Core_DIR}/../Qt${_major}" ABSOLUTE)
+        break()
+    endif()
+endforeach()
+if(_qtiva_project_qt)
+    _qtiva_split_qt_dir(_project_qt_dir _project_qt_major "${_qtiva_project_qt}")
+    if(_qtiva_host_qt)
+        file(REAL_PATH "${_project_qt_dir}" _project_real)
+        file(REAL_PATH "${_qtiva_host_qt_dir}" _host_real)
+        if(NOT _project_real STREQUAL _host_real
+           OR (_qtiva_host_qt_major AND NOT _qtiva_host_qt_major EQUAL _project_qt_major))
+            message(FATAL_ERROR
+                "QTIVA_HOST_QT_DIR=${_qtiva_host_qt}, but the project that embeds qtiva has "
+                "already loaded Qt from ${_qtiva_project_qt}. Unset QTIVA_HOST_QT_DIR (CMake or "
+                "environment variable): the daemon is built with the Qt of the project.")
+        endif()
+    endif()
+    set(_qtiva_host_qt "${_qtiva_project_qt}")
+    set(_qtiva_host_qt_dir "${_project_qt_dir}")
+    set(_qtiva_host_qt_major "${_project_qt_major}")
+    set(QTIVA_HOST_QT_SOURCE "loaded by the embedding project")
+endif()
+
+if(_qtiva_host_qt_major)
+    set(QTIVA_DAEMON_QT_NAMES Qt${_qtiva_host_qt_major})
+else()
+    set(QTIVA_DAEMON_QT_NAMES Qt6 Qt5)
+endif()
 
 # Qt from CMAKE_PREFIX_PATH (e.g. a Qt Creator kit, or the project that embeds qtiva)
 set(_qtiva_prefix_qt "")
@@ -67,8 +115,8 @@ endforeach()
 
 # No Qt list given: agents and test apps for the daemon Qt only
 if(NOT _qtiva_search_dirs AND NOT _qtiva_qt_dirs)
-    if(_qtiva_host_qt_dir)
-        set(_qtiva_qt_dirs "${_qtiva_host_qt_dir}")
+    if(_qtiva_host_qt)
+        set(_qtiva_qt_dirs "${_qtiva_host_qt}")
     elseif(_qtiva_prefix_qt)
         set(_qtiva_qt_dirs "${_qtiva_prefix_qt}")
     elseif(Qt6_DIR OR Qt5_DIR)
@@ -124,7 +172,7 @@ if(_qtiva_host_qt_dir)
     if(NOT _is_qt)
         message(FATAL_ERROR "QTIVA_HOST_QT_DIR is not a Qt installation: ${_qtiva_host_qt_dir}")
     endif()
-    if(_qtiva_prefix_qt)
+    if(_qtiva_prefix_qt AND NOT _qtiva_project_qt)
         file(REAL_PATH "${_qtiva_prefix_qt}" _prefix_real)
         file(REAL_PATH "${_qtiva_host_qt_dir}" _host_real)
         if(NOT _prefix_real STREQUAL _host_real)
@@ -134,7 +182,6 @@ if(_qtiva_host_qt_dir)
         endif()
     endif()
     list(PREPEND CMAKE_PREFIX_PATH "${_qtiva_host_qt_dir}")
-    set(QTIVA_HOST_QT_SOURCE "QTIVA_HOST_QT_DIR")
     set(_qtiva_daemon_qt "${_qtiva_host_qt_dir}")
 elseif(_qtiva_prefix_qt)
     set(QTIVA_HOST_QT_SOURCE "CMAKE_PREFIX_PATH")

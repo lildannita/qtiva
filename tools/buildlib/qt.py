@@ -147,14 +147,31 @@ def _platform_from_mkspec(mkspec: str) -> str:
 # Discovery
 # =============================================================================
 
-def probe_qt_install(path: Path) -> Optional[QtInstall]:
-    """Return the installation at `path`, or None if `path` is not a Qt installation."""
-    for major in (QT6_VERSION_MAJOR, QT5_VERSION_MAJOR):
-        cmake_dir = path / "lib" / "cmake" / f"Qt{major}"
-        if (cmake_dir / f"Qt{major}Config.cmake").is_file() or \
-                (cmake_dir / f"qt{major}-config.cmake").is_file():
+def probe_qt_installs(path: Path) -> List[QtInstall]:
+    """Return the installations at `path`: system directories like /usr can hold both Qt 5 and Qt 6.
+
+    `path` can also be the CMake directory of one of them, <prefix>/lib/cmake/Qt<major>.
+    """
+    majors: Sequence[int] = (QT6_VERSION_MAJOR, QT5_VERSION_MAJOR)
+    for major in majors:
+        if path.parts[-3:] == ("lib", "cmake", f"Qt{major}"):
+            path = path.parents[2]
+            majors = (major,)
             break
-    else:
+
+    installs = []
+    for major in majors:
+        install = _probe_qt_major(path, major)
+        if install is not None:
+            installs.append(install)
+
+    return installs
+
+
+def _probe_qt_major(path: Path, major: int) -> Optional[QtInstall]:
+    cmake_dir = path / "lib" / "cmake" / f"Qt{major}"
+    if not (cmake_dir / f"Qt{major}Config.cmake").is_file() and \
+            not (cmake_dir / f"qt{major}-config.cmake").is_file():
         return None
 
     version: Optional[str] = None
@@ -201,9 +218,9 @@ def search_qt_installs(root: Path, max_depth: int = QT_SEARCH_MAX_DEPTH) -> List
     def visit(path: Path, depth: int) -> None:
         if _is_build_tree(path):
             return
-        install = probe_qt_install(path)
-        if install is not None:
-            found.append(install)
+        installs = probe_qt_installs(path)
+        if installs:
+            found.extend(installs)
             return
         if depth >= max_depth:
             return
@@ -275,21 +292,21 @@ def resolve_qt_targets(
     if not search_dirs and not qt_dirs:
         die("No Qt search directories or Qt installations given.")
 
-    # Keyed by the resolved path so that one installation reached twice counts once.
-    installs: Dict[Path, Tuple[QtInstall, bool]] = {}
+    # Keyed by the resolved path and version so that one installation reached twice counts once.
+    installs: Dict[Tuple[Path, str], Tuple[QtInstall, bool]] = {}
     for qt_dir in qt_dirs:
         path = _abs(qt_dir)
-        install = probe_qt_install(path)
-        if install is None:
+        found = probe_qt_installs(path)
+        if not found:
             die(f"Not a Qt installation: {path}")
-            return []  # unreachable
-        installs.setdefault(path.resolve(), (install, True))
+        for install in found:
+            installs.setdefault((install.path.resolve(), install.version), (install, True))
     for search_dir in search_dirs:
         root = _abs(search_dir)
         if not root.is_dir():
             die(f"Qt search directory does not exist: {root}")
         for install in search_qt_installs(root):
-            installs.setdefault(install.path.resolve(), (install, False))
+            installs.setdefault((install.path.resolve(), install.version), (install, False))
 
     if not installs:
         die("No Qt installations found in: " + ", ".join(str(_abs(d)) for d in search_dirs))
