@@ -199,7 +199,6 @@ void RunningAppRow::setActive(bool active) noexcept
 {
     active_ = active;
     if (active) {
-        const auto tinyIcon = style::tinyIconSize();
         activeIcon_->setPixmap(activeIconPixmap_);
     }
     else {

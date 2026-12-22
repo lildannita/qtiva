@@ -603,7 +603,8 @@ ScriptRunner::ResolveRes ScriptRunner::resolveCurrentTarget(const QString &mappi
                      .arg(mappingId, state.appId) };
     }
 
-    return { ResolvedTarget{ currentHandle_, state.instanceId, state.appId, mappingId, *pathIt },
+    return { ResolvedTarget{ currentHandle_, state.instanceId, state.appId, mappingId, *pathIt,
+                             QJsonObject(), QString() },
              std::nullopt };
 }
 
@@ -640,7 +641,8 @@ ScriptRunner::ResolveRes ScriptRunner::resolveCurrentApp() noexcept
     if (auto autIsDead = checkAUTIsAlive(currentHandle_)) {
         return { {}, autIsDead };
     }
-    return { ResolvedTarget{ currentHandle_, state.instanceId, state.appId, QString(), QString() },
+    return { ResolvedTarget{ currentHandle_, state.instanceId, state.appId, QString(), QString(),
+                             QJsonObject(), QString() },
              std::nullopt };
 }
 

@@ -11,7 +11,7 @@ static QString joinParams(const qtiva::core::CoreError &error,
     assert(size >= 1);
 
     QString out;
-    for (int i = 0; i < size; ++i) {
+    for (size_t i = 0; i < size; ++i) {
         if (i > 0) {
             out += sep;
         }
