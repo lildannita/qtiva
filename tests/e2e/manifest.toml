@@ -19,9 +19,20 @@
 # major.minor: the runner takes the full version from the build (qtiva_qt_installs.json)
 qt = ["5.15", "6.5", "6.8"]
 
-# Launches no app: one run is enough
+# These launch no app: one run is enough
 [[tests]]
 script = "timeouts.js"
+platforms = ["linux", "macos", "windows"]
+fixed_qt = true
+
+[[tests]]
+script = "throw_text.js"
+platforms = ["linux", "macos", "windows"]
+fixed_qt = true
+fails_with = "Uncaught exception: stopped by the script"
+
+[[tests]]
+script = "error_not_thrown.js"
 platforms = ["linux", "macos", "windows"]
 fixed_qt = true
 

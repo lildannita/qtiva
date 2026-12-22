@@ -58,11 +58,21 @@ bool ScriptRunner::runScript(const QString &path) noexcept
     QElapsedTimer timer;
     timer.start();
     registerApi();
-    const auto result = engine_.evaluate(QString::fromUtf8(file.readAll()), path);
+    // evaluate() returns a thrown value and the last value of the script alike, and Qt 5 has no
+    // other sign of an exception. So the last value is ours: any other one was thrown. A
+    // declaration comes first, it cannot complete a statement cut off at the end of the script
+    const auto scriptEnd = QStringLiteral("qtiva-script-end");
+    const auto result = engine_.evaluate(
+        QString::fromUtf8(file.readAll())
+            + QStringLiteral("\nconst __qtivaScriptEnd = '%1';\n__qtivaScriptEnd;").arg(scriptEnd),
+        path);
     report_.elapsedMs = timer.elapsed();
-    if (result.isError()) {
+    if (!result.isString() || result.toString() != scriptEnd) {
         report_.success = false;
-        report_.error = result.toString();
+        report_.error = result.isError()
+                            ? result.toString()
+                            : QCoreApplication::translate("ScriptRunner", "Uncaught exception: %1")
+                                  .arg(result.toString());
         // A frame a line, "<function>@<url>:<line>", the innermost first. The lineNumber of the
         // error is of no use: for a qtiva command it is a line of the prelude
         const auto frames
