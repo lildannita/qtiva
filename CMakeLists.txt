@@ -20,7 +20,7 @@ set(CMAKE_C_VISIBILITY_PRESET hidden)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
+list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 
 # --- Qt ---
 # The daemon builds with Qt 5.15 or Qt >= 6.5
@@ -54,7 +54,7 @@ set(QTIVA_FLAPIGEN_DEPS
     "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.lock"
 )
 
-build_library_with_cargo_and_flapigen(
+qtiva_build_rust_library(
     RUST_BUILD_CWD "${QTIVA_FLAPIGEN_BRIDGE_DIR}"
     LIB_NAME qtiva_rust
     HEADERS_OUT_DIR "${QTIVA_FLAPIGEN_RESULT_DIR}"

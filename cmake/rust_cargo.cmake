@@ -1,4 +1,4 @@
-function(build_library_with_cargo_and_flapigen)
+function(qtiva_build_rust_library)
     set(options)
     set(oneValueArgs RUST_BUILD_CWD LIB_NAME HEADERS_OUT_DIR)
     set(multiValueArgs FLAPIGEN_SRCS)
@@ -13,7 +13,7 @@ function(build_library_with_cargo_and_flapigen)
 
     get_filename_component(RUST_CRATE_NAME ${RUST_BUILD_CWD} NAME)
 
-    find_program(CARGO_CMD cargo REQUIRED)
+    find_program(QTIVA_CARGO_CMD cargo REQUIRED)
 
     # In the build tree: a target/ found elsewhere (another project around qtiva) is not ours
     set(TARGET_PATH "${PROJECT_BINARY_DIR}/cargo")
@@ -23,7 +23,7 @@ function(build_library_with_cargo_and_flapigen)
     execute_process(
         COMMAND ${CMAKE_COMMAND} -E env
             FLAPIGEN_CPP_INCLUDE_DIR=${HEADERS_OUT_DIR}
-            ${CARGO_CMD} check --release --target-dir "${TARGET_PATH}"
+            ${QTIVA_CARGO_CMD} check --release --target-dir "${TARGET_PATH}"
         WORKING_DIRECTORY ${RUST_BUILD_CWD}
         RESULT_VARIABLE retcode
     )
@@ -44,7 +44,7 @@ function(build_library_with_cargo_and_flapigen)
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${dep_path}")
     endforeach()
 
-    set(CARGO_BUILD_CMD ${CARGO_CMD} build --release --target-dir "${TARGET_PATH}")
+    set(CARGO_BUILD_CMD ${QTIVA_CARGO_CMD} build --release --target-dir "${TARGET_PATH}")
     set(RUST_LIB_NAME "lib${RUST_CRATE_NAME}.a")
     set(RUST_LIB "${TARGET_PATH}/release/${RUST_LIB_NAME}")
 
