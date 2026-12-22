@@ -282,15 +282,16 @@ JsOptError ScriptRunner::finalizeActiveHandles() noexcept
     return error;
 }
 
-JsOptError ScriptRunner::checkAUTIsAlive(HandleState &state) noexcept
+JsOptError ScriptRunner::checkAUTIsAlive(quint64 handleId) noexcept
 {
+    auto &state = handles_[handleId];
     if (state.active && appManager_.instance(state.instanceId) != nullptr) {
         return std::nullopt;
     }
 
     const auto term = appManager_.terminalState(state.instanceId);
     state.active = false;
-    if (currentHandle_ != 0) {
+    if (currentHandle_ == handleId) {
         currentHandle_ = 0;
     }
 
@@ -477,8 +478,7 @@ JsOptError ScriptRunner::useImpl(quint64 handleId) noexcept
         return QCoreApplication::translate("ScriptRunner", "Invalid app handle");
     }
 
-    auto &state = handles_[handleId];
-    if (auto autIsDead = checkAUTIsAlive(state)) {
+    if (auto autIsDead = checkAUTIsAlive(handleId)) {
         return autIsDead;
     }
 
@@ -561,7 +561,7 @@ ScriptRunner::ResolveRes ScriptRunner::resolveCurrentTarget(const QString &mappi
     }
 
     auto &state = handles_[currentHandle_];
-    if (auto autIsDead = checkAUTIsAlive(state)) {
+    if (auto autIsDead = checkAUTIsAlive(currentHandle_)) {
         return { {}, autIsDead };
     }
 
@@ -599,7 +599,7 @@ ScriptRunner::ResolveRes ScriptRunner::resolveExplicitTarget(quint64 handleId,
     }
 
     auto &state = handles_[handleId];
-    if (auto autIsDead = checkAUTIsAlive(state)) {
+    if (auto autIsDead = checkAUTIsAlive(handleId)) {
         return { {}, autIsDead };
     }
 
@@ -614,7 +614,7 @@ ScriptRunner::ResolveRes ScriptRunner::resolveCurrentApp() noexcept
         return { {}, autIsNotSelected };
     }
     auto &state = handles_[currentHandle_];
-    if (auto autIsDead = checkAUTIsAlive(state)) {
+    if (auto autIsDead = checkAUTIsAlive(currentHandle_)) {
         return { {}, autIsDead };
     }
     return { ResolvedTarget{ currentHandle_, state.instanceId, state.appId, QString(), QString() },
@@ -651,8 +651,7 @@ ScriptRunner::ReplayRes ScriptRunner::sendPlaybackRequest(const ResolvedTarget &
 
     const auto commandToken = QString::fromLatin1(ipc::playback::commandName(command));
 
-    auto &state = handles_[target.handleId];
-    if (auto autIsDead = checkAUTIsAlive(state)) {
+    if (auto autIsDead = checkAUTIsAlive(target.handleId)) {
         return { {}, autIsDead };
     }
 

@@ -137,7 +137,7 @@ private:
     void handleStep(const StepReport &step) noexcept;
     void handleError(const QString &error) noexcept;
 
-    JsOptError checkAUTIsAlive(HandleState &state) noexcept;
+    JsOptError checkAUTIsAlive(quint64 handleId) noexcept;
     JsOptError checkAUTIsSelected() noexcept;
 };
 } // namespace qtiva::playback
