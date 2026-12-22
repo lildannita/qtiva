@@ -31,11 +31,14 @@ endforeach()
 # Qt built from source - no MaintenanceTool available
 set(QT_CREATOR_SKIP_MAINTENANCE_TOOL_PROVIDER ON)
 
-find_package(Qt6 QUIET CONFIG
-    PATHS "${CMAKE_PREFIX_PATH}"
-    NO_DEFAULT_PATH
-    COMPONENTS Core
-)
+# Qt5_DIR names the Qt of this build, CMAKE_PREFIX_PATH may hold a Qt 6 as well (/usr)
+if(NOT Qt5_DIR)
+    find_package(Qt6 QUIET CONFIG
+        PATHS "${CMAKE_PREFIX_PATH}"
+        NO_DEFAULT_PATH
+        COMPONENTS Core
+    )
+endif()
 if(NOT Qt6_FOUND)
     find_package(Qt5 5.15 QUIET CONFIG
         PATHS "${CMAKE_PREFIX_PATH}"
