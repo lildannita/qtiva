@@ -11,6 +11,11 @@ file(GLOB_RECURSE _TEST_APPS_SOURCES
     CONFIGURE_DEPENDS
     "${_TEST_APPS_SRC_DIR}/*"
 )
+file(GLOB_RECURSE _TEST_APPS_BUILD_SCRIPTS
+    CONFIGURE_DEPENDS
+    "${QTIVA_TOOLS_DIR}/build-test-apps.py"
+    "${QTIVA_TOOLS_DIR}/buildlib/*.py"
+)
 
 # Custom command: invoke the Python build script
 add_custom_command(
@@ -21,7 +26,7 @@ add_custom_command(
         --source-dir "${_TEST_APPS_SRC_DIR}"
         ${QTIVA_MULTIBUILD_ARGS}
     COMMAND ${CMAKE_COMMAND} -E touch "${_TEST_APPS_STAMP}"
-    DEPENDS ${_TEST_APPS_SOURCES} "${QTIVA_QT_INSTALLS_FILE}"
+    DEPENDS ${_TEST_APPS_SOURCES} ${_TEST_APPS_BUILD_SCRIPTS} "${QTIVA_QT_INSTALLS_FILE}"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     COMMENT "Building test applications for all Qt versions..."
     USES_TERMINAL
