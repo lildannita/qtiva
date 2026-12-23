@@ -64,7 +64,7 @@ pub fn parse_index_spec(template: &str) -> Result<Option<IndexSpec>, ConfigError
                 return Err(ConfigError::InvalidFieldValue {
                     field: "script_template".into(),
                     value: token.into(),
-                    expected: "{index[:size]}, {timestamp}, {date}, {time}, {project}, {record_profile}, {platform}".into(),
+                    expected: "{index[:size]}, {timestamp}, {date}, {time}, {datetime}, {project}, {record_profile}, {platform}".into(),
                 });
             };
 
@@ -79,7 +79,7 @@ pub fn parse_index_spec(template: &str) -> Result<Option<IndexSpec>, ConfigError
             return Err(ConfigError::InvalidFieldValue {
                 field: "script_template".into(),
                 value: token.into(),
-                expected: "{index[:size]}, {timestamp}, {date}, {time}, {project}, {record_profile}, {platform}".into(),
+                expected: "{index[:size]}, {timestamp}, {date}, {time}, {datetime}, {project}, {record_profile}, {platform}".into(),
             });
         }
 

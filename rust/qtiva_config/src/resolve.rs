@@ -563,7 +563,7 @@ fn resolve_record_section(
             "record".into(),
             ValidatedRecordProfile {
                 output_dir,
-                script_template: substitute_str(&raw.script_template, global_env, None)?,
+                script_template: raw.script_template.clone(),
                 indent_width: raw.indent_width,
                 text_index_behavior: raw.text_index_behavior,
                 generate_cycles: raw.generate_cycles,
@@ -586,17 +586,15 @@ fn resolve_record_section(
             })?;
         let output_dir = substitute_path(output_dir_raw, global_env, None)?;
 
-        let script_template_raw = p
-            .script_template
-            .as_deref()
-            .unwrap_or(raw.script_template.as_str());
-        let script_template = substitute_str(script_template_raw, global_env, None)?;
-
         profiles.insert(
             name.clone(),
             ValidatedRecordProfile {
                 output_dir,
-                script_template,
+                script_template: p
+                    .script_template
+                    .as_ref()
+                    .unwrap_or(&raw.script_template)
+                    .clone(),
                 indent_width: p.indent_width.unwrap_or(raw.indent_width),
                 text_index_behavior: p.text_index_behavior.unwrap_or(raw.text_index_behavior),
                 generate_cycles: p.generate_cycles.unwrap_or(raw.generate_cycles),

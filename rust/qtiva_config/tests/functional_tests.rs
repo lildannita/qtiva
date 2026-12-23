@@ -838,6 +838,26 @@ record:
 }
 
 #[test]
+fn variable_in_script_template_returns_yaml_error() {
+    let yaml = r#"
+project: test
+env:
+  USER_NAME: tester
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+record:
+  output_dir: ./scripts
+  script_template: "${USER_NAME}_{index}.js"
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(matches!(&err, ConfigError::Yaml(_)), "got: {err:?}");
+}
+
+#[test]
 fn invalid_timeout_format_returns_yaml_error() {
     let yaml = r#"
 project: test
