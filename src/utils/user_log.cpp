@@ -151,8 +151,9 @@ ReportLayout buildReportLayout(quint64 totalScripts, quint64 passedScripts, quin
     for (int i = 0; i < summaryLabels.size(); ++i) {
         const bool last = (i == summaryLabels.size() - 1);
         const auto bullet = last ? kCorner : kBranch;
-        const auto row = QStringLiteral("   ") + bullet + kHoriz + QLatin1Char(' ')
-                         + fmtLabelDotsValue(summaryLabels.at(i), summaryDotFill, summaryValues[i]);
+        const QString row
+            = QStringLiteral("   ") + bullet + kHoriz + QLatin1Char(' ')
+              + fmtLabelDotsValue(summaryLabels.at(i), summaryDotFill, summaryValues[i]);
         layout.body.append(row);
     }
 
@@ -182,8 +183,8 @@ ReportLayout buildReportLayout(quint64 totalScripts, quint64 passedScripts, quin
         const auto stepCountPadded = padLeft(QString::number(s.totalSteps), maxStepCountLen);
         const auto tail = QCoreApplication::translate("UserLog", "%1 steps · %2")
                               .arg(stepCountPadded, fmtSecs(s.elapsedMs));
-        const auto row = QStringLiteral("   ") + bullet + kHoriz + QLatin1Char(' ') + status
-                         + QStringLiteral("  ") + idxStr + QLatin1Char(' ') + pathPadded + tail;
+        const QString row = QStringLiteral("   ") + bullet + kHoriz + QLatin1Char(' ') + status
+                            + QStringLiteral("  ") + idxStr + QLatin1Char(' ') + pathPadded + tail;
         layout.body.append(row);
 
         if (!s.ok && (s.failedStepHead.has_value() || s.failedStepDetail.has_value())) {
@@ -192,7 +193,7 @@ ReportLayout buildReportLayout(quint64 totalScripts, quint64 passedScripts, quin
                 layout.body.append(contPrefix + kCorner + kHoriz + QLatin1Char(' ')
                                    + *s.failedStepHead + QLatin1Char(':'));
                 if (s.failedStepDetail.has_value()) {
-                    const auto detailIndent = contPrefix + QStringLiteral("   ");
+                    const QString detailIndent = contPrefix + QStringLiteral("   ");
                     layout.body.append(detailIndent + *s.failedStepDetail);
                 }
             }

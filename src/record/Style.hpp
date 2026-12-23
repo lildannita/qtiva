@@ -159,7 +159,8 @@ inline QString dialogStyleSheet() noexcept
     const auto altBase = color::alternateBase().name();
 
     // Build stylesheet with explicit string concatenation (no arg() ambiguity)
-    const auto px = [](int v) { return QString::number(v) + QStringLiteral("px"); };
+    // With QT_USE_QSTRINGBUILDER, "+" gives a proxy that refers to the temporaries, hence QString
+    const auto px = [](int v) -> QString { return QString::number(v) + QStringLiteral("px"); };
 
     QString ss;
 
