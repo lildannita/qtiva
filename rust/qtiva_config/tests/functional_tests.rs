@@ -858,6 +858,34 @@ record:
 }
 
 #[test]
+fn folder_in_script_template_returns_yaml_error() {
+    let config = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+record:
+  output_dir: ./scripts
+"#;
+    for template in ["sub/{index}.js", r"sub\{index}.js"] {
+        for record in [
+            format!("  script_template: '{template}'"),
+            format!("  profiles: {{ record-ci: {{ script_template: '{template}' }} }}"),
+        ] {
+            let yaml = format!("{config}{record}");
+            let err = parse_and_validate_str(&yaml, &empty_dotenv!()).unwrap_err();
+            assert!(
+                matches!(&err, ConfigError::Yaml(_)) && err.to_string().contains("output_dir"),
+                "{record}: {err:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn invalid_timeout_format_returns_yaml_error() {
     let yaml = r#"
 project: test

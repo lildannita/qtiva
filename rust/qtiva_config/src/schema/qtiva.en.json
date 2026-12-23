@@ -137,8 +137,9 @@
             "type": "string"
         },
         "script_template": {
-            "description": "Name of a new script. Substitutions: {index}, {index:03}, {date}, {time}, {datetime}, {timestamp}, {project}, {record_profile}, {platform}. Default: test_{date}_{index:03}.js.",
-            "type": "string"
+            "description": "Name of a new script, without folders. Substitutions: {index}, {index:03}, {date}, {time}, {datetime}, {timestamp}, {project}, {record_profile}, {platform}. Default: test_{date}_{index:03}.js.",
+            "type": "string",
+            "pattern": "^[^/\\\\]+$"
         },
         "indent_width": {
             "description": "Indent inside loops, in spaces. Default: 4.",

@@ -97,6 +97,13 @@ pub fn validate_script_template(template: &str) -> Result<(), ConfigError> {
             expected: "non-empty script template".into(),
         });
     }
+    if template.contains(['/', '\\']) {
+        return Err(ConfigError::InvalidFieldValue {
+            field: "script_template".into(),
+            value: template.into(),
+            expected: "a file name, the folder is set in output_dir".into(),
+        });
+    }
 
     parse_index_spec(template).map(|_| ())
 }

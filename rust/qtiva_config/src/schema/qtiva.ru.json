@@ -137,8 +137,9 @@
             "type": "string"
         },
         "script_template": {
-            "description": "Имя нового сценария. Подстановки: {index}, {index:03}, {date}, {time}, {datetime}, {timestamp}, {project}, {record_profile}, {platform}. По умолчанию test_{date}_{index:03}.js.",
-            "type": "string"
+            "description": "Имя нового сценария, без папок. Подстановки: {index}, {index:03}, {date}, {time}, {datetime}, {timestamp}, {project}, {record_profile}, {platform}. По умолчанию test_{date}_{index:03}.js.",
+            "type": "string",
+            "pattern": "^[^/\\\\]+$"
         },
         "indent_width": {
             "description": "Отступ внутри циклов, в пробелах. По умолчанию 4.",
