@@ -1,8 +1,10 @@
 mod error;
 mod raw;
+mod schema;
 mod validate;
 
 pub use error::MappingError;
+pub use schema::{SCHEMA_EN, SCHEMA_RU};
 pub use validate::MappingEntry;
 
 use log::debug;

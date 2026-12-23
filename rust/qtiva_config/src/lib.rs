@@ -4,6 +4,7 @@ mod env_subst;
 mod error;
 mod raw;
 mod resolve;
+mod schema;
 mod script_template;
 mod validated;
 
@@ -16,6 +17,7 @@ use std::{
 pub use constants::TextIndexBehavior;
 pub use env_subst::{RUN_TMP_DIR, SCRIPT_TMP_DIR};
 pub use error::ConfigError;
+pub use schema::{SCHEMA_EN, SCHEMA_RU};
 pub use script_template::{parse_index_spec, IndexSpec};
 pub use validated::{
     AndroidProfile, DesktopProfile, ProfileKind, ValidatedApp, ValidatedConfig,

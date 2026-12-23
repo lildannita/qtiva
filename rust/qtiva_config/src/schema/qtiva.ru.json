@@ -1,0 +1,269 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "qtiva.yml",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["project", "apps"],
+    "properties": {
+        "project": {
+            "description": "Название проекта: заголовок панели записи, {project} в script_template.",
+            "type": ["string", "number"],
+            "minLength": 1
+        },
+        "unsafe_pack_libs_fallback": {
+            "description": "Брать недостающие библиотеки Qt из папки lib/ pack'а, а не только из приложения. По умолчанию false.",
+            "type": "boolean"
+        },
+        "env": { "$ref": "#/definitions/env" },
+        "apps": {
+            "description": "Приложения. Ключ - id для launch().",
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": { "$ref": "#/definitions/app" }
+        },
+        "record": { "$ref": "#/definitions/record" },
+        "playback": { "$ref": "#/definitions/playback" }
+    },
+    "definitions": {
+        "text": { "type": ["string", "number", "boolean"] },
+        "env": {
+            "description": "Переменные окружения приложения, они же подставляются в ${VAR} в конфиге. Имена не могут начинаться с QTIVA_.",
+            "type": "object",
+            "propertyNames": { "pattern": "^(?!QTIVA_)" },
+            "additionalProperties": { "$ref": "#/definitions/text" }
+        },
+        "args": {
+            "description": "Аргументы командной строки приложения. Непустой список профиля заменяет список приложения.",
+            "type": "array",
+            "items": { "$ref": "#/definitions/text" }
+        },
+        "copy_of": {
+            "description": "Имя другой записи этого же раздела, из которой берутся недостающие значения.",
+            "type": "string"
+        },
+        "app": {
+            "type": "object",
+            "additionalProperties": false,
+            "anyOf": [{ "required": ["copy_of"] }, { "required": ["mapping", "profiles"] }],
+            "properties": {
+                "copy_of": { "$ref": "#/definitions/copy_of" },
+                "mapping": {
+                    "description": "Файл mapping приложения. Относительный путь считается от папки конфига.",
+                    "type": "string"
+                },
+                "args": { "$ref": "#/definitions/args" },
+                "env": { "$ref": "#/definitions/env" },
+                "profiles": {
+                    "description": "Профили запуска. Имя - платформа и необязательный суффикс: linux, macos-debug, android-tablet.",
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^(linux|macos|windows)(-.+)?$": { "$ref": "#/definitions/desktop_profile" },
+                        "^android(-.+)?$": { "$ref": "#/definitions/android_profile" }
+                    }
+                }
+            }
+        },
+        "desktop_profile": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "path": {
+                    "description": "Исполняемый файл приложения. Относительный путь считается от папки, из которой запущена qtiva.",
+                    "type": "string"
+                },
+                "args": { "$ref": "#/definitions/args" },
+                "env": { "$ref": "#/definitions/env" },
+                "working_dir": {
+                    "description": "Рабочая папка приложения. По умолчанию папка, из которой запущена qtiva.",
+                    "type": "string"
+                },
+                "qt_libs": {
+                    "description": "Папка с библиотеками Qt приложения. Если не указана, находится по исполняемому файлу.",
+                    "type": "string"
+                }
+            }
+        },
+        "android_profile": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "apk": {
+                    "description": "Файл APK. Относительный путь считается от папки, из которой запущена qtiva.",
+                    "type": "string"
+                },
+                "qt_libs": {
+                    "description": "Папка с библиотеками Qt для Android. Недостающие агенту добавляются в APK.",
+                    "type": "string"
+                },
+                "architecture": {
+                    "description": "arm64-v8a или x86_64. Обязательно, если в APK их несколько.",
+                    "type": "string"
+                },
+                "device": {
+                    "description": "Серийный номер из \"adb devices\". По умолчанию единственное подключённое устройство.",
+                    "type": ["string", "number"]
+                },
+                "env": {
+                    "description": "Только для ${VAR} в этом профиле, приложение их не получает. Имена не могут начинаться с QTIVA_.",
+                    "type": "object",
+                    "propertyNames": { "pattern": "^(?!QTIVA_)" },
+                    "additionalProperties": { "$ref": "#/definitions/text" }
+                },
+                "args": {
+                    "description": "На Android не действует, используйте intent_extras.",
+                    "type": "array",
+                    "items": { "$ref": "#/definitions/text" }
+                },
+                "intent_extras": {
+                    "description": "Параметры запуска Activity. Ключ - тип и имя: es_user, ez_demo, eia_ids.",
+                    "type": "object",
+                    "propertyNames": { "pattern": "^[a-z]+_(?!QTIVA_)." },
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^(es|eu)_": { "type": "string" },
+                        "^ez_": { "type": "boolean" },
+                        "^(ei|el)_": { "type": "integer" },
+                        "^ef_": { "type": "number" },
+                        "^esa_": { "type": "array", "items": { "type": "string" } },
+                        "^(eia|ela)_": { "type": "array", "items": { "type": "integer" } }
+                    }
+                }
+            }
+        },
+        "output_dir": {
+            "description": "Куда сохранять сценарии. Относительный путь считается от папки конфига.",
+            "type": "string"
+        },
+        "script_template": {
+            "description": "Имя нового сценария. Подстановки: {index}, {index:03}, {date}, {time}, {datetime}, {timestamp}, {project}, {record_profile}, {platform}. По умолчанию test_{date}_{index:03}.js.",
+            "type": "string"
+        },
+        "indent_width": {
+            "description": "Отступ внутри циклов, в пробелах. По умолчанию 4.",
+            "type": "integer",
+            "minimum": 0
+        },
+        "text_index_behavior": {
+            "description": "Как записывать выбор элемента: по номеру, по тексту или по номеру с проверкой текста. По умолчанию OnlyIndex.",
+            "enum": ["OnlyIndex", "OnlyText", "TextIndex"]
+        },
+        "generate_cycles": {
+            "description": "Сворачивать повторяющиеся действия в цикл \"for\". По умолчанию false.",
+            "type": "boolean"
+        },
+        "cycle_min_count": {
+            "description": "Со скольких повторов делать цикл. По умолчанию 3.",
+            "type": "integer",
+            "minimum": 0
+        },
+        "platform_in_launch": {
+            "description": "Писать платформу в launch(): launch(\"app\", \"linux\") вместо launch(\"app\"). По умолчанию true.",
+            "type": "boolean"
+        },
+        "record": {
+            "description": "Настройки --record.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "output_dir": { "$ref": "#/definitions/output_dir" },
+                "script_template": { "$ref": "#/definitions/script_template" },
+                "indent_width": { "$ref": "#/definitions/indent_width" },
+                "text_index_behavior": { "$ref": "#/definitions/text_index_behavior" },
+                "generate_cycles": { "$ref": "#/definitions/generate_cycles" },
+                "cycle_min_count": { "$ref": "#/definitions/cycle_min_count" },
+                "platform_in_launch": { "$ref": "#/definitions/platform_in_launch" },
+                "profiles": {
+                    "description": "Профили для --record-<имя>. Имена начинаются с \"record-\", недостающие значения берутся из раздела.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^record-.+$": { "$ref": "#/definitions/record_profile" }
+                    }
+                }
+            }
+        },
+        "record_profile": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "copy_of": { "$ref": "#/definitions/copy_of" },
+                "output_dir": { "$ref": "#/definitions/output_dir" },
+                "script_template": { "$ref": "#/definitions/script_template" },
+                "indent_width": { "$ref": "#/definitions/indent_width" },
+                "text_index_behavior": { "$ref": "#/definitions/text_index_behavior" },
+                "generate_cycles": { "$ref": "#/definitions/generate_cycles" },
+                "cycle_min_count": { "$ref": "#/definitions/cycle_min_count" },
+                "platform_in_launch": { "$ref": "#/definitions/platform_in_launch" }
+            }
+        },
+        "scripts": {
+            "description": "Сценарии в порядке запуска. Относительные пути считаются от папки конфига.",
+            "type": "array",
+            "items": { "type": "string" }
+        },
+        "timeout": {
+            "description": "Сколько ждёт каждая команда: 500ms, 5s, 1m30s. От 1ms до 1h. По умолчанию 5s.",
+            "type": "string",
+            "pattern": "[a-z]"
+        },
+        "step_delay": {
+            "description": "Пауза перед каждым действием, чтобы успевать смотреть: 500ms, 1s. До 1h. По умолчанию 0s.",
+            "type": "string",
+            "pattern": "[a-z]"
+        },
+        "show_elapsed": {
+            "description": "Печатать время каждой команды. По умолчанию false.",
+            "type": "boolean"
+        },
+        "show_app_log": {
+            "description": "Печатать вывод приложений. По умолчанию false.",
+            "type": "boolean"
+        },
+        "target_platform": {
+            "description": "Какие профили берёт launch(). По умолчанию система, на которой запущена qtiva.",
+            "enum": ["linux", "macos", "windows", "android"]
+        },
+        "screenshot_dir": {
+            "description": "Папка для снимков экрана. Она создаётся, но снимки пока не делаются.",
+            "type": "string"
+        },
+        "playback": {
+            "description": "Настройки --playback.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "scripts": { "$ref": "#/definitions/scripts" },
+                "timeout": { "$ref": "#/definitions/timeout" },
+                "step_delay": { "$ref": "#/definitions/step_delay" },
+                "show_elapsed": { "$ref": "#/definitions/show_elapsed" },
+                "show_app_log": { "$ref": "#/definitions/show_app_log" },
+                "target_platform": { "$ref": "#/definitions/target_platform" },
+                "screenshot_dir": { "$ref": "#/definitions/screenshot_dir" },
+                "profiles": {
+                    "description": "Профили для --playback-<имя>. Имена начинаются с \"playback-\", недостающие значения берутся из раздела.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^playback-.+$": { "$ref": "#/definitions/playback_profile" }
+                    }
+                }
+            }
+        },
+        "playback_profile": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "copy_of": { "$ref": "#/definitions/copy_of" },
+                "scripts": { "$ref": "#/definitions/scripts" },
+                "timeout": { "$ref": "#/definitions/timeout" },
+                "step_delay": { "$ref": "#/definitions/step_delay" },
+                "show_elapsed": { "$ref": "#/definitions/show_elapsed" },
+                "show_app_log": { "$ref": "#/definitions/show_app_log" },
+                "target_platform": { "$ref": "#/definitions/target_platform" },
+                "screenshot_dir": { "$ref": "#/definitions/screenshot_dir" }
+            }
+        }
+    }
+}

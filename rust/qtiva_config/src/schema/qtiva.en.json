@@ -1,0 +1,269 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "qtiva.yml",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["project", "apps"],
+    "properties": {
+        "project": {
+            "description": "Project name: the title of the record panel, {project} in script_template.",
+            "type": ["string", "number"],
+            "minLength": 1
+        },
+        "unsafe_pack_libs_fallback": {
+            "description": "Take missing Qt libraries from the lib/ folder of the pack, not only from the app. Default: false.",
+            "type": "boolean"
+        },
+        "env": { "$ref": "#/definitions/env" },
+        "apps": {
+            "description": "Apps. The key is the id for launch().",
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": { "$ref": "#/definitions/app" }
+        },
+        "record": { "$ref": "#/definitions/record" },
+        "playback": { "$ref": "#/definitions/playback" }
+    },
+    "definitions": {
+        "text": { "type": ["string", "number", "boolean"] },
+        "env": {
+            "description": "Environment variables of the app, also used for ${VAR} in the config. Names must not start with QTIVA_.",
+            "type": "object",
+            "propertyNames": { "pattern": "^(?!QTIVA_)" },
+            "additionalProperties": { "$ref": "#/definitions/text" }
+        },
+        "args": {
+            "description": "Command line arguments of the app. A non-empty list of a profile replaces the list of the app.",
+            "type": "array",
+            "items": { "$ref": "#/definitions/text" }
+        },
+        "copy_of": {
+            "description": "Name of another entry of the same section to take missing values from.",
+            "type": "string"
+        },
+        "app": {
+            "type": "object",
+            "additionalProperties": false,
+            "anyOf": [{ "required": ["copy_of"] }, { "required": ["mapping", "profiles"] }],
+            "properties": {
+                "copy_of": { "$ref": "#/definitions/copy_of" },
+                "mapping": {
+                    "description": "Mapping file of the app. A relative path starts from the folder of the config.",
+                    "type": "string"
+                },
+                "args": { "$ref": "#/definitions/args" },
+                "env": { "$ref": "#/definitions/env" },
+                "profiles": {
+                    "description": "Launch profiles. The name is a platform and an optional suffix: linux, macos-debug, android-tablet.",
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^(linux|macos|windows)(-.+)?$": { "$ref": "#/definitions/desktop_profile" },
+                        "^android(-.+)?$": { "$ref": "#/definitions/android_profile" }
+                    }
+                }
+            }
+        },
+        "desktop_profile": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "path": {
+                    "description": "Executable of the app. A relative path starts from the folder qtiva is run in.",
+                    "type": "string"
+                },
+                "args": { "$ref": "#/definitions/args" },
+                "env": { "$ref": "#/definitions/env" },
+                "working_dir": {
+                    "description": "Working folder of the app. Default: the folder qtiva is run in.",
+                    "type": "string"
+                },
+                "qt_libs": {
+                    "description": "Folder with the Qt libraries of the app. Found by the executable if not set.",
+                    "type": "string"
+                }
+            }
+        },
+        "android_profile": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "apk": {
+                    "description": "APK file. A relative path starts from the folder qtiva is run in.",
+                    "type": "string"
+                },
+                "qt_libs": {
+                    "description": "Folder with the Qt libraries for Android. Those the agent lacks are added to the APK.",
+                    "type": "string"
+                },
+                "architecture": {
+                    "description": "arm64-v8a or x86_64. Required if the APK has several.",
+                    "type": "string"
+                },
+                "device": {
+                    "description": "Serial number from \"adb devices\". Default: the only connected device.",
+                    "type": ["string", "number"]
+                },
+                "env": {
+                    "description": "Only for ${VAR} in this profile, the app does not get it. Names must not start with QTIVA_.",
+                    "type": "object",
+                    "propertyNames": { "pattern": "^(?!QTIVA_)" },
+                    "additionalProperties": { "$ref": "#/definitions/text" }
+                },
+                "args": {
+                    "description": "Has no effect on Android, use intent_extras.",
+                    "type": "array",
+                    "items": { "$ref": "#/definitions/text" }
+                },
+                "intent_extras": {
+                    "description": "Launch parameters of the Activity. The key is a type and a name: es_user, ez_demo, eia_ids.",
+                    "type": "object",
+                    "propertyNames": { "pattern": "^[a-z]+_(?!QTIVA_)." },
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^(es|eu)_": { "type": "string" },
+                        "^ez_": { "type": "boolean" },
+                        "^(ei|el)_": { "type": "integer" },
+                        "^ef_": { "type": "number" },
+                        "^esa_": { "type": "array", "items": { "type": "string" } },
+                        "^(eia|ela)_": { "type": "array", "items": { "type": "integer" } }
+                    }
+                }
+            }
+        },
+        "output_dir": {
+            "description": "Where to save scripts. A relative path starts from the folder of the config.",
+            "type": "string"
+        },
+        "script_template": {
+            "description": "Name of a new script. Substitutions: {index}, {index:03}, {date}, {time}, {datetime}, {timestamp}, {project}, {record_profile}, {platform}. Default: test_{date}_{index:03}.js.",
+            "type": "string"
+        },
+        "indent_width": {
+            "description": "Indent inside loops, in spaces. Default: 4.",
+            "type": "integer",
+            "minimum": 0
+        },
+        "text_index_behavior": {
+            "description": "How to record the choice of an item: by index, by text, or by index with a check of the text. Default: OnlyIndex.",
+            "enum": ["OnlyIndex", "OnlyText", "TextIndex"]
+        },
+        "generate_cycles": {
+            "description": "Fold repeated actions into a \"for\" loop. Default: false.",
+            "type": "boolean"
+        },
+        "cycle_min_count": {
+            "description": "How many repeats make a loop. Default: 3.",
+            "type": "integer",
+            "minimum": 0
+        },
+        "platform_in_launch": {
+            "description": "Write the platform in launch(): launch(\"app\", \"linux\") instead of launch(\"app\"). Default: true.",
+            "type": "boolean"
+        },
+        "record": {
+            "description": "Settings of --record.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "output_dir": { "$ref": "#/definitions/output_dir" },
+                "script_template": { "$ref": "#/definitions/script_template" },
+                "indent_width": { "$ref": "#/definitions/indent_width" },
+                "text_index_behavior": { "$ref": "#/definitions/text_index_behavior" },
+                "generate_cycles": { "$ref": "#/definitions/generate_cycles" },
+                "cycle_min_count": { "$ref": "#/definitions/cycle_min_count" },
+                "platform_in_launch": { "$ref": "#/definitions/platform_in_launch" },
+                "profiles": {
+                    "description": "Profiles for --record-<name>. Names start with \"record-\", missing values come from the section.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^record-.+$": { "$ref": "#/definitions/record_profile" }
+                    }
+                }
+            }
+        },
+        "record_profile": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "copy_of": { "$ref": "#/definitions/copy_of" },
+                "output_dir": { "$ref": "#/definitions/output_dir" },
+                "script_template": { "$ref": "#/definitions/script_template" },
+                "indent_width": { "$ref": "#/definitions/indent_width" },
+                "text_index_behavior": { "$ref": "#/definitions/text_index_behavior" },
+                "generate_cycles": { "$ref": "#/definitions/generate_cycles" },
+                "cycle_min_count": { "$ref": "#/definitions/cycle_min_count" },
+                "platform_in_launch": { "$ref": "#/definitions/platform_in_launch" }
+            }
+        },
+        "scripts": {
+            "description": "Scripts in the order to run. Relative paths start from the folder of the config.",
+            "type": "array",
+            "items": { "type": "string" }
+        },
+        "timeout": {
+            "description": "How long every command waits: 500ms, 5s, 1m30s. From 1ms to 1h. Default: 5s.",
+            "type": "string",
+            "pattern": "[a-z]"
+        },
+        "step_delay": {
+            "description": "Pause before every action, to follow the run by eye: 500ms, 1s. Up to 1h. Default: 0s.",
+            "type": "string",
+            "pattern": "[a-z]"
+        },
+        "show_elapsed": {
+            "description": "Print the time of every command. Default: false.",
+            "type": "boolean"
+        },
+        "show_app_log": {
+            "description": "Print the output of the apps. Default: false.",
+            "type": "boolean"
+        },
+        "target_platform": {
+            "description": "Which profiles launch() takes. Default: the system qtiva runs on.",
+            "enum": ["linux", "macos", "windows", "android"]
+        },
+        "screenshot_dir": {
+            "description": "Folder for screenshots. It is created, but screenshots are not taken yet.",
+            "type": "string"
+        },
+        "playback": {
+            "description": "Settings of --playback.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "scripts": { "$ref": "#/definitions/scripts" },
+                "timeout": { "$ref": "#/definitions/timeout" },
+                "step_delay": { "$ref": "#/definitions/step_delay" },
+                "show_elapsed": { "$ref": "#/definitions/show_elapsed" },
+                "show_app_log": { "$ref": "#/definitions/show_app_log" },
+                "target_platform": { "$ref": "#/definitions/target_platform" },
+                "screenshot_dir": { "$ref": "#/definitions/screenshot_dir" },
+                "profiles": {
+                    "description": "Profiles for --playback-<name>. Names start with \"playback-\", missing values come from the section.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                        "^playback-.+$": { "$ref": "#/definitions/playback_profile" }
+                    }
+                }
+            }
+        },
+        "playback_profile": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "copy_of": { "$ref": "#/definitions/copy_of" },
+                "scripts": { "$ref": "#/definitions/scripts" },
+                "timeout": { "$ref": "#/definitions/timeout" },
+                "step_delay": { "$ref": "#/definitions/step_delay" },
+                "show_elapsed": { "$ref": "#/definitions/show_elapsed" },
+                "show_app_log": { "$ref": "#/definitions/show_app_log" },
+                "target_platform": { "$ref": "#/definitions/target_platform" },
+                "screenshot_dir": { "$ref": "#/definitions/screenshot_dir" }
+            }
+        }
+    }
+}

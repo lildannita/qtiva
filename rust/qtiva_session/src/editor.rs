@@ -1,7 +1,7 @@
 use std::{
     collections::BTreeSet,
     fs,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
 };
 
 use crate::{
@@ -12,6 +12,9 @@ use crate::{
 
 const EDITOR_DIR: &str = ".qtiva";
 const JSCONFIG: &str = include_str!("editor/jsconfig.json");
+const CONFIG_SCHEMA: &str = "qtiva.schema.json";
+const MAPPING_SCHEMA: &str = "mapping.schema.json";
+const SCHEMA_COMMENT: &str = "# yaml-language-server: $schema=";
 
 pub struct EditorSetup {
     report: String,
@@ -47,6 +50,12 @@ impl EditorSetup {
             .or_else(|| Lang::from_locale(system_locale))
             .unwrap_or(Lang::En);
         write_file(&commands_path, commands(lang))?;
+        let (config_schema, mapping_schema) = match lang {
+            Lang::En => (qtiva_config::SCHEMA_EN, qtiva_mapping::SCHEMA_EN),
+            Lang::Ru => (qtiva_config::SCHEMA_RU, qtiva_mapping::SCHEMA_RU),
+        };
+        write_file(&editor_dir.join(CONFIG_SCHEMA), config_schema)?;
+        write_file(&editor_dir.join(MAPPING_SCHEMA), mapping_schema)?;
         let ids_count = write_ids(config_path, &mapping_paths)?;
 
         let mut report = vec![
@@ -68,6 +77,21 @@ impl EditorSetup {
             ));
         }
 
+        let schemas = std::iter::once((config_path, CONFIG_SCHEMA)).chain(
+            mapping_paths
+                .iter()
+                .map(|path| (path.as_path(), MAPPING_SCHEMA)),
+        );
+        for (path, schema) in schemas {
+            if fs::read_to_string(path).is_ok_and(|text| !text.contains(SCHEMA_COMMENT)) {
+                report.push(format!(
+                    "For hints in {} add the first line:",
+                    path.display()
+                ));
+                report.push(schema_line(config_dir, path, schema));
+            }
+        }
+
         Ok(Self {
             report: report.join("\n"),
         })
@@ -87,6 +111,26 @@ pub(crate) fn refresh_ids(
         write_ids(config_path, mapping_paths)?;
     }
     Ok(())
+}
+
+/// Editors look for the schema from the folder of the YAML file.
+fn schema_line(config_dir: &Path, yaml_path: &Path, schema: &str) -> String {
+    let folders = yaml_path
+        .strip_prefix(config_dir)
+        .ok()
+        .and_then(Path::parent)
+        .filter(|path| {
+            path.components()
+                .all(|part| matches!(part, Component::Normal(_)))
+        });
+    let editor_dir = match folders {
+        Some(folders) => format!("{}{EDITOR_DIR}", "../".repeat(folders.components().count())),
+        None => std::path::absolute(config_dir.join(EDITOR_DIR))
+            .unwrap_or_else(|_| config_dir.join(EDITOR_DIR))
+            .display()
+            .to_string(),
+    };
+    format!("{SCHEMA_COMMENT}{editor_dir}/{schema}")
 }
 
 fn commands(lang: Lang) -> &'static str {
@@ -282,6 +326,30 @@ apps:
         let setup = EditorSetup::run(&[&config, "--setup-editor"], "en-US").unwrap();
         assert_eq!(read(&dir, "jsconfig.json"), "{}");
         assert!(setup.report().contains("\".qtiva/*.d.ts\""));
+    }
+
+    #[test]
+    fn schemas_and_their_lines() {
+        const CONFIG_LINE: &str = "# yaml-language-server: $schema=.qtiva/qtiva.schema.json";
+        let (dir, config) = project();
+        let args = [config.as_str(), "--setup-editor", "--lang", "ru"];
+
+        let setup = EditorSetup::run(&args, "en-US").unwrap();
+        assert_eq!(
+            read(&dir, ".qtiva/qtiva.schema.json"),
+            qtiva_config::SCHEMA_RU
+        );
+        assert_eq!(
+            read(&dir, ".qtiva/mapping.schema.json"),
+            qtiva_mapping::SCHEMA_RU
+        );
+        let lines: Vec<_> = setup.report().lines().collect();
+        assert!(lines.contains(&CONFIG_LINE));
+        assert!(lines.contains(&"# yaml-language-server: $schema=../.qtiva/mapping.schema.json"));
+
+        fs::write(&config, format!("{CONFIG_LINE}\n{CONFIG}")).unwrap();
+        let setup = EditorSetup::run(&args, "en-US").unwrap();
+        assert!(!setup.report().contains(CONFIG_LINE));
     }
 
     #[test]
