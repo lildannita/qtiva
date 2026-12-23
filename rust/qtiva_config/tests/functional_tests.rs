@@ -227,7 +227,7 @@ fn invalid_profile_fields_returns_error() {
         matches!(
             &err,
             ConfigError::InvalidProfileFields { ref platform, ref fields, .. }
-            if platform == "android" && fields.contains("working_dir")
+            if platform == "android" && fields == "path, working_dir"
         ),
         "got: {err:?}"
     );

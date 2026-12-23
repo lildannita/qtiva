@@ -6,4 +6,5 @@ apps:
     profiles:
       android:
         apk: ./app.apk
+        path: ./app
         working_dir: /tmp

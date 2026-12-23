@@ -151,6 +151,9 @@ fn resolve_profile(
     let mut invalid_fields: Vec<&'static str> = Vec::new();
     match platform {
         Platform::Android => {
+            if raw.path.is_some() {
+                invalid_fields.push("path");
+            }
             if raw.working_dir.is_some() {
                 invalid_fields.push("working_dir");
             }
