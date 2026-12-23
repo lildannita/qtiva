@@ -1463,6 +1463,30 @@ QJSValue JsBridge::getEnv(const QJSValue &variable) noexcept
     return QJSValue(qEnvironmentVariable(rawName.constData()));
 }
 
+void JsBridge::setEnv(const QJSValue &variable, const QJSValue &value) noexcept
+{
+    auto [name, error] = unwrapString(variable, /*nonEmpty=*/true);
+    if (!error.has_value()) {
+        auto valueRes = unwrapString(value, /*nonEmpty=*/false);
+        error = valueRes.second.has_value() ? std::move(valueRes.second)
+                                            : runner_.changeEnv(name, valueRes.first);
+    }
+    if (error.has_value()) {
+        runner_.handleError(*error);
+    }
+}
+
+void JsBridge::unsetEnv(const QJSValue &variable) noexcept
+{
+    auto [name, error] = unwrapString(variable, /*nonEmpty=*/true);
+    if (!error.has_value()) {
+        error = runner_.changeEnv(name, std::nullopt);
+    }
+    if (error.has_value()) {
+        runner_.handleError(*error);
+    }
+}
+
 void JsBridge::assertCondition(const QJSValue &condition, const QJSValue &message) noexcept
 {
     ScriptRunner::StepReport step;

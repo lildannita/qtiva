@@ -131,6 +131,9 @@ public:
     Q_INVOKABLE void setDefaultTimeout(double sec) noexcept;
     // The environment of qtiva itself, getAppEnv() is for that of the app
     Q_INVOKABLE QJSValue getEnv(const QJSValue &variable) noexcept;
+    // For the apps launched after it, until the end of the script
+    Q_INVOKABLE void setEnv(const QJSValue &variable, const QJSValue &value) noexcept;
+    Q_INVOKABLE void unsetEnv(const QJSValue &variable) noexcept;
     Q_INVOKABLE void assertCondition(const QJSValue &condition,
                                      const QJSValue &message = QJSValue()) noexcept;
 

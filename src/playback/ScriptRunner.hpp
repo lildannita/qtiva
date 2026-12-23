@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QHash>
 #include <QString>
 #include <QJSEngine>
@@ -7,6 +8,7 @@
 #include <QJsonValue>
 
 #include <optional>
+#include <unordered_map>
 
 #include "app/AppManager.hpp"
 #include "common/ipc_playback_protocol.hpp"
@@ -42,6 +44,7 @@ public:
     };
 
     ScriptRunner(core::Session &session) noexcept;
+    ~ScriptRunner() noexcept;
     bool runScript(const QString &path) noexcept;
     const ScriptReport &report() noexcept
     {
@@ -112,9 +115,14 @@ private:
     ScriptReport report_;
     quint64 requestSeq_ = 1;
 
+    /// Variables the script has changed, with their values before it.
+    std::unordered_map<QString, std::optional<QByteArray>> savedEnv_;
+
     void registerApi() noexcept;
     JsOptError finalizeActiveHandles() noexcept;
     void pauseForObserver() noexcept;
+    /// Changes the environment of qtiva until the end of the script.
+    JsOptError changeEnv(const QString &name, const std::optional<QString> &value) noexcept;
 
     std::pair<quint64, JsOptError> launchImpl(const QString &appId, const QString &profileKey,
                                               int timeoutMs) noexcept;

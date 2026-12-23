@@ -30,6 +30,43 @@ ScriptRunner::ScriptRunner(core::Session &session) noexcept
 {
 }
 
+ScriptRunner::~ScriptRunner() noexcept
+{
+    for (const auto &[name, value] : savedEnv_) {
+        const auto rawName = name.toUtf8();
+        if (value.has_value()) {
+            qputenv(rawName.constData(), *value);
+        }
+        else {
+            qunsetenv(rawName.constData());
+        }
+    }
+}
+
+JsOptError ScriptRunner::changeEnv(const QString &name,
+                                   const std::optional<QString> &value) noexcept
+{
+    // The same prefix is reserved in "env" of the config
+    if (name.startsWith(QLatin1String("QTIVA_"))) {
+        return QCoreApplication::translate("ScriptRunner",
+                                           "Variable '%1' is reserved: it starts with QTIVA_")
+            .arg(name);
+    }
+
+    const auto rawName = name.toUtf8();
+    savedEnv_.try_emplace(name, qEnvironmentVariableIsSet(rawName.constData())
+                                    ? std::optional<QByteArray>(qgetenv(rawName.constData()))
+                                    : std::nullopt);
+    const auto isChanged = value.has_value() ? qputenv(rawName.constData(), value->toLocal8Bit())
+                                             : qunsetenv(rawName.constData());
+    if (!isChanged) {
+        return QCoreApplication::translate("ScriptRunner",
+                                           "Failed to change environment variable '%1'")
+            .arg(name);
+    }
+    return std::nullopt;
+}
+
 void ScriptRunner::pauseForObserver() noexcept
 {
     if (stepDelayMs_ <= 0) {
@@ -215,6 +252,8 @@ void ScriptRunner::registerApi() noexcept
         var sleep = function(){ return __qtiva.sleep.apply(__qtiva, arguments); };
         var setDefaultTimeout = function(){ return __qtiva.setDefaultTimeout.apply(__qtiva, arguments); };
         var getEnv = function(){ return __qtiva.getEnv.apply(__qtiva, arguments); };
+        var setEnv = function(){ return __qtiva.setEnv.apply(__qtiva, arguments); };
+        var unsetEnv = function(){ return __qtiva.unsetEnv.apply(__qtiva, arguments); };
         var assert = function(){ return __qtiva.assertCondition.apply(__qtiva, arguments); };
     )";
     engine_.evaluate(QString::fromLatin1(prelude), QStringLiteral("qtiva-prelude"));
