@@ -195,7 +195,7 @@ void AppInstance::run() noexcept
     }
 }
 
-void AppInstance::close() noexcept
+void AppInstance::close(std::optional<int> timeoutMs) noexcept
 {
     if (state_ == State::Closing || state_ == State::Closed || state_ == State::Failed) {
         return;
@@ -204,7 +204,7 @@ void AppInstance::close() noexcept
     qCInfo(lcAppInstance) << "Closing instance" << instanceId_;
     launchTimer_.stop();
     state_ = State::Closing;
-    closeTimer_.start(kCloseTimeoutMs);
+    closeTimer_.start(timeoutMs.value_or(kCloseTimeoutMs));
 
     // Ask the agent to initiate a clean Qt shutdown (QCoreApplication::quit).
     // The process should then exit on its own with code 0.
@@ -233,6 +233,8 @@ void AppInstance::forceClose() noexcept
     qCInfo(lcAppInstance) << "Force-closing instance" << instanceId_;
     launchTimer_.stop();
     closeTimer_.stop();
+    // Before the kill: it calls onProcessFinished(), which would emit closed() once more
+    state_ = State::Closed;
 
     if (ipcConnector_) {
         ipcConnector_->forceStop();
@@ -244,7 +246,6 @@ void AppInstance::forceClose() noexcept
 
     ipcClosed_ = true;
     processClosed_ = true;
-    state_ = State::Closed;
     emit closed();
 }
 
@@ -643,6 +644,8 @@ void AppInstance::onCloseTimeout() noexcept
         return;
     }
 
+    closeError_
+        = tr("Application did not close in %1 ms and was killed").arg(closeTimer_.interval());
     forceClose();
 }
 

@@ -61,17 +61,17 @@ bool AppManager::launchApp(const QString &appId, const QString &profileKey,
     return true;
 }
 
-void AppManager::closeApp(const QString &instanceId) noexcept
+void AppManager::closeApp(const QString &instanceId, std::optional<int> timeoutMs) noexcept
 {
     auto *instance = instances_.value(instanceId, nullptr);
     if (!instance) {
         return;
     }
     closeRequested_.insert(instanceId);
-    instance->close();
+    instance->close(timeoutMs);
 }
 
-void AppManager::closeAll() noexcept
+void AppManager::closeAll(std::optional<int> timeoutMs) noexcept
 {
     if (instances_.isEmpty()) {
         emit allAppsClosed();
@@ -79,7 +79,7 @@ void AppManager::closeAll() noexcept
     }
     const auto keys = instances_.keys();
     for (const auto &id : keys) {
-        closeApp(id);
+        closeApp(id, timeoutMs);
     }
 }
 
@@ -217,7 +217,10 @@ void AppManager::onInstanceCriticalError(const QString &instanceId, const QStrin
 void AppManager::onInstanceClosed(const QString &instanceId) noexcept
 {
     qCInfo(lcAppMgr) << "Instance closed:" << instanceId;
-    updateTerminalState(instanceId, true, QString());
+    const auto *instance = instances_.value(instanceId, nullptr);
+    Q_ASSERT_X(instance != nullptr, "AppManager::onInstanceClosed", "closed() emitted twice");
+    const auto closeError = instance != nullptr ? instance->closeError() : QString();
+    updateTerminalState(instanceId, closeError.isEmpty(), closeError);
     removeInstance(instanceId);
     emit appClosed(instanceId);
     emitAllClosedIfEmpty();

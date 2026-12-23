@@ -34,10 +34,10 @@ public:
     bool launchApp(const QString &appId, const QString &profileKey,
                    const QString &instanceId) noexcept;
 
-    /// Gracefully close a specific instance.
-    void closeApp(const QString &instanceId) noexcept;
-    /// Gracefully close all running instances.
-    void closeAll() noexcept;
+    /// Gracefully close a specific instance. It is killed when `timeoutMs` is over.
+    void closeApp(const QString &instanceId, std::optional<int> timeoutMs = std::nullopt) noexcept;
+    /// Gracefully close all running instances, see closeApp().
+    void closeAll(std::optional<int> timeoutMs = std::nullopt) noexcept;
     /// Immediately kill all instances.
     void forceCloseAll() noexcept;
 

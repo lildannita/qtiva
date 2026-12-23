@@ -262,6 +262,10 @@
   path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/windowsAreaScroll/qt_scrollarea_viewport/windowsArea/windowsCrashGroup/windowsStartCrash"
   description: "Crash in 1 s"
 
+- id: Hang_in_1_s
+  path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/windowsAreaScroll/qt_scrollarea_viewport/windowsArea/windowsCrashGroup/windowsStartHang"
+  description: "Hang in 1 s"
+
 - id: No
   path: "mainWindow/central/areas/qt_tabwidget_stackedwidget/windowsAreaScroll/qt_scrollarea_viewport/windowsArea/windowsMessageBox/qt_msgbox_buttonbox/QPushButton_1"
   description: "&No"

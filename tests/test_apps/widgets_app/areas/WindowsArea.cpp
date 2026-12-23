@@ -12,6 +12,7 @@
 #include <QMessageBox>
 #include <QPointer>
 #include <QPushButton>
+#include <QThread>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -20,6 +21,7 @@
 namespace {
 constexpr int kCreationDelayMs = 2000;
 constexpr int kCrashDelayMs = 1000;
+constexpr int kHangDelayMs = 1000;
 
 class SecondWindow : public QWidget {
 public:
@@ -147,8 +149,8 @@ WindowsArea::WindowsArea(EventLog *log, QWidget *parent)
         layout->addWidget(group);
     }
 
-    // --- Crash ---
-    // The delay lets the click finish: the app dies between two commands
+    // --- Crash and hang ---
+    // The delay lets the click finish: the app dies or hangs between two commands
     {
         auto *group = areas::makeGroup("windowsCrashGroup", tr("Crash"), this);
         auto *row = new QHBoxLayout(group);
@@ -159,6 +161,16 @@ WindowsArea::WindowsArea(EventLog *log, QWidget *parent)
             QTimer::singleShot(kCrashDelayMs, group, [] { std::_Exit(EXIT_FAILURE); });
         });
         row->addWidget(crash);
+
+        auto *hang = areas::makeButton("windowsStartHang", tr("Hang in 1 s"), group);
+        QObject::connect(hang, &QPushButton::clicked, group, [group] {
+            QTimer::singleShot(kHangDelayMs, group, [] {
+                while (true) {
+                    QThread::sleep(1);
+                }
+            });
+        });
+        row->addWidget(hang);
 
         row->addStretch();
         layout->addWidget(group);

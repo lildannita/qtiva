@@ -71,6 +71,11 @@ script = "widgets/app_crash_unnoticed.js"
 fails_with = "Application 'widgets_app' terminated unsuccessfully"
 
 [[tests]]
+script = "widgets/app_hang.js"
+platforms = ["linux", "macos", "windows"]
+reason = "a hang on close is not detected on Android"
+
+[[tests]]
 script = "widgets/mouse.js"
 
 [[tests]]

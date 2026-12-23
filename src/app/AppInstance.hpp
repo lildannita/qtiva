@@ -4,6 +4,7 @@
 #include <QString>
 #include <QTimer>
 #include <QProcess>
+#include <optional>
 
 #include "cpp/AndroidLaunch.hpp"
 #include "cpp/LaunchCommand.hpp"
@@ -28,7 +29,8 @@ public:
     /// Start the application process (desktop) or begin IPC connection (Android).
     void run() noexcept;
     /// Initiate graceful shutdown: notify agent, close IPC, terminate process.
-    void close() noexcept;
+    /// The process is killed when `timeoutMs` is over.
+    void close(std::optional<int> timeoutMs = std::nullopt) noexcept;
     /// Immediately kill everything without waiting.
     void forceClose() noexcept;
     /// Send a JSON message to the connected agent.
@@ -76,6 +78,10 @@ public:
     bool isFailed() const noexcept
     {
         return state_ == State::Failed;
+    }
+    const QString &closeError() const noexcept
+    {
+        return closeError_;
     }
 
     QString platformIconPath() const noexcept;
@@ -129,6 +135,7 @@ private:
     bool ipcClosed_ = false;
     bool processClosed_ = false;
     QString pendingIpcError_;
+    QString closeError_;
     bool agentClosingReceived_ = false;
     bool paused_ = false;
 

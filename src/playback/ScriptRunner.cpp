@@ -287,8 +287,6 @@ void ScriptRunner::handleError(const QString &error) noexcept
 JsOptError ScriptRunner::finalizeActiveHandles() noexcept
 {
     QEventLoop loop;
-    QTimer timer;
-    timer.setSingleShot(true);
 
     // Between commands the daemon handles no events: let it see a crash that has already happened,
     // closeAll() would take it for a normal exit
@@ -312,21 +310,10 @@ JsOptError ScriptRunner::finalizeActiveHandles() noexcept
                 loop.quit();
             }
         });
-        QObject::connect(&timer, &QTimer::timeout, &loop, [&]() {
-            if (done) {
-                return;
-            }
-            if (loop.isRunning()) {
-                loop.quit();
-            }
-        });
-        timer.start(defaultTimeoutMs_);
-        appManager_.closeAll();
-        loop.exec();
+        // No timer here, as in closeImpl()
+        appManager_.closeAll(defaultTimeoutMs_);
         if (!done) {
-            appManager_.forceCloseAll();
-            error = QCoreApplication::translate(
-                "ScriptRunner", "Forced shutdown of remaining AUT instances after cleanup timeout");
+            loop.exec();
         }
     }
 
@@ -335,8 +322,10 @@ JsOptError ScriptRunner::finalizeActiveHandles() noexcept
         if (!term.has_value()) {
             continue;
         }
+        // Killed while the daemon closed the other apps after a crash: the crash is the error
+        const auto closedByFailure = term->closeRequested && appManager_.isShuttingDown();
         // The handle is still active: no command has told the script about the failure
-        if (it->active && !term->closedSuccessfully) {
+        if (it->active && !term->closedSuccessfully && !closedByFailure) {
             error = QCoreApplication::translate("ScriptRunner",
                                                 "Application '%1' terminated unsuccessfully: %2")
                         .arg(it->appId, term->error);
@@ -475,7 +464,6 @@ JsOptError ScriptRunner::closeImpl(quint64 handleId) noexcept
     }
 
     auto &state = handles_[handleId];
-    bool timeoutError = false;
 
     auto finishFromTerminal = [&]() -> JsOptError {
         const auto term = appManager_.terminalState(state.instanceId);
@@ -490,10 +478,6 @@ JsOptError ScriptRunner::closeImpl(quint64 handleId) noexcept
         }
         if (term->closedSuccessfully) {
             return std::nullopt;
-        }
-        if (timeoutError) {
-            return QCoreApplication::translate("ScriptRunner", "Close timeout (%1 ms)")
-                .arg(defaultTimeoutMs_);
         }
         return term->error.isEmpty() ? QCoreApplication::translate(
                                            "ScriptRunner", "Application terminated unsuccessfully")
@@ -513,29 +497,22 @@ JsOptError ScriptRunner::closeImpl(quint64 handleId) noexcept
 
     bool loopFinished = false;
     QEventLoop loop;
-    QTimer timer;
-    timer.setSingleShot(true);
 
-    auto finished = [&](std::optional<QString> id) {
-        if (loopFinished || (id.has_value() && *id != state.instanceId)) {
+    const auto finished = [&](const QString &id) {
+        if (loopFinished || id != state.instanceId) {
             return;
-        }
-        if (!id.has_value()) {
-            timeoutError = true;
         }
         loopFinished = true;
         if (loop.isRunning()) {
             loop.quit();
         }
     };
-    QObject::connect(&timer, &QTimer::timeout, &loop, [&finished] { finished(std::nullopt); });
-    QObject::connect(&appManager_, &app::AppManager::appClosed, &loop,
-                     [&finished](const QString &id) { finished(id); });
+    QObject::connect(&appManager_, &app::AppManager::appClosed, &loop, finished);
     QObject::connect(&appManager_, &app::AppManager::appCriticalError, &loop,
                      [&finished](const QString &id, const QString &) { finished(id); });
 
-    timer.start(defaultTimeoutMs_);
-    appManager_.closeApp(state.instanceId);
+    // No timer here: an app that does not close in time is killed, which ends the loop too
+    appManager_.closeApp(state.instanceId, defaultTimeoutMs_);
 
     if (!loopFinished && appManager_.instance(state.instanceId) == nullptr) {
         return finishFromTerminal();
