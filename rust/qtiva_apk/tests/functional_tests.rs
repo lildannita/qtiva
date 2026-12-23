@@ -61,7 +61,7 @@ fn analyze_qt6_arm64_apk() {
     let info = ApkInfo::analyze(&apk_path, None).unwrap();
     println!("  Analyzed: {} -> {:?}", apk_path.display(), info);
 
-    assert!(info.architectures().contains(&Arch::Arm64V8a));
+    assert_eq!(info.abi(), Arch::Arm64V8a);
     assert_eq!(info.qt_version().major(), 6);
     assert!(info.qt_version().minor() > 0, "minor should be detected");
     assert!(!info.qt_libs().is_empty());
@@ -79,7 +79,7 @@ fn analyze_qt5_arm64_apk() {
     let info = ApkInfo::analyze(&apk_path, None).unwrap();
     println!("  Analyzed: {} -> {:?}", apk_path.display(), info);
 
-    assert!(info.architectures().contains(&Arch::Arm64V8a));
+    assert_eq!(info.abi(), Arch::Arm64V8a);
     assert_eq!(info.qt_version().major(), 5);
     assert_eq!(info.qt_version().minor(), 15);
     assert!(!info.qt_libs().is_empty());
@@ -98,7 +98,7 @@ fn analyze_qt6_x86_64_apk() {
     let info = ApkInfo::analyze(&apk_path, None).unwrap();
     println!("  Analyzed: {} -> {:?}", apk_path.display(), info);
 
-    assert!(info.architectures().contains(&Arch::X86_64));
+    assert_eq!(info.abi(), Arch::X86_64);
     assert_eq!(info.qt_version().major(), 6);
     assert!(info.qt_version().minor() > 0);
 }
@@ -200,7 +200,7 @@ fn do_repack_apk_smoke(apk_path: &Path) {
     let tools = AndroidTools::discover().unwrap();
 
     let info = ApkInfo::analyze(&apk_path, None).unwrap();
-    let abi = *info.architectures().first().unwrap();
+    let abi = info.abi();
 
     let pack = PackInfo::select_pack(&packs, Platform::Android, abi, info.qt_version())
         .expect("No matching pack found for APK");

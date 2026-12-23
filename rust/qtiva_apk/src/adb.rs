@@ -2,7 +2,7 @@ use log::debug;
 use std::{path::Path, process::Command};
 
 use crate::{error::ApkError, tools::AndroidTools};
-use qtiva_common::IntentExtra;
+use qtiva_common::{Arch, IntentExtra};
 
 // ==========================================================================
 // ApkBadging
@@ -169,6 +169,7 @@ impl AndroidLaunch {
         tools: &AndroidTools,
         device: &str,
         apk: &Path,
+        abi: Arch,
         badging: &ApkBadging,
         app_id: &str,
         abstract_name: &str,
@@ -182,12 +183,13 @@ impl AndroidLaunch {
         // Step 2: Uninstall previous version (ignore errors - may not be installed)
         let _ = adb_uninstall(tools, device, badging.package());
 
-        // Step 3: Install repacked APK
-        debug!("  adb install {}", apk.display());
+        // Step 3: Install repacked APK. Only `abi` has the agent, without --abi the device
+        // may prefer another one
+        debug!("  adb install --abi {} {}", abi.as_ref(), apk.display());
         run_adb_command(
             tools.adb(),
             device,
-            &["install", &apk.display().to_string()],
+            &["install", "--abi", abi.as_ref(), &apk.display().to_string()],
             "adb install",
         )?;
 

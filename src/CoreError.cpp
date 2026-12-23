@@ -338,6 +338,12 @@ QString CoreError::display() const noexcept
         return QCoreApplication::translate("CoreError", "Multiple ABI directories found in APK: "
                                                         "%1. Specify 'architecture' in the config.")
             .arg(joinParams(*this));
+    case CoreErrorType::ApkAbiNotFound:
+        assert(params_count() == 2);
+        return QCoreApplication::translate("CoreError",
+                                           "APK has no libraries for '%1' ('architecture' in the "
+                                           "config), only for: %2")
+            .arg(param_at(0), param_at(1));
     case CoreErrorType::ApkMissingTools:
         assert(params_count() == 1);
         return QCoreApplication::translate("CoreError", "Required tools not found: %1")

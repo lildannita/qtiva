@@ -42,6 +42,9 @@ pub enum ApkError {
     )]
     MultipleAbis { abis: Vec<String> },
 
+    #[error("APK has no libraries for '{abi}' ('architecture' in the config), only for: {abis:?}")]
+    AbiNotFound { abi: String, abis: Vec<String> },
+
     // === Repack ===
     #[error("Required tools not found: {details}")]
     MissingTools { details: String },

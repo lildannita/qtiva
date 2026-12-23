@@ -15,7 +15,8 @@ use qtiva_common::{Arch, QtVersion, QTIVA_AGENT_LIB_FOR_ANDROID};
 /// Result of analyzing an APK.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ApkInfo {
-    architectures: Vec<Arch>,
+    /// The analyzed ABI: the agent goes to `lib/{abi}/`.
+    abi: Arch,
     qt_version: QtVersion,
     /// Qt `.so` libraries present in `lib/{abi}/` (filenames only).
     qt_libs: Vec<String>,
@@ -50,17 +51,7 @@ impl ApkInfo {
         }
         debug!("  ABIs found: {:?}", abis);
 
-        // (if `abi_hint` is non-empty, only that ABI directory is analyzed;
-        // if empty, the ABI is auto-detected (exactly one ABI must be present))
-        let abi = if let Some(hint) = abi_hint {
-            hint
-        } else if abis.len() == 1 {
-            abis[0]
-        } else {
-            return Err(ApkError::MultipleAbis {
-                abis: abis.iter().map(|a| a.as_ref().to_string()).collect(),
-            });
-        };
+        let abi = select_abi(&abis, abi_hint)?;
 
         let (qt_libs, app_libs) = categorize_libs(&mut archive, abi);
         debug!("  Qt libs: {:?}", qt_libs);
@@ -89,7 +80,7 @@ impl ApkInfo {
         debug!("  Qt minor: {}", qt_minor);
 
         Ok(Self {
-            architectures: abis,
+            abi,
             qt_version: QtVersion::new(qt_major, qt_minor),
             qt_libs,
             app_libs,
@@ -97,8 +88,8 @@ impl ApkInfo {
     }
 
     #[inline]
-    pub fn architectures(&self) -> &[Arch] {
-        &self.architectures
+    pub fn abi(&self) -> Arch {
+        self.abi
     }
     #[inline]
     pub fn qt_version(&self) -> &QtVersion {
@@ -134,6 +125,20 @@ fn discover_abis<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Vec<Arch> {
     }
     abis.sort_by_key(|a| a.as_ref().to_string());
     abis
+}
+
+/// The ABI to work with: `hint` if the APK has it, else the only one of the APK.
+fn select_abi(abis: &[Arch], hint: Option<Arch>) -> Result<Arch, ApkError> {
+    let names = || abis.iter().map(|a| a.as_ref().to_string()).collect();
+    match (hint, abis) {
+        (Some(hint), _) if abis.contains(&hint) => Ok(hint),
+        (Some(hint), _) => Err(ApkError::AbiNotFound {
+            abi: hint.as_ref().into(),
+            abis: names(),
+        }),
+        (None, [abi]) => Ok(*abi),
+        (None, _) => Err(ApkError::MultipleAbis { abis: names() }),
+    }
 }
 
 /// Extract ABI from a path like `lib/arm64-v8a/libFoo.so`.
@@ -397,6 +402,32 @@ fn parse_minor_patch(s: &str) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // === ABI selection ===
+
+    #[test]
+    fn select_abi_takes_the_hint() {
+        let abis = [Arch::Arm64V8a, Arch::X86_64];
+        assert_eq!(select_abi(&abis, Some(Arch::X86_64)).unwrap(), Arch::X86_64);
+        assert_eq!(
+            select_abi(&abis, Some(Arch::Arm64V8a)).unwrap(),
+            Arch::Arm64V8a
+        );
+    }
+
+    #[test]
+    fn select_abi_without_hint() {
+        assert_eq!(select_abi(&[Arch::X86_64], None).unwrap(), Arch::X86_64);
+
+        let err = select_abi(&[Arch::Arm64V8a, Arch::X86_64], None).unwrap_err();
+        assert!(matches!(err, ApkError::MultipleAbis { .. }), "got: {err:?}");
+    }
+
+    #[test]
+    fn select_abi_hint_not_in_apk() {
+        let err = select_abi(&[Arch::Arm64V8a], Some(Arch::X86_64)).unwrap_err();
+        assert!(matches!(err, ApkError::AbiNotFound { .. }), "got: {err:?}");
+    }
 
     // === ABI extraction ===
 

@@ -74,6 +74,7 @@ foreign_enum!(
         ApkQtMinorNotDetected = CoreErrorType::ApkQtMinorNotDetected,
         ApkNoAppLib = CoreErrorType::ApkNoAppLib,
         ApkMultipleAbis = CoreErrorType::ApkMultipleAbis,
+        ApkAbiNotFound = CoreErrorType::ApkAbiNotFound,
         ApkMissingTools = CoreErrorType::ApkMissingTools,
         ApkAndroidSdkNotFound = CoreErrorType::ApkAndroidSdkNotFound,
         ApkNoBuildTools = CoreErrorType::ApkNoBuildTools,

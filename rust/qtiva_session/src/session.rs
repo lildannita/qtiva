@@ -359,10 +359,7 @@ impl Session {
 
         // Step 3: Analyze APK
         let apk_info = ApkInfo::analyze(&android.apk, abi_hint)?;
-        let abi = *apk_info
-            .architectures()
-            .first()
-            .expect("analyze guarantees at least one ABI");
+        let abi = apk_info.abi();
 
         // Step 4: Find matching pack
         let pack =
@@ -398,6 +395,7 @@ impl Session {
             &android_tools,
             &device,
             repack.signed_apk(),
+            abi,
             &badging,
             app_id,
             ipc_server_name,
