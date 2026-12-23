@@ -181,7 +181,7 @@ namespace {
         case Command::WaitForCreation:
         case Command::WaitFor:
         case Command::GetProperty:
-        case Command::GetEnv:
+        case Command::GetAppEnv:
         case Command::Verify:
         case Command::FindDelegate:
         case Command::FindDelegates:
@@ -274,6 +274,17 @@ QJSValue ActionRunner::run(ScriptRunner &runner, const CallSpec &spec, const QJS
             auto resolveRes = runner.resolveCurrentApp();
             resolvedTarget = std::move(resolveRes.first);
             error = std::move(resolveRes.second);
+        }
+        else if (spec.targetSource == TargetSource::App) {
+            auto unwrapRes = unwrapHandleId(target, /*isAppHandle=*/true);
+            if (unwrapRes.second.has_value()) {
+                error = std::move(unwrapRes.second);
+            }
+            else {
+                auto resolveRes = runner.resolveApp(unwrapRes.first);
+                resolvedTarget = std::move(resolveRes.first);
+                error = std::move(resolveRes.second);
+            }
         }
         else {
             const auto isChained = spec.targetSource == TargetSource::TargetRefOrMapping

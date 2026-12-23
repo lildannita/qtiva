@@ -186,7 +186,7 @@ void ScriptRunner::registerApi() noexcept
         var setValue = function(){ return __qtiva.setValue.apply(__qtiva, arguments); };
         var changeValue = function(){ return __qtiva.changeValue.apply(__qtiva, arguments); };
         var getProperty = function(){ return __qtiva.getProperty.apply(__qtiva, arguments); };
-        var getEnv = function(){ return __qtiva.getEnv.apply(__qtiva, arguments); };
+        var getAppEnv = function(){ return __qtiva.getAppEnv.apply(__qtiva, arguments); };
         var verify = function(){ return __qtiva.verify.apply(__qtiva, arguments); };
         var closeDialog = function(){ return __qtiva.closeDialog.apply(__qtiva, arguments); };
         var closeWindow = function(){ return __qtiva.closeWindow.apply(__qtiva, arguments); };
@@ -205,6 +205,7 @@ void ScriptRunner::registerApi() noexcept
 
         var sleep = function(){ return __qtiva.sleep.apply(__qtiva, arguments); };
         var setDefaultTimeout = function(){ return __qtiva.setDefaultTimeout.apply(__qtiva, arguments); };
+        var getEnv = function(){ return __qtiva.getEnv.apply(__qtiva, arguments); };
         var assert = function(){ return __qtiva.assertCondition.apply(__qtiva, arguments); };
     )";
     engine_.evaluate(QString::fromLatin1(prelude), QStringLiteral("qtiva-prelude"));
@@ -637,11 +638,19 @@ ScriptRunner::ResolveRes ScriptRunner::resolveCurrentApp() noexcept
     if (auto autIsNotSelected = checkAUTIsSelected()) {
         return { {}, autIsNotSelected };
     }
-    auto &state = handles_[currentHandle_];
-    if (auto autIsDead = checkAUTIsAlive(currentHandle_)) {
+    return resolveApp(currentHandle_);
+}
+
+ScriptRunner::ResolveRes ScriptRunner::resolveApp(quint64 handleId) noexcept
+{
+    if (!handles_.contains(handleId)) {
+        return { {}, QCoreApplication::translate("ScriptRunner", "Invalid app handle") };
+    }
+    auto &state = handles_[handleId];
+    if (auto autIsDead = checkAUTIsAlive(handleId)) {
         return { {}, autIsDead };
     }
-    return { ResolvedTarget{ currentHandle_, state.instanceId, state.appId, QString(), QString(),
+    return { ResolvedTarget{ handleId, state.instanceId, state.appId, QString(), QString(),
                              QJsonObject(), QString() },
              std::nullopt };
 }

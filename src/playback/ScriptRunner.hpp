@@ -128,9 +128,11 @@ private:
     ResolveRes resolveExplicitTarget(quint64 handleId, const QString &targetPath,
                                      std::optional<QString> mappingId, QJsonObject delegateQuery,
                                      QString delegateKey) noexcept;
-    /// For targetless commands (e.g. getEnv): produce a ResolvedTarget that
+    /// For targetless commands (e.g. getAppEnv): produce a ResolvedTarget that
     /// points at the current AUT (handleId + instanceId + appId)
     ResolveRes resolveCurrentApp() noexcept;
+    /// The same for the app the script has named
+    ResolveRes resolveApp(quint64 handleId) noexcept;
 
     ReplayRes sendPlaybackRequest(const ResolvedTarget &target, ipc::playback::Command command,
                                   QJsonObject params = QJsonObject(), int timeoutMs = -1) noexcept;

@@ -87,7 +87,7 @@ PlaybackDispatcher::PlaybackDispatcher(GuiBridge *guiBridge, QObject *parent) no
     handlers_.insert(Command::SetValue, new handlers::SetValueHandler);
     handlers_.insert(Command::ChangeValue, new handlers::ChangeValueHandler);
     handlers_.insert(Command::GetProperty, new handlers::GetPropertyHandler);
-    handlers_.insert(Command::GetEnv, new handlers::GetEnvHandler);
+    handlers_.insert(Command::GetAppEnv, new handlers::GetAppEnvHandler);
     handlers_.insert(Command::Verify, new handlers::VerifyHandler);
     handlers_.insert(Command::CloseDialog, new handlers::CloseDialogHandler);
     handlers_.insert(Command::CloseWindow, new handlers::CloseWindowHandler);

@@ -72,7 +72,7 @@ enum class Command : int {
     ButtonClick = 4,
     CheckButton = 5,
     SetText = 6,
-    GetEnv = 7,
+    GetAppEnv = 7,
     MouseClick = 8,
     MouseDblClick = 9,
     TouchClick = 10,
@@ -145,8 +145,8 @@ inline const char *commandName(Command c) noexcept
         return "checkButton";
     case Command::SetText:
         return "setText";
-    case Command::GetEnv:
-        return "getEnv";
+    case Command::GetAppEnv:
+        return "getAppEnv";
     case Command::MouseClick:
         return "mouseClick";
     case Command::MouseDblClick:

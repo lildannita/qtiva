@@ -58,6 +58,8 @@ enum class TargetSource {
     /// and the runner only needs to know the current AUT (handle) so the
     /// IPC request can be routed to it.
     Targetless,
+    /// `target` is the app itself, as launch() returned it.
+    App,
 };
 
 /// Whether the JsBridge method exposes an optional trailing timeout argument.

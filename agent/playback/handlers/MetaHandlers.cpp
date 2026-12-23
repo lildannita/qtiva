@@ -61,10 +61,10 @@ ActionOutcome GetPropertyHandler::perform(const ActionContext &ctx) noexcept
 }
 
 // ---------------------------------------------------------------------------
-// GetEnvHandler
+// GetAppEnvHandler
 // ---------------------------------------------------------------------------
 
-ActionOutcome GetEnvHandler::perform(const ActionContext &ctx) noexcept
+ActionOutcome GetAppEnvHandler::perform(const ActionContext &ctx) noexcept
 {
     const auto variable
         = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kVariable)).toString();

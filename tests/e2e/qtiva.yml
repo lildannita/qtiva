@@ -13,6 +13,7 @@ apps:
   # Qt version from E2E_QT: one scenario is played on every Qt version
   widgets_app:
     mapping: mappings/widgets_app.yml
+    env: { E2E_APP_ONLY: "from qtiva.yml" }
     profiles:
       linux:
         path: ${E2E_APPS}/qt-${E2E_QT}/linux-x86_64/bin/widgets_app

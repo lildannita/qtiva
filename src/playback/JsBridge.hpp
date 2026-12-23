@@ -85,7 +85,9 @@ public:
                               const QJSValue &second = QJSValue()) noexcept;
     Q_INVOKABLE void changeValue(const QJSValue &target, const QJSValue &changeType) noexcept;
     Q_INVOKABLE QJSValue getProperty(const QJSValue &target, const QJSValue &property) noexcept;
-    Q_INVOKABLE QJSValue getEnv(const QJSValue &variable) noexcept;
+    // (variable) for the current app or (app, variable)
+    Q_INVOKABLE QJSValue getAppEnv(const QJSValue &arg1,
+                                   const QJSValue &arg2 = QJSValue()) noexcept;
     Q_INVOKABLE void verify(const QJSValue &target, const QJSValue &property,
                             const QJSValue &expected,
                             const QJSValue &timeout = QJSValue()) noexcept;
@@ -126,6 +128,8 @@ public:
     // ============================================================================
     Q_INVOKABLE void sleep(double sec) noexcept;
     Q_INVOKABLE void setDefaultTimeout(double sec) noexcept;
+    // The environment of qtiva itself, getAppEnv() is for that of the app
+    Q_INVOKABLE QJSValue getEnv(const QJSValue &variable) noexcept;
     Q_INVOKABLE void assertCondition(const QJSValue &condition,
                                      const QJSValue &message = QJSValue()) noexcept;
 

@@ -1103,11 +1103,12 @@ QJSValue JsBridge::getProperty(const QJSValue &target, const QJSValue &property)
                              mapResult);
 }
 
-QJSValue JsBridge::getEnv(const QJSValue &variable) noexcept
+QJSValue JsBridge::getAppEnv(const QJSValue &arg1, const QJSValue &arg2) noexcept
 {
-    static const CallSpec spec{
-        ipc::playback::Command::GetEnv,
-        TargetSource::Targetless,
+    const auto hasApp = argPassed(arg2);
+    const CallSpec spec{
+        ipc::playback::Command::GetAppEnv,
+        hasApp ? TargetSource::App : TargetSource::Targetless,
         TimeoutPolicy::NotAccepted,
         ResultShape::Custom,
     };
@@ -1130,8 +1131,8 @@ QJSValue JsBridge::getEnv(const QJSValue &variable) noexcept
         Q_ASSERT(reply.isString());
         return QJSValue(reply.toString());
     };
-    return ActionRunner::run(runner_, spec, QJSValue(), { variable }, QJSValue(), buildParams,
-                             mapResult);
+    return ActionRunner::run(runner_, spec, hasApp ? arg1 : QJSValue(), { hasApp ? arg2 : arg1 },
+                             QJSValue(), buildParams, mapResult);
 }
 
 void JsBridge::verify(const QJSValue &target, const QJSValue &property, const QJSValue &expected,
@@ -1424,6 +1425,21 @@ void JsBridge::setDefaultTimeout(double sec) noexcept
     else {
         runner_.defaultTimeoutMs_ = timeout;
     }
+}
+
+QJSValue JsBridge::getEnv(const QJSValue &variable) noexcept
+{
+    const auto [name, error] = unwrapString(variable, /*nonEmpty=*/true);
+    if (error.has_value()) {
+        runner_.handleError(*error);
+        return QJSValue(QJSValue::UndefinedValue);
+    }
+
+    const auto rawName = name.toUtf8();
+    if (!qEnvironmentVariableIsSet(rawName.constData())) {
+        return QJSValue(QJSValue::UndefinedValue);
+    }
+    return QJSValue(qEnvironmentVariable(rawName.constData()));
 }
 
 void JsBridge::assertCondition(const QJSValue &condition, const QJSValue &message) noexcept

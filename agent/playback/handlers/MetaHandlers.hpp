@@ -13,8 +13,8 @@ public:
     ActionOutcome perform(const ActionContext &ctx) noexcept override;
 };
 
-/// Maps to Command::GetEnv.
-class GetEnvHandler final : public ActionHandler {
+/// Maps to Command::GetAppEnv.
+class GetAppEnvHandler final : public ActionHandler {
 public:
     ConditionKind conditionKind() const noexcept override
     {
