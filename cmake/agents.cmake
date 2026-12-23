@@ -20,6 +20,8 @@ file(GLOB_RECURSE _AGENT_SOURCES
     "${_AGENT_SRC_DIR}/*.cpp"
     "${_AGENT_SRC_DIR}/*.hpp"
     "${_AGENT_SRC_DIR}/CMakeLists.txt"
+    # agent/common is a symlink, the glob does not follow it
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/common/*.hpp"
 )
 file(GLOB_RECURSE _BUILD_SCRIPTS
     CONFIGURE_DEPENDS
