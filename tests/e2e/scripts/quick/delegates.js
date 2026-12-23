@@ -335,6 +335,19 @@ expectEvent("cellsGrid: clicked Cell 3");
 // A row of the array that came back gets a new key, not the key of the old ref
 expectSameKey(findDelegate("obj_cellsGrid", { cellName: "Cell 33" }), cell33, false);
 
+// --- appPlatform() ---
+const platform = {
+    linux: Platform.Linux,
+    macos: Platform.MacOS,
+    windows: Platform.Windows,
+    android: Platform.Android
+}[getEnv("E2E_PLATFORM")];
+assert(platform !== undefined, "unknown E2E_PLATFORM");
+assert(appPlatform(quick_app) === platform);
+expectError(function() {
+    appPlatform({});
+}, "Invalid application handle");
+
 // --- appState() and waitForClose() ---
 assert(appState(quick_app) === AppState.Running);
 expectError(function() {
@@ -353,3 +366,4 @@ assert(appState(quick_app) === AppState.Closed);
 // close() of an app that has closed on its own passes
 close(quick_app);
 assert(appState(quick_app) === AppState.Closed);
+assert(appPlatform(quick_app) === platform);

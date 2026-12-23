@@ -138,6 +138,7 @@ def run_env(args: argparse.Namespace, target: Target, full_qt: str, qt_path: Pat
         "E2E_SCRIPT": f"scripts/{script}",
         "E2E_APPS": str(args.build_dir / "test_apps"),
         "E2E_QT": full_qt,
+        "E2E_PLATFORM": target.platform,
         "E2E_ANDROID_QT_LIBS": str(qt_path / "lib") if android else "",
         "E2E_ANDROID_ABI": target.arch if android else "",
         "E2E_ANDROID_DEVICE": args.device if android else "",

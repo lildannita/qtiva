@@ -2,6 +2,7 @@
 #   E2E_SCRIPT            the scenario, relative to this file
 #   E2E_APPS              <build dir>/test_apps
 #   E2E_QT                Qt version of the app, e.g. 6.8.5 (from qtiva_qt_installs.json of the build)
+#   E2E_PLATFORM          platform of the app: linux, macos, windows, android
 #   E2E_QT_515, _65, _68  Qt versions of the build, for apps with a fixed version
 #   E2E_ANDROID_QT_LIBS   Android Qt libs of E2E_QT, added to the APK for the agent ("" on desktop)
 #   E2E_ANDROID_ABI       ABI of the device ("" on desktop)

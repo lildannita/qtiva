@@ -11,6 +11,7 @@
 
 #include "PlaybackError.hpp"
 #include "JsBridge.hpp"
+#include "app/AppInstance.hpp"
 #include "common/change_type.hpp"
 #include "common/ipc_protocol.hpp"
 #include "common/ipc_playback_protocol.hpp"
@@ -153,11 +154,19 @@ void ScriptRunner::registerApi() noexcept
     appState.setProperty(QStringLiteral("Failed"), int(AppState::Failed));
     engine_.globalObject().setProperty(QStringLiteral("AppState"), appState);
 
+    auto platform = engine_.newObject();
+    platform.setProperty(QStringLiteral("Linux"), int(core::Platform::Linux));
+    platform.setProperty(QStringLiteral("MacOS"), int(core::Platform::MacOS));
+    platform.setProperty(QStringLiteral("Windows"), int(core::Platform::Windows));
+    platform.setProperty(QStringLiteral("Android"), int(core::Platform::Android));
+    engine_.globalObject().setProperty(QStringLiteral("Platform"), platform);
+
     const char *prelude = R"(
         var launch = function(){ return __qtiva.launch.apply(__qtiva, arguments); };
         var use = function(){ return __qtiva.use.apply(__qtiva, arguments); };
         var close = function(){ return __qtiva.close.apply(__qtiva, arguments); };
         var appState = function(){ return __qtiva.appState.apply(__qtiva, arguments); };
+        var appPlatform = function(){ return __qtiva.appPlatform.apply(__qtiva, arguments); };
         var waitForClose = function(){ return __qtiva.waitForClose.apply(__qtiva, arguments); };
 
         var waitFor = function(){ return __qtiva.waitFor.apply(__qtiva, arguments); };
@@ -352,6 +361,7 @@ ScriptRunner::launchImpl(const QString &appId, const QString &profileKey, int ti
 
     bool loopFinished = false;
     bool launched = false;
+    core::Platform platform{};
     JsOptError error;
 
     const auto finishErr = [&](const QString &id, const QString &e) {
@@ -382,6 +392,7 @@ ScriptRunner::launchImpl(const QString &appId, const QString &profileKey, int ti
                          }
                          loopFinished = true;
                          launched = true;
+                         platform = appManager_.instance(id)->platform();
                          if (loop.isRunning()) {
                              loop.quit();
                          }
@@ -413,7 +424,7 @@ ScriptRunner::launchImpl(const QString &appId, const QString &profileKey, int ti
     }
 
     const quint64 handle = nextHandle_++;
-    handles_.insert(handle, HandleState{ instanceId, appId, profileKey, true });
+    handles_.insert(handle, HandleState{ instanceId, appId, profileKey, platform, true });
     Q_ASSERT(!error.has_value());
     return { handle, std::nullopt };
 }

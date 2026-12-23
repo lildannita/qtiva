@@ -615,6 +615,27 @@ QJSValue JsBridge::appState(const QJSValue &handle) noexcept
     return QJSValue(static_cast<int>(*state));
 }
 
+QJSValue JsBridge::appPlatform(const QJSValue &handle) noexcept
+{
+    auto [id, error] = unwrapHandleId(handle, true);
+    if (!error.has_value() && !runner_.handles_.contains(id)) {
+        error = QCoreApplication::translate("JsBridge", "Invalid application handle");
+    }
+
+    ScriptRunner::StepReport step;
+    step.apiName = QStringLiteral("appPlatform");
+    QJSValue platform(QJSValue::UndefinedValue);
+    if (!error.has_value()) {
+        const auto state = runner_.handles_.value(id);
+        step.appId = state.appId;
+        platform = QJSValue(static_cast<int>(state.platform));
+    }
+    step.success = !error.has_value();
+    step.error = std::move(error);
+    runner_.handleStep(step);
+    return platform;
+}
+
 void JsBridge::waitForClose(const QJSValue &handle, const QJSValue &timeout) noexcept
 {
     QElapsedTimer timer;

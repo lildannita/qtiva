@@ -22,6 +22,7 @@ public:
     Q_INVOKABLE void close(const QJSValue &handle) noexcept;
     Q_INVOKABLE void use(const QJSValue &handle) noexcept;
     Q_INVOKABLE QJSValue appState(const QJSValue &handle) noexcept;
+    Q_INVOKABLE QJSValue appPlatform(const QJSValue &handle) noexcept;
     // Waits for the app to close on its own, unlike close() it does not ask it to
     Q_INVOKABLE void waitForClose(const QJSValue &handle,
                                   const QJSValue &timeout = QJSValue()) noexcept;

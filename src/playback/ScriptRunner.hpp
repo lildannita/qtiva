@@ -10,6 +10,7 @@
 
 #include "app/AppManager.hpp"
 #include "common/ipc_playback_protocol.hpp"
+#include "cpp/Platform.hpp"
 #include "cpp/Session.hpp"
 
 namespace qtiva::playback {
@@ -56,6 +57,7 @@ private:
         QString instanceId;
         QString appId;
         QString profileKey;
+        core::Platform platform{};
         // False when the script knows that the app is gone
         bool active = true;
     };
