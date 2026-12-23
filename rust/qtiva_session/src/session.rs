@@ -436,6 +436,24 @@ impl Session {
             }
         };
 
+        // Real paths: apps may write the path of one file in different ways
+        let mapping_paths = self
+            .apps
+            .iter()
+            .map(|(app_id, app)| {
+                let path = resolve_mapping_path(app, self.config_dir());
+                let path = std::path::absolute(&path).unwrap_or(path);
+                // A new file does not exist yet, its folder may
+                let real_path = path.canonicalize().or_else(|error| {
+                    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+                        return Err(error);
+                    };
+                    dir.canonicalize().map(|dir| dir.join(name))
+                });
+                (app_id.clone(), real_path.unwrap_or(path))
+            })
+            .collect();
+
         let generated = qtiva_recorder::generate_and_write_script(
             &data,
             &GenerateJsOptions {
@@ -444,21 +462,12 @@ impl Session {
                 host_platform: Platform::host(),
                 record_profile,
                 existing_mappings: &self.mappings,
+                mapping_paths: &mapping_paths,
             },
         )?;
 
-        for (app_id, entries) in generated.new_mapping_entries() {
-            let app = self
-                .apps
-                .get(app_id)
-                .expect(format!("can't be here, if app_id ({app_id}) unknown").as_str());
-            let mapping_path = resolve_mapping_path(app, self.config_dir());
-            qtiva_mapping::append_mapping_entries(&mapping_path, entries)?;
-            // Now there is no need to update Session mappings
-            // self.mappings
-            //     .entry(app_id.clone())
-            //     .or_default()
-            //     .extend(entries.iter().cloned());
+        for (mapping_path, entries) in generated.new_mapping_entries() {
+            qtiva_mapping::append_mapping_entries(mapping_path, entries)?;
         }
 
         Ok(())
@@ -907,6 +916,59 @@ mod tests {
         let mapping_text = std::fs::read_to_string(mapping_abs).unwrap();
         assert!(mapping_text.contains("- id: existing_btn"));
         assert!(mapping_text.contains("- id: Login"));
+    }
+
+    #[test]
+    fn apps_with_one_mapping_file_share_ids() {
+        for copy_mapping in ["app.yml", "sub/../app.yml"] {
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::create_dir(dir.path().join("sub")).unwrap();
+
+            let mut session = make_record_session();
+            session.config_path = dir.path().join("qtiva.yml");
+            let SessionProfile::Record(profile) = &mut session.profile else {
+                unreachable!();
+            };
+            profile.output_dir = dir.path().into();
+            for (app_id, mapping) in [("app", "app.yml"), ("copy", copy_mapping)] {
+                session.apps.insert(
+                    app_id.into(),
+                    ValidatedApp::new(mapping.into(), BTreeMap::new()),
+                );
+            }
+
+            let mut data = RecordData::new();
+            for (instance_id, app_id, ok_path) in
+                [("first", "app", "Main/Ok1"), ("second", "copy", "Main/Ok2")]
+            {
+                data.add_event(
+                    qtiva_recorder::EventType::Launch,
+                    instance_id,
+                    app_id,
+                    "linux",
+                );
+                for (path, hint) in [
+                    ("Main/Login", r#"{"target_hint":"Login"}"#),
+                    (ok_path, r#"{"target_hint":"OK"}"#),
+                ] {
+                    data.add_action(instance_id, "buttonClick", path, hint);
+                }
+            }
+            session.flush_recordered_data(data).unwrap();
+
+            let entries =
+                qtiva_mapping::parse_and_validate_mapping(&dir.path().join("app.yml")).unwrap();
+            let entries: Vec<_> = entries.iter().map(|e| (e.id(), e.path())).collect();
+            assert_eq!(
+                entries,
+                [
+                    ("Login", "Main/Login"),
+                    ("OK", "Main/Ok1"),
+                    ("OK_2", "Main/Ok2")
+                ],
+                "mapping of the copy: {copy_mapping}"
+            );
+        }
     }
 
     #[test]

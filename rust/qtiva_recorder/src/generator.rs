@@ -24,13 +24,14 @@ pub struct GenerateJsOptions<'a> {
     pub host_platform: Platform,
     pub record_profile: &'a ValidatedRecordProfile,
     pub existing_mappings: &'a BTreeMap<String, Vec<MappingEntry>>,
+    pub mapping_paths: &'a BTreeMap<String, PathBuf>,
 }
 
 #[derive(Debug, Clone)]
 pub struct GeneratedRecording {
     script_path: PathBuf,
     script_text: String,
-    new_mapping_entries: BTreeMap<String, Vec<MappingEntry>>,
+    new_mapping_entries: BTreeMap<PathBuf, Vec<MappingEntry>>,
 }
 
 impl GeneratedRecording {
@@ -42,7 +43,7 @@ impl GeneratedRecording {
         &self.script_text
     }
 
-    pub fn new_mapping_entries(&self) -> &BTreeMap<String, Vec<MappingEntry>> {
+    pub fn new_mapping_entries(&self) -> &BTreeMap<PathBuf, Vec<MappingEntry>> {
         &self.new_mapping_entries
     }
 }
@@ -354,12 +355,14 @@ pub fn generate_and_write_script(
 fn render_script_with_mappings(
     data: &RecordData,
     options: &GenerateJsOptions<'_>,
-) -> Result<(String, BTreeMap<String, Vec<MappingEntry>>), RecordError> {
-    let mut mapping_states: BTreeMap<String, MappingState> = options
-        .existing_mappings
-        .iter()
-        .map(|(app_id, entries)| (app_id.clone(), MappingState::new(entries)))
-        .collect();
+) -> Result<(String, BTreeMap<PathBuf, Vec<MappingEntry>>), RecordError> {
+    let mut mapping_states: BTreeMap<&Path, MappingState> = BTreeMap::new();
+    for (app_id, path) in options.mapping_paths {
+        mapping_states.entry(path).or_insert_with(|| {
+            let existing = options.existing_mappings.get(app_id);
+            MappingState::new(existing.map_or(&[], Vec::as_slice))
+        });
+    }
 
     let mut live_instances: HashMap<String, LiveInstance> = HashMap::new();
     let mut used_js_vars = BTreeSet::new();
@@ -434,8 +437,8 @@ fn render_script_with_mappings(
                     current_instance_id = Some(action.instance_id.clone());
                 }
                 let mapping_state = mapping_states
-                    .entry(live.app_id.clone())
-                    .or_insert_with(|| MappingState::new(&[]));
+                    .get_mut(options.mapping_paths[&live.app_id].as_path())
+                    .expect("every mapping file has a state");
                 let rendered = render_action(action, mapping_state, options.record_profile)?;
                 items.push(rendered);
             }
@@ -452,8 +455,8 @@ fn render_script_with_mappings(
                     current_instance_id = Some(verification.instance_id.clone());
                 }
                 let mapping_state = mapping_states
-                    .entry(live.app_id.clone())
-                    .or_insert_with(|| MappingState::new(&[]));
+                    .get_mut(options.mapping_paths[&live.app_id].as_path())
+                    .expect("every mapping file has a state");
                 let target_id = mapping_state.resolve_id(&verification.target_path, None);
                 let value: Value = serde_json::from_str(&verification.value).map_err(|source| {
                     RecordError::InvalidVerificationValue {
@@ -477,11 +480,11 @@ fn render_script_with_mappings(
     let script_text = render_items(&items, options.record_profile.indent_width);
     let new_mapping_entries = mapping_states
         .into_iter()
-        .filter_map(|(app_id, state)| {
+        .filter_map(|(path, state)| {
             if state.new_entries.is_empty() {
                 None
             } else {
-                Some((app_id, state.new_entries))
+                Some((path.to_path_buf(), state.new_entries))
             }
         })
         .collect();
@@ -1519,6 +1522,10 @@ mod tests {
             host_platform: Platform::Linux,
             record_profile: make_profile(output_dir, generate_cycles),
             existing_mappings: Box::leak(Box::new(BTreeMap::new())),
+            mapping_paths: Box::leak(Box::new(BTreeMap::from([(
+                "app".to_string(),
+                PathBuf::from("app.yml"),
+            )]))),
         }
     }
 
@@ -1551,7 +1558,7 @@ mod tests {
         assert!(text.contains(
             "let main = launch(\"app\", \"linux\");\n\nuse(main);\nbuttonClick(\"Login\");\n"
         ));
-        assert_eq!(mappings["app"][0].id(), "Login");
+        assert_eq!(mappings[Path::new("app.yml")][0].id(), "Login");
     }
 
     #[test]
