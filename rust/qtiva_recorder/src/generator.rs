@@ -1354,8 +1354,47 @@ fn get_required_string_or_number(
     }
 }
 
+/// Russian follows GOST 7.79-2000 (system B) without its grave accents, which an id cannot have.
+/// deunicode writes the letters that are not listed in the same way.
 fn transliterate(input: &str) -> String {
-    deunicode(input)
+    let chars: Vec<char> = input.chars().collect();
+    let mut out = String::with_capacity(input.len());
+    for (i, &ch) in chars.iter().enumerate() {
+        let prev = i.checked_sub(1).map(|prev| chars[prev]);
+        let next = chars.get(i + 1).copied();
+        let latin = match ch.to_lowercase().next().unwrap_or(ch) {
+            'ё' => "yo",
+            'ж' => "zh",
+            'й' => "j",
+            'х' => "x",
+            'ц' if next.is_some_and(|next| "еийыЕИЙЫ".contains(next)) => "c",
+            'ц' => "cz",
+            'ч' => "ch",
+            'ш' => "sh",
+            'щ' => "shh",
+            'ю' => "yu",
+            'я' => "ya",
+            _ => {
+                out.push(ch);
+                continue;
+            }
+        };
+        // "Ёлка" -> "Yolka", "ЁЛКА" -> "YOLKA": the next letter tells, the previous one at the
+        // end of a word
+        let in_capitals = next
+            .filter(|next| next.is_alphabetic())
+            .or(prev)
+            .is_some_and(char::is_uppercase);
+        if !ch.is_uppercase() {
+            out.push_str(latin);
+        } else if in_capitals {
+            out.push_str(&latin.to_ascii_uppercase());
+        } else {
+            out.push_str(&latin[..1].to_ascii_uppercase());
+            out.push_str(&latin[1..]);
+        }
+    }
+    deunicode(&out)
 }
 
 fn sanitize_identifier(input: &str) -> Option<String> {
@@ -1908,5 +1947,33 @@ mod tests {
             render_script_with_mappings(&data, &make_options(dir.path().to_path_buf(), true))
                 .unwrap();
         assert!(text.contains("for (let i = 0; i < 3; ++i) {"));
+    }
+
+    #[test]
+    fn russian_ids_follow_gost() {
+        for (text, id) in [
+            (
+                "абвгдеёжзийклмнопрстуфхцчшщъыьэюя",
+                "abvgdeyozhzijklmnoprstufxczchshshhyeyuya",
+            ),
+            (
+                "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ",
+                "ABVGDEYOZHZIJKLMNOPRSTUFXCZCHSHSHHYEYUYA",
+            ),
+            ("ЁЛКА", "YOLKA"),
+            ("Ёлка", "Yolka"),
+            ("МОЁ", "MOYO"),
+            ("Я и ТЫ", "Ya_i_TY"),
+            ("Открыть файл…", "Otkryt_fajl"),
+            ("Функция", "Funkciya"),
+            ("Цвет", "Czvet"),
+            ("ЦЕХ", "CEX"),
+            ("Маршрут № 5", "Marshrut_No_5"),
+        ] {
+            assert_eq!(
+                sanitize_identifier(&transliterate(text)).as_deref(),
+                Some(id)
+            );
+        }
     }
 }
