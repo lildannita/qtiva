@@ -5,7 +5,7 @@ use std::{
 };
 
 use crate::{
-    args::{Lang, SetupEditorArgs},
+    args::{Lang, SetupEditorArgs, UpdateIdsArgs},
     error::SessionError,
     utils::ensure_dir,
 };
@@ -17,28 +17,29 @@ const MAPPING_SCHEMA: &str = "mapping.schema.json";
 const SCHEMA_COMMENT: &str = "# yaml-language-server: $schema=";
 
 pub struct EditorSetup {
+    passed: bool,
     report: String,
 }
 
 impl EditorSetup {
     pub fn is_requested(args: &[&str]) -> bool {
-        SetupEditorArgs::is_requested(args)
+        SetupEditorArgs::is_requested(args) || UpdateIdsArgs::is_requested(args)
     }
 
     /// `system_locale` chooses the language of the first setup without `--lang`.
     pub fn run(args: &[&str], system_locale: &str) -> Result<Self, SessionError> {
-        let args = SetupEditorArgs::parse(args)?;
+        if SetupEditorArgs::is_requested(args) {
+            Self::set_up(SetupEditorArgs::parse(args)?, system_locale)
+        } else if UpdateIdsArgs::is_requested(args) {
+            Self::update_ids(UpdateIdsArgs::parse(args)?)
+        } else {
+            unreachable!("is_requested() is checked before run()");
+        }
+    }
+
+    fn set_up(args: SetupEditorArgs, system_locale: &str) -> Result<Self, SessionError> {
         let config_path = Path::new(&args.config_path);
-        let config_dir = config_path
-            .parent()
-            .ok_or_else(|| SessionError::NoParentDir(args.config_path.clone()))?;
-        let mapping_paths: Vec<_> = qtiva_config::parse_mapping_paths(config_path)?
-            .iter()
-            .map(|path| config_dir.join(path))
-            // Apps may share a file through `copy_of`
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect();
+        let (config_dir, mapping_paths) = read_config(config_path)?;
 
         let editor_dir = config_dir.join(EDITOR_DIR);
         ensure_dir(&editor_dir)?;
@@ -56,15 +57,14 @@ impl EditorSetup {
         };
         write_file(&editor_dir.join(CONFIG_SCHEMA), config_schema)?;
         write_file(&editor_dir.join(MAPPING_SCHEMA), mapping_schema)?;
-        let ids_count = write_ids(config_path, &mapping_paths)?;
+        let ids = read_ids(&mapping_paths)?;
+        write_ids(config_path, &ids)?;
 
         let mut report = vec![
             format!("Editor files are written to {}", editor_dir.display()),
-            format!("Ids from the mapping files: {ids_count}"),
+            format!("Ids from the mapping files: {}", ids.len()),
         ];
-        for path in mapping_paths.iter().filter(|path| !path.is_file()) {
-            report.push(format!("No mapping file yet: {}", path.display()));
-        }
+        report.extend(missing_files(&mapping_paths));
 
         let jsconfig_path = config_dir.join("jsconfig.json");
         if !jsconfig_path.exists() {
@@ -93,8 +93,61 @@ impl EditorSetup {
         }
 
         Ok(Self {
+            passed: true,
             report: report.join("\n"),
         })
+    }
+
+    fn update_ids(args: UpdateIdsArgs) -> Result<Self, SessionError> {
+        let config_path = Path::new(&args.config_path);
+        let (config_dir, mapping_paths) = read_config(config_path)?;
+        let editor_dir = config_dir.join(EDITOR_DIR);
+        if !editor_dir.is_dir() {
+            return Ok(Self {
+                passed: false,
+                report: format!(
+                    "No folder {}, to create it: qtiva {} --setup-editor",
+                    editor_dir.display(),
+                    args.config_path
+                ),
+            });
+        }
+
+        let ids = read_ids(&mapping_paths)?;
+        let ids_path = ids_path(config_path);
+        let written = written_ids(&ids_path);
+        let passed = !args.check || written.as_ref() == Some(&ids);
+        let mut report = Vec::new();
+        if !args.check {
+            write_ids(config_path, &ids)?;
+            report.push(format!("Ids from the mapping files: {}", ids.len()));
+        } else if passed {
+            report.push(format!("{} is up to date", ids_path.display()));
+        } else {
+            report.push(format!("{} is out of date", ids_path.display()));
+            let written = written.unwrap_or_default();
+            for (title, from, other) in [("Missing", &ids, &written), ("Extra", &written, &ids)] {
+                let ids: Vec<_> = from.difference(other).map(String::as_str).collect();
+                if !ids.is_empty() {
+                    report.push(format!("{title}: {}", ids.join(", ")));
+                }
+            }
+            report.push(format!(
+                "To update: qtiva {} --update-ids",
+                args.config_path
+            ));
+        }
+        report.extend(missing_files(&mapping_paths));
+
+        Ok(Self {
+            passed,
+            report: report.join("\n"),
+        })
+    }
+
+    /// False when `--check` finds a difference or there is nothing to update yet.
+    pub fn passed(&self) -> bool {
+        self.passed
     }
 
     pub fn report(&self) -> &str {
@@ -108,9 +161,31 @@ pub(crate) fn refresh_ids(
     mapping_paths: &[PathBuf],
 ) -> Result<(), SessionError> {
     if config_path.with_file_name(EDITOR_DIR).is_dir() {
-        write_ids(config_path, mapping_paths)?;
+        write_ids(config_path, &read_ids(mapping_paths)?)?;
     }
     Ok(())
+}
+
+/// The folder of the config and the mapping files of its apps.
+fn read_config(config_path: &Path) -> Result<(&Path, Vec<PathBuf>), SessionError> {
+    let config_dir = config_path
+        .parent()
+        .ok_or_else(|| SessionError::NoParentDir(config_path.display().to_string()))?;
+    let mapping_paths = qtiva_config::parse_mapping_paths(config_path)?
+        .iter()
+        .map(|path| config_dir.join(path))
+        // Apps may share a file through `copy_of`
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    Ok((config_dir, mapping_paths))
+}
+
+fn missing_files(mapping_paths: &[PathBuf]) -> impl Iterator<Item = String> + '_ {
+    mapping_paths
+        .iter()
+        .filter(|path| !path.is_file())
+        .map(|path| format!("No mapping file yet: {}", path.display()))
 }
 
 /// Editors look for the schema from the folder of the YAML file.
@@ -149,32 +224,46 @@ fn written_lang(path: &Path) -> Option<Lang> {
     Lang::from_code(code)
 }
 
-/// Every config of the directory has its own file, TypeScript merges the interfaces.
-fn write_ids(config_path: &Path, mapping_paths: &[PathBuf]) -> Result<usize, SessionError> {
+fn read_ids(mapping_paths: &[PathBuf]) -> Result<BTreeSet<String>, SessionError> {
     let mut ids = BTreeSet::new();
     for path in mapping_paths.iter().filter(|path| path.is_file()) {
         for entry in qtiva_mapping::parse_and_validate_mapping(path)? {
             ids.insert(entry.id().to_string());
         }
     }
+    Ok(ids)
+}
 
-    let mut text =
-        String::from("// Generated by qtiva from the mapping files, changes are lost.\n\n");
-    text.push_str("interface MappingIds {\n");
-    for id in &ids {
-        text.push_str(&format!("    {id}: true;\n"));
-    }
-    text.push_str("}\n");
-
+/// Every config of the directory has its own file, TypeScript merges the interfaces.
+fn ids_path(config_path: &Path) -> PathBuf {
     let config_name = config_path
         .file_stem()
         .unwrap_or_default()
         .to_string_lossy();
-    let path = config_path
+    config_path
         .with_file_name(EDITOR_DIR)
-        .join(format!("ids-{config_name}.d.ts"));
-    write_file(&path, &text)?;
-    Ok(ids.len())
+        .join(format!("ids-{config_name}.d.ts"))
+}
+
+/// The ids of an existing file, from its "    ok_button: true;" lines.
+fn written_ids(path: &Path) -> Option<BTreeSet<String>> {
+    let text = fs::read_to_string(path).ok()?;
+    let ids = text
+        .lines()
+        .filter_map(|line| Some(line.trim().strip_suffix(": true;")?.to_string()))
+        .collect();
+    Some(ids)
+}
+
+fn write_ids(config_path: &Path, ids: &BTreeSet<String>) -> Result<(), SessionError> {
+    let mut text =
+        String::from("// Generated by qtiva from the mapping files, changes are lost.\n\n");
+    text.push_str("interface MappingIds {\n");
+    for id in ids {
+        text.push_str(&format!("    {id}: true;\n"));
+    }
+    text.push_str("}\n");
+    write_file(&ids_path(config_path), &text)
 }
 
 fn write_file(path: &Path, text: &str) -> Result<(), SessionError> {
@@ -350,6 +439,59 @@ apps:
         fs::write(&config, format!("{CONFIG_LINE}\n{CONFIG}")).unwrap();
         let setup = EditorSetup::run(&args, "en-US").unwrap();
         assert!(!setup.report().contains(CONFIG_LINE));
+    }
+
+    #[test]
+    fn update_ids_writes_ids_only() {
+        let (dir, config) = project();
+        let args = [config.as_str(), "--update-ids"];
+
+        let setup = EditorSetup::run(&args, "en-US").unwrap();
+        assert!(!setup.passed());
+        assert!(setup.report().contains("--setup-editor"));
+        assert!(!dir.path().join(EDITOR_DIR).exists());
+
+        fs::create_dir(dir.path().join(EDITOR_DIR)).unwrap();
+        let setup = EditorSetup::run(&args, "en-US").unwrap();
+        assert!(setup.passed());
+        assert!(setup.report().contains("viewer.yml"), "{}", setup.report());
+        assert!(read(&dir, ".qtiva/ids-demo.d.ts").contains("    ok_button: true;\n"));
+        assert!(!dir.path().join(".qtiva/qtiva.d.ts").exists());
+        assert!(!dir.path().join("jsconfig.json").exists());
+    }
+
+    #[test]
+    fn check_compares_ids() {
+        const IDS: &str = ".qtiva/ids-demo.d.ts";
+        let (dir, config) = project();
+        let ids_path = dir.path().join(IDS);
+        let check = || {
+            let setup = EditorSetup::run(&[&config, "--update-ids", "--check"], "en-US").unwrap();
+            (setup.passed(), setup.report().to_string())
+        };
+
+        assert!(!check().0);
+        fs::create_dir(dir.path().join(EDITOR_DIR)).unwrap();
+        let (passed, report) = check();
+        assert!(!passed && report.contains("Missing: ok_button"), "{report}");
+        assert!(!ids_path.exists());
+
+        EditorSetup::run(&[&config, "--update-ids"], "en-US").unwrap();
+        assert!(check().0);
+        fs::write(&ids_path, read(&dir, IDS).replace('\n', "\r\n")).unwrap();
+        assert!(check().0);
+
+        fs::write(
+            dir.path().join("mappings/editor.yml"),
+            "- id: cancel_button\n  path: \"Window/cancel\"\n",
+        )
+        .unwrap();
+        let old = read(&dir, IDS);
+        let (passed, report) = check();
+        assert!(!passed);
+        assert!(report.contains("Missing: cancel_button"), "{report}");
+        assert!(report.contains("Extra: ok_button"), "{report}");
+        assert_eq!(read(&dir, IDS), old);
     }
 
     #[test]

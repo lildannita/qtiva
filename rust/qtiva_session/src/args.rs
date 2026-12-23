@@ -138,6 +138,45 @@ impl SetupEditorArgs {
     }
 }
 
+/// Parsed CLI arguments of `qtiva <config.yml> --update-ids [--check]`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UpdateIdsArgs {
+    pub config_path: String,
+    pub check: bool,
+}
+
+impl UpdateIdsArgs {
+    const FLAG: &'static str = "--update-ids";
+
+    pub fn is_requested(args: &[&str]) -> bool {
+        args.contains(&Self::FLAG)
+    }
+
+    pub fn parse(args: &[&str]) -> Result<Self, SessionError> {
+        let mut config_path: Option<&str> = None;
+        let mut check = false;
+
+        for arg in args.iter().copied() {
+            if arg == Self::FLAG {
+                continue;
+            }
+            if arg == "--check" {
+                check = true;
+                continue;
+            }
+            if arg.starts_with("--") || config_path.is_some() {
+                return Err(SessionError::UnknownArgument(arg.to_string()));
+            }
+            config_path = Some(arg);
+        }
+
+        Ok(Self {
+            config_path: config_path.ok_or(SessionError::NoConfigPath)?.to_string(),
+            check,
+        })
+    }
+}
+
 fn try_parse_mode_arg(
     arg: &str,
     profile: &str,
@@ -267,6 +306,31 @@ mod tests {
 
         let err =
             SetupEditorArgs::parse(&["config.yml", "--setup-editor", "--record"]).unwrap_err();
+        assert!(matches!(err, SessionError::UnknownArgument(_)));
+    }
+
+    #[test]
+    fn update_ids() {
+        assert!(!UpdateIdsArgs::is_requested(&["config.yml", "--record"]));
+        assert!(UpdateIdsArgs::is_requested(&["config.yml", "--update-ids"]));
+
+        let parsed = UpdateIdsArgs::parse(&["config.yml", "--update-ids"]).unwrap();
+        assert_eq!(parsed.config_path, "config.yml");
+        assert!(!parsed.check);
+
+        let parsed = UpdateIdsArgs::parse(&["--check", "--update-ids", "config.yml"]).unwrap();
+        assert_eq!(parsed.config_path, "config.yml");
+        assert!(parsed.check);
+
+        let err = UpdateIdsArgs::parse(&["--update-ids"]).unwrap_err();
+        assert!(matches!(err, SessionError::NoConfigPath));
+
+        for other in ["--record", "--playback", "--setup-editor", "--lang"] {
+            let err = UpdateIdsArgs::parse(&["config.yml", "--update-ids", other]).unwrap_err();
+            assert!(matches!(err, SessionError::UnknownArgument(_)), "{other}");
+        }
+
+        let err = ParsedArgs::parse(&["config.yml", "--playback", "--check"]).unwrap_err();
         assert!(matches!(err, SessionError::UnknownArgument(_)));
     }
 

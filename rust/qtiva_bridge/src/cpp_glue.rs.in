@@ -92,6 +92,7 @@ foreign_class!(
         fn run(args: &[QRustStrView], system_locale: QRustStrView) -> Result<EditorSetup, CoreError> {
             EditorSetup::run(args, system_locale).map_err(CoreError::from)
         }
+        fn EditorSetup::passed(&self) -> bool;
         fn EditorSetup::report(&self) -> QRustStrView;
     }
 );

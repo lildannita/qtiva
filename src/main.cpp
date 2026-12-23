@@ -52,11 +52,12 @@ int main(int argc, char *argv[])
             qtiva::utils::log::error(qtiva::core::takeError(std::move(setupRaw)).display());
             return EXIT_FAILURE;
         }
-        const QString report = qtiva::core::value(setupRaw).report();
+        const auto &setup = qtiva::core::value(setupRaw);
+        const QString report = setup.report();
         for (const auto &line : report.split(QLatin1Char('\n'))) {
             qtiva::utils::log::info(line);
         }
-        return EXIT_SUCCESS;
+        return setup.passed() ? EXIT_SUCCESS : EXIT_FAILURE;
     }
 
     auto sessionRaw = qtiva::core::Session::init(std::move(args));
