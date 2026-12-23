@@ -34,6 +34,18 @@ fn parse_duration(input: &str) -> Result<Duration, ConfigError> {
     Ok(d)
 }
 
+fn parse_timeout(input: &str) -> Result<Duration, ConfigError> {
+    let timeout = parse_duration(input)?;
+    if timeout < Duration::from_millis(1) {
+        return Err(ConfigError::InvalidDuration {
+            value: input.trim().into(),
+            reason: "timeout must be >= 1ms",
+        });
+    }
+
+    Ok(timeout)
+}
+
 pub(crate) fn deserialize_duration<'de, D>(de: D) -> Result<Duration, D::Error>
 where
     D: Deserializer<'de>,
@@ -48,6 +60,23 @@ where
 {
     let opt = Option::<String>::deserialize(de)?;
     opt.map(|s| parse_duration(&s).map_err(D::Error::custom))
+        .transpose()
+}
+
+pub(crate) fn deserialize_timeout<'de, D>(de: D) -> Result<Duration, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let s = String::deserialize(de)?;
+    parse_timeout(&s).map_err(D::Error::custom)
+}
+
+pub(crate) fn deserialize_timeout_opt<'de, D>(de: D) -> Result<Option<Duration>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let opt = Option::<String>::deserialize(de)?;
+    opt.map(|s| parse_timeout(&s).map_err(D::Error::custom))
         .transpose()
 }
 

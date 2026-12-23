@@ -101,7 +101,6 @@ impl Session {
     pub fn default_timeout_ms(&self) -> u64 {
         match &self.profile {
             SessionProfile::Record(_) => unreachable!("playback info requested in record mode"),
-            // TODO: check if `1 <= timeout <= int::max()`
             SessionProfile::Playback(profile) => profile.timeout.as_millis() as u64,
         }
     }

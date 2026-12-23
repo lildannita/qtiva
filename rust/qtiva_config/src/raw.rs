@@ -1,7 +1,10 @@
 use crate::{
     constants,
     constants::TextIndexBehavior,
-    duration::{deserialize_duration, deserialize_duration_opt},
+    duration::{
+        deserialize_duration, deserialize_duration_opt, deserialize_timeout,
+        deserialize_timeout_opt,
+    },
     script_template::{deserialize_script_template, deserialize_script_template_opt},
 };
 use qtiva_common::Platform;
@@ -117,7 +120,7 @@ pub(crate) struct RawRecordProfile {
 pub(crate) struct RawPlaybackSection {
     #[serde(
         default = "constants::default_playback_timeout",
-        deserialize_with = "deserialize_duration"
+        deserialize_with = "deserialize_timeout"
     )]
     pub timeout: Duration,
     #[serde(default = "constants::default_show_elapsed")]
@@ -142,7 +145,7 @@ pub(crate) struct RawPlaybackSection {
 #[serde(deny_unknown_fields)]
 pub(crate) struct RawPlaybackProfile {
     pub copy_of: Option<String>,
-    #[serde(default, deserialize_with = "deserialize_duration_opt")]
+    #[serde(default, deserialize_with = "deserialize_timeout_opt")]
     pub timeout: Option<Duration>,
     pub show_elapsed: Option<bool>,
     pub show_app_log: Option<bool>,

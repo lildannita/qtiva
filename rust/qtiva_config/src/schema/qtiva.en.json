@@ -207,7 +207,7 @@
         "timeout": {
             "description": "How long every command waits: 500ms, 5s, 1m30s. From 1ms to 1h. Default: 5s.",
             "type": "string",
-            "pattern": "[a-z]"
+            "pattern": "[1-9].*[a-z]"
         },
         "step_delay": {
             "description": "Pause before every action, to follow the run by eye: 500ms, 1s. Up to 1h. Default: 0s.",

@@ -904,6 +904,37 @@ playback:
     assert!(matches!(&err, ConfigError::Yaml(_)), "got: {err:?}");
 }
 
+#[test]
+fn timeout_is_at_least_one_millisecond() {
+    let config = r#"
+project: test
+apps:
+  app1:
+    mapping: ./m.yaml
+    profiles:
+      linux:
+        path: /bin/app
+playback:
+  step_delay: 0s
+  scripts: [./test.js]
+"#;
+    for (timeout, valid) in [("0s", false), ("500us", false), ("1ms", true)] {
+        for playback in [
+            format!("  timeout: {timeout}"),
+            format!("  profiles: {{ playback-ci: {{ timeout: {timeout} }} }}"),
+        ] {
+            let result = parse_and_validate_str(&format!("{config}{playback}"), &empty_dotenv!());
+            match result {
+                Ok(_) => assert!(valid, "{playback}"),
+                Err(err) => assert!(
+                    !valid && err.to_string().contains("timeout must be >= 1ms"),
+                    "{playback}: {err:?}"
+                ),
+            }
+        }
+    }
+}
+
 // ==========================================================================
 // Reserved QTIVA_* env keys
 // ==========================================================================
