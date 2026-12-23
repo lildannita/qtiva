@@ -12,6 +12,14 @@ pub enum ConfigError {
     #[error("Config contains unclosed variable reference: {0}")]
     UnclosedVar(String),
 
+    #[error(
+        "Unknown variable '{0}' (available: ${{qtiva:run_tmp_dir}}, ${{qtiva:script_tmp_dir}})"
+    )]
+    UnknownQtivaVar(String),
+
+    #[error("'{0}': temporary directories are available only in 'args', 'env' and 'working_dir' of desktop profiles")]
+    QtivaVarNotAllowed(String),
+
     #[error("Failed to determine parent directory for config path: '{0}'")]
     NoParentDir(String),
 

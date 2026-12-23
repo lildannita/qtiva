@@ -55,7 +55,7 @@ pub enum SessionError {
 
     // === CLI arguments ===
     #[error(
-        "Usage: qtiva <config_path> --record[-<name>] | --playback[-<name>] [--script <path>]..."
+        "Usage: qtiva <config_path> --record[-<name>] | --playback[-<name>] [--script <path>]... [--keep-tmp]"
     )]
     Usage,
 

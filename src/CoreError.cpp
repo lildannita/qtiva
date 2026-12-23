@@ -36,6 +36,18 @@ QString CoreError::display() const noexcept
         return QCoreApplication::translate("CoreError",
                                            "Config contains unclosed variable reference: %1")
             .arg(param_at(0));
+    case CoreErrorType::ConfigUnknownQtivaVar:
+        assert(params_count() == 1);
+        return QCoreApplication::translate("CoreError",
+                                           "Unknown variable '%1' (available: "
+                                           "${qtiva:run_tmp_dir}, ${qtiva:script_tmp_dir})")
+            .arg(param_at(0));
+    case CoreErrorType::ConfigQtivaVarNotAllowed:
+        assert(params_count() == 1);
+        return QCoreApplication::translate(
+                   "CoreError", "'%1': temporary directories are available only in 'args', 'env' "
+                                "and 'working_dir' of desktop profiles")
+            .arg(param_at(0));
     case CoreErrorType::ConfigNoParentDir:
         assert(params_count() == 1);
         return QCoreApplication::translate(
@@ -439,7 +451,8 @@ QString CoreError::display() const noexcept
     case CoreErrorType::SessionUsage:
         return QCoreApplication::translate("CoreError",
                                            "Usage: qtiva <config_path> --record[-<name>] | "
-                                           "--playback[-<name>] [--script <path>]...");
+                                           "--playback[-<name>] [--script <path>]... "
+                                           "[--keep-tmp]");
     case CoreErrorType::SessionConflictingModes:
         return QCoreApplication::translate("CoreError",
                                            "Cannot specify both --record and --playback");

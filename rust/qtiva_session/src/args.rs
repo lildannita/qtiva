@@ -1,19 +1,20 @@
 use crate::error::SessionError;
 use qtiva_common::LaunchMode;
 
-/// Parsed CLI arguments: config path, launch mode, scripts to play.
+/// Parsed CLI arguments: config path, launch mode, scripts to play, whether to keep temporary data.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParsedArgs {
     pub config_path: String,
     pub mode: LaunchMode,
     pub scripts: Vec<String>,
+    pub keep_tmp: bool,
 }
 
 impl ParsedArgs {
     /// Parse CLI arguments.
     ///
     /// Expected usage:
-    /// `qtiva <config.yml> --record[-<profile>] | --playback[-<profile>] [--script <path>]...`
+    /// `qtiva <config.yml> --record[-<profile>] | --playback[-<profile>] [--script <path>]... [--keep-tmp]`
     ///
     /// Order of arguments does not matter. The first non-flag argument is treated
     /// as the config file path.
@@ -21,6 +22,7 @@ impl ParsedArgs {
         let mut config_path: Option<&str> = None;
         let mut mode: Option<LaunchMode> = None;
         let mut scripts: Vec<String> = Vec::new();
+        let mut keep_tmp = false;
 
         if args.len() == 0 {
             return Err(SessionError::Usage);
@@ -31,6 +33,10 @@ impl ParsedArgs {
             if arg == "--script" {
                 let path = args.next().ok_or(SessionError::Usage)?;
                 scripts.push(path.to_string());
+                continue;
+            }
+            if arg == "--keep-tmp" {
+                keep_tmp = true;
                 continue;
             }
 
@@ -64,6 +70,7 @@ impl ParsedArgs {
             config_path: config_path.to_string(),
             mode,
             scripts,
+            keep_tmp,
         })
     }
 }
@@ -146,6 +153,16 @@ mod tests {
 
         let err = ParsedArgs::parse(&["config.yml", "--record", "--script", "a.js"]).unwrap_err();
         assert!(matches!(err, SessionError::ScriptsInRecord));
+    }
+
+    #[test]
+    fn keep_tmp() {
+        let parsed = ParsedArgs::parse(&["config.yml", "--record"]).unwrap();
+        assert!(!parsed.keep_tmp);
+
+        let parsed = ParsedArgs::parse(&["--keep-tmp", "config.yml", "--playback"]).unwrap();
+        assert!(parsed.keep_tmp);
+        assert_eq!(parsed.config_path, "config.yml");
     }
 
     #[test]

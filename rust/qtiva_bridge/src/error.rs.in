@@ -7,6 +7,8 @@ foreign_enum!(
         ConfigEmptyPath = CoreErrorType::ConfigEmptyPath,
         ConfigEmptyVar = CoreErrorType::ConfigEmptyVar,
         ConfigUnclosedVar = CoreErrorType::ConfigUnclosedVar,
+        ConfigUnknownQtivaVar = CoreErrorType::ConfigUnknownQtivaVar,
+        ConfigQtivaVarNotAllowed = CoreErrorType::ConfigQtivaVarNotAllowed,
         ConfigNoParentDir = CoreErrorType::ConfigNoParentDir,
         ConfigDotenv = CoreErrorType::ConfigDotenv,
         ConfigIo = CoreErrorType::ConfigIo,

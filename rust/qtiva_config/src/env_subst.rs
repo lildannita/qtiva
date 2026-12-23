@@ -2,10 +2,17 @@ use std::{collections::BTreeMap, path::PathBuf};
 
 use crate::ConfigError;
 
+/// One directory for a whole qtiva run. The session puts the path in at launch.
+pub const RUN_TMP_DIR: &str = "${qtiva:run_tmp_dir}";
+/// A new directory for every script. The session puts the path in at launch.
+pub const SCRIPT_TMP_DIR: &str = "${qtiva:script_tmp_dir}";
+
 /// Substitute `${VAR}` placeholders in a string.
 /// Lookup order:
 /// 1. `env_map` (from the `env:` section of the config)
 /// 2. System environment variables
+///
+/// `${qtiva:...}` stays as it is, only its name is checked.
 fn substitute(
     input: &str,
     env_map: &BTreeMap<String, String>,
@@ -35,7 +42,13 @@ fn substitute(
                 return Err(ConfigError::EmptyVar);
             }
 
-            if let Some(val) = env_map
+            if var_name.starts_with("qtiva:") {
+                let marker = format!("${{{var_name}}}");
+                if marker != RUN_TMP_DIR && marker != SCRIPT_TMP_DIR {
+                    return Err(ConfigError::UnknownQtivaVar(marker));
+                }
+                result.push_str(&marker);
+            } else if let Some(val) = env_map
                 .get(&var_name)
                 .cloned()
                 .or_else(|| std::env::var(&var_name).ok())
@@ -61,6 +74,19 @@ fn substitute(
 }
 
 pub(crate) fn substitute_str(
+    raw: &str,
+    env: &BTreeMap<String, String>,
+    top_level_info: Option<(&str, &str)>,
+) -> Result<String, ConfigError> {
+    let value = substitute(raw, env, top_level_info)?;
+    if value.contains(RUN_TMP_DIR) || value.contains(SCRIPT_TMP_DIR) {
+        return Err(ConfigError::QtivaVarNotAllowed(value));
+    }
+    Ok(value)
+}
+
+/// For the values the session completes at launch: `${qtiva:...}` is allowed.
+pub(crate) fn substitute_launch_str(
     raw: &str,
     env: &BTreeMap<String, String>,
     top_level_info: Option<(&str, &str)>,

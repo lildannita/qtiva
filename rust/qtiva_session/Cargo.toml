@@ -8,6 +8,7 @@ rust-version.workspace = true
 log.workspace = true
 thiserror.workspace = true
 serde.workspace = true
+tempfile.workspace = true
 
 qtiva_apk.workspace = true
 qtiva_common.workspace = true
@@ -19,7 +20,6 @@ qtiva_recorder.workspace = true
 
 [dev-dependencies]
 qtiva_test_support.workspace = true
-tempfile.workspace = true
 serial_test = "3.4.0"
 
 [features]

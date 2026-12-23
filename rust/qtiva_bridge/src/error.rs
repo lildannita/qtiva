@@ -5,6 +5,8 @@ pub enum CoreErrorType {
     ConfigEmptyPath,
     ConfigEmptyVar,
     ConfigUnclosedVar,
+    ConfigUnknownQtivaVar,
+    ConfigQtivaVarNotAllowed,
     ConfigNoParentDir,
     ConfigDotenv,
     ConfigIo,
@@ -175,6 +177,16 @@ impl From<qtiva_config::ConfigError> for CoreError {
             ConfigError::UnclosedVar(f) => (
                 CoreErrorType::ConfigUnclosedVar,
                 "CFG_UNC_VAR",
+                vec![f.clone()],
+            ),
+            ConfigError::UnknownQtivaVar(f) => (
+                CoreErrorType::ConfigUnknownQtivaVar,
+                "CFG_UNK_QVAR",
+                vec![f.clone()],
+            ),
+            ConfigError::QtivaVarNotAllowed(f) => (
+                CoreErrorType::ConfigQtivaVarNotAllowed,
+                "CFG_QVAR_PLACE",
                 vec![f.clone()],
             ),
             ConfigError::NoParentDir(f) => (

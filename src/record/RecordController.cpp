@@ -9,6 +9,7 @@
 
 #include "common/ipc_protocol.hpp"
 #include "utils/result.hpp"
+#include "utils/user_log.hpp"
 #include "utils/QtivaStackWidget.hpp"
 #include "app/AppManager.hpp"
 #include "app/AppInstance.hpp"
@@ -46,6 +47,13 @@ RecordController::RecordController(core::Session session, QWidget *parent) noexc
     this->setWindowIcon(QIcon(":/icons/logo.svg"));
     this->setFixedWidth(style::dialogMinWidth());
     this->setStyleSheet(style::dialogStyleSheet());
+
+    connect(this, &QDialog::finished, this, [this]() {
+        const auto keptTmpDir = session_.keptTmpDir();
+        if (keptTmpDir.has_value()) {
+            utils::log::info(tr("Temporary directories are kept: %1").arg(*keptTmpDir));
+        }
+    });
 
     // ======== AppManager ========
     connect(&appManager_, &app::AppManager::appCriticalError, this,

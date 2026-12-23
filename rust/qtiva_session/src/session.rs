@@ -1,11 +1,12 @@
 use log::debug;
 use std::{
     collections::BTreeMap,
-    fs,
     path::{Path, PathBuf},
 };
 
-use crate::{args::ParsedArgs, error::SessionError, AppCatalog};
+use crate::{
+    args::ParsedArgs, error::SessionError, tmp_dirs::TmpDirs, utils::ensure_dir, AppCatalog,
+};
 use qtiva_apk::{AndroidLaunch, AndroidTools, ApkBadging, ApkError, ApkInfo, RepackedApk};
 use qtiva_common::{Arch, LaunchMode, Platform};
 use qtiva_config::{
@@ -76,6 +77,7 @@ pub struct Session {
     run_count: u16,
     next_android_port: u16,
     android_tools: Option<AndroidTools>,
+    tmp_dirs: TmpDirs,
 }
 
 impl Session {
@@ -132,6 +134,15 @@ impl Session {
                 profile.scripts.get(index).expect("index out of bounds")
             }
         }
+    }
+    /// Call before a single script runs: from here on it has its own temporary directory.
+    pub fn start_script(&mut self, index: usize) {
+        let script = self.script_at(index).to_path_buf();
+        self.tmp_dirs.start_script(&script);
+    }
+    #[inline]
+    pub fn kept_tmp_dir(&self) -> Option<&Path> {
+        self.tmp_dirs.kept()
     }
     #[inline]
     pub fn mapping_len_for(&self, app_id: &str) -> usize {
@@ -193,6 +204,7 @@ impl Session {
             next_android_port: ADB_BASE_PORT,
             // Lazy initialization when first `launch_android` will be called
             android_tools: None,
+            tmp_dirs: TmpDirs::new(parsed_args.keep_tmp),
         })
     }
 
@@ -244,7 +256,9 @@ impl Session {
 
         match &profile.kind {
             ProfileKind::Desktop(desktop) => {
-                self.launch_desktop(app_id, profile_key.as_str(), desktop, &ipc_server_name)
+                let mut desktop = desktop.clone();
+                self.tmp_dirs.substitute(&mut desktop)?;
+                self.launch_desktop(app_id, profile_key.as_str(), &desktop, &ipc_server_name)
             }
             ProfileKind::Android(android) => {
                 let android = android.clone();
@@ -563,19 +577,6 @@ fn resolve_path(path: &mut std::path::PathBuf, base: &Path) {
     }
 }
 
-/// Create directory (and parents) if it does not exist.
-fn ensure_dir(path: &Path) -> Result<(), SessionError> {
-    if !path.exists() {
-        fs::create_dir_all(path).map_err(|e| SessionError::DirCreation {
-            path: path.to_path_buf(),
-            source: e,
-        })?;
-    } else if !path.is_dir() {
-        return Err(SessionError::IsNotDir(path.into()));
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -597,6 +598,7 @@ mod tests {
             run_count: 0,
             next_android_port: ADB_BASE_PORT,
             android_tools: None,
+            tmp_dirs: TmpDirs::new(false),
         }
     }
 
@@ -621,6 +623,7 @@ mod tests {
             run_count: 0,
             next_android_port: ADB_BASE_PORT,
             android_tools: None,
+            tmp_dirs: TmpDirs::new(false),
         }
     }
 
@@ -867,6 +870,7 @@ mod tests {
             run_count: 0,
             next_android_port: ADB_BASE_PORT,
             android_tools: None,
+            tmp_dirs: TmpDirs::new(false),
         };
 
         let mut data = RecordData::new();

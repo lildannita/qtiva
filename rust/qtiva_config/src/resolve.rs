@@ -1,4 +1,7 @@
-use std::collections::{BTreeMap, HashMap};
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::PathBuf,
+};
 
 use crate::{
     env_subst::*,
@@ -226,11 +229,12 @@ fn resolve_profile(
             })?;
         let path = substitute_path(path_str, &profile_env, Some((app_id, name)))?;
 
-        let working_dir = substitute_opt_path(
-            raw.working_dir.as_deref(),
-            &profile_env,
-            Some((app_id, name)),
-        )?;
+        let working_dir = raw
+            .working_dir
+            .as_deref()
+            .map(|dir| substitute_launch_str(dir, &profile_env, top_level_info))
+            .transpose()?
+            .map(PathBuf::from);
 
         let qt_libs =
             substitute_opt_path(raw.qt_libs.as_deref(), &profile_env, Some((app_id, name)))?;
@@ -243,7 +247,7 @@ fn resolve_profile(
         };
         let args: Vec<String> = args_src
             .iter()
-            .map(|a| subst(a))
+            .map(|a| substitute_launch_str(a, &profile_env, top_level_info))
             .collect::<Result<Vec<_>, _>>()?;
 
         ProfileKind::Desktop(DesktopProfile {

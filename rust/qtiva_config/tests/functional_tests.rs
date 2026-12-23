@@ -7,6 +7,7 @@ use std::{
 use qtiva_common::Platform;
 use qtiva_config::{
     parse_and_validate_config, parse_and_validate_str, ConfigError, ProfileKind, TextIndexBehavior,
+    RUN_TMP_DIR, SCRIPT_TMP_DIR,
 };
 
 macro_rules! tests_data {
@@ -274,6 +275,84 @@ apps:
         ),
         "got: {err:?}"
     );
+}
+
+#[test]
+fn tmp_dirs_stay_for_the_launch() {
+    let yaml = r#"
+project: test
+env: { DATA: "${qtiva:script_tmp_dir}/data" }
+apps:
+  app1:
+    mapping: ./test.yaml
+    args: ["--fake-paths", "${qtiva:run_tmp_dir}", "${DATA}"]
+    profiles:
+      linux:
+        path: /usr/bin/app
+        working_dir: ${qtiva:run_tmp_dir}
+"#;
+    let config = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap();
+    let ProfileKind::Desktop(desktop) = &config.apps["app1"].profiles()["linux"].kind else {
+        panic!("not a desktop profile");
+    };
+    let script_data = format!("{SCRIPT_TMP_DIR}/data");
+    assert_eq!(
+        desktop.args,
+        ["--fake-paths", RUN_TMP_DIR, script_data.as_str()]
+    );
+    assert_eq!(desktop.env["DATA"], script_data);
+    assert_eq!(desktop.working_dir, Some(PathBuf::from(RUN_TMP_DIR)));
+}
+
+#[test]
+fn unknown_qtiva_var_returns_error() {
+    let yaml = r#"
+project: test
+apps:
+  app1:
+    mapping: ./test.yaml
+    args: ["${qtiva:tmp_dir}"]
+    profiles:
+      linux:
+        path: /usr/bin/app
+"#;
+    let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+    assert!(
+        matches!(&err, ConfigError::UnknownQtivaVar(name) if name == "${qtiva:tmp_dir}"),
+        "got: {err:?}"
+    );
+}
+
+#[test]
+fn tmp_dirs_not_allowed_outside_desktop_launch() {
+    let in_mapping = r#"
+project: test
+apps:
+  app1:
+    mapping: ${qtiva:run_tmp_dir}/test.yaml
+    profiles:
+      linux:
+        path: /usr/bin/app
+"#;
+    let in_android = r#"
+project: test
+apps:
+  app1:
+    mapping: ./test.yaml
+    profiles:
+      android:
+        apk: ./app.apk
+        qt_libs: /qt/lib
+        intent_extras:
+          es_data: ${qtiva:script_tmp_dir}
+"#;
+    for yaml in [in_mapping, in_android] {
+        let err = parse_and_validate_str(yaml, &empty_dotenv!()).unwrap_err();
+        assert!(
+            matches!(&err, ConfigError::QtivaVarNotAllowed(_)),
+            "got: {err:?}"
+        );
+    }
 }
 
 // ==========================================================================

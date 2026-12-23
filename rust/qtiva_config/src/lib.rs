@@ -11,6 +11,7 @@ use log::debug;
 use std::{collections::BTreeMap, path::Path};
 
 pub use constants::TextIndexBehavior;
+pub use env_subst::{RUN_TMP_DIR, SCRIPT_TMP_DIR};
 pub use error::ConfigError;
 pub use script_template::{parse_index_spec, IndexSpec};
 pub use validated::{

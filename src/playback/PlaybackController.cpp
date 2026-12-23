@@ -91,6 +91,7 @@ int PlaybackController::run() noexcept
 
     for (size_t i = 0; i < summary.total; i++) {
         const auto scriptPath = session_.scriptAt(i);
+        session_.startScript(i);
         ScriptRunner runner(session_);
         utils::log::info(
             QCoreApplication::translate("PlaybackController", "Running script %1").arg(scriptPath));
@@ -138,6 +139,12 @@ int PlaybackController::run() noexcept
     }
     utils::log::sessionReport(summary.total, summary.passed, summary.failed, summary.elapsedMs,
                               reportLines);
+    const auto keptTmpDir = session_.keptTmpDir();
+    if (keptTmpDir.has_value()) {
+        utils::log::info(
+            QCoreApplication::translate("PlaybackController", "Temporary directories are kept: %1")
+                .arg(*keptTmpDir));
+    }
 
     return summary.failed == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
