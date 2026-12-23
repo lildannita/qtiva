@@ -384,8 +384,6 @@ ScriptRunner::launchImpl(const QString &appId, const QString &profileKey, int ti
     const auto instanceId = QStringLiteral("%1__%2").arg(appId).arg(nextHandle_);
 
     QEventLoop loop;
-    QTimer timer;
-    timer.setSingleShot(true);
 
     bool loopFinished = false;
     bool launched = false;
@@ -402,17 +400,6 @@ ScriptRunner::launchImpl(const QString &appId, const QString &profileKey, int ti
             loop.quit();
         }
     };
-    QObject::connect(&timer, &QTimer::timeout, &loop, [&] {
-        if (loopFinished) {
-            return;
-        }
-        loopFinished = true;
-        error
-            = QCoreApplication::translate("ScriptRunner", "Launch timeout (%1 ms)").arg(timeoutMs);
-        if (loop.isRunning()) {
-            loop.quit();
-        }
-    });
     QObject::connect(&appManager_, &app::AppManager::appAgentConnected, &loop,
                      [&](const QString &id) {
                          if (loopFinished || id != instanceId) {
@@ -427,9 +414,15 @@ ScriptRunner::launchImpl(const QString &appId, const QString &profileKey, int ti
                      });
     QObject::connect(&appManager_, &app::AppManager::appLaunchFailed, &loop, finishErr);
     QObject::connect(&appManager_, &app::AppManager::appCriticalError, &loop, finishErr);
+    // An app that is still launching is closed only when another one crashes
+    QObject::connect(&appManager_, &app::AppManager::appClosed, &loop, [&](const QString &id) {
+        finishErr(id,
+                  QCoreApplication::translate(
+                      "ScriptRunner", "Application was closed because another application failed"));
+    });
 
-    timer.start(timeoutMs);
-    appManager_.launchApp(appId, profileKey, instanceId);
+    // No timer here, as in closeImpl()
+    appManager_.launchApp(appId, profileKey, instanceId, timeoutMs);
 
     if (!loopFinished) {
         loop.exec();

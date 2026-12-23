@@ -29,7 +29,7 @@ AppManager::~AppManager()
 }
 
 bool AppManager::launchApp(const QString &appId, const QString &profileKey,
-                           const QString &instanceId) noexcept
+                           const QString &instanceId, std::optional<int> timeoutMs) noexcept
 {
     if (shuttingDown_) {
         emit appLaunchFailed(instanceId, tr("Cannot launch: shutdown in progress"));
@@ -57,7 +57,7 @@ bool AppManager::launchApp(const QString &appId, const QString &profileKey,
 
     qCInfo(lcAppMgr) << "Launching" << appId << "profile" << profileKey << "as" << instanceId;
     emit appLaunchStarted(instanceId);
-    instance->run();
+    instance->run(timeoutMs);
     return true;
 }
 

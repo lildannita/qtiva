@@ -27,7 +27,8 @@ public:
     ~AppInstance() noexcept override;
 
     /// Start the application process (desktop) or begin IPC connection (Android).
-    void run() noexcept;
+    /// The launch fails when the agent does not connect in `timeoutMs`.
+    void run(std::optional<int> timeoutMs = std::nullopt) noexcept;
     /// Initiate graceful shutdown: notify agent, close IPC, terminate process.
     /// The process is killed when `timeoutMs` is over.
     void close(std::optional<int> timeoutMs = std::nullopt) noexcept;

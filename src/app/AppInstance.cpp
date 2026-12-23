@@ -74,9 +74,9 @@ AppInstance::~AppInstance() noexcept
     }
 }
 
-void AppInstance::run() noexcept
+void AppInstance::run(std::optional<int> timeoutMs) noexcept
 {
-    launchTimer_.start(kLaunchTimeoutMs);
+    launchTimer_.start(timeoutMs.value_or(kLaunchTimeoutMs));
 
     switch (platform_) {
     case core::Platform::Linux:
@@ -609,6 +609,8 @@ void AppInstance::onLaunchTimeout() noexcept
 {
     qCWarning(lcAppInstance) << "Launch timeout for" << instanceId_ << "in state"
                              << static_cast<int>(state_);
+    // Before the kill: it calls onProcessFinished(), which would report an exit during startup
+    state_ = State::Failed;
 
     ipcConnector_->forceStop();
     ipcClosed_ = true;
@@ -619,8 +621,7 @@ void AppInstance::onLaunchTimeout() noexcept
     processClosed_ = true;
     cleanupAndroid();
 
-    state_ = State::Failed;
-    emit launchFailed(tr("Application launch timed out"));
+    emit launchFailed(tr("Application launch timed out (%1 ms)").arg(launchTimer_.interval()));
 }
 
 void AppInstance::onCloseTimeout() noexcept
