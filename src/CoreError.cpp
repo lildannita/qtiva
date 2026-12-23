@@ -430,6 +430,10 @@ QString CoreError::display() const noexcept
         assert(params_count() == 1);
         return QCoreApplication::translate("CoreError", "Is not a directory: '%1'")
             .arg(param_at(0));
+    case CoreErrorType::SessionFileWrite:
+        assert(params_count() == 2);
+        return QCoreApplication::translate("CoreError", "Failed to write file '%1': %2")
+            .arg(param_at(0), param_at(1));
     case CoreErrorType::SessionAppNotFound:
         assert(params_count() == 1);
         return QCoreApplication::translate("CoreError",
@@ -452,7 +456,7 @@ QString CoreError::display() const noexcept
         return QCoreApplication::translate("CoreError",
                                            "Usage: qtiva <config_path> --record[-<name>] | "
                                            "--playback[-<name>] [--script <path>]... "
-                                           "[--keep-tmp]");
+                                           "[--keep-tmp] | --setup-editor [--lang ru|en]");
     case CoreErrorType::SessionConflictingModes:
         return QCoreApplication::translate("CoreError",
                                            "Cannot specify both --record and --playback");

@@ -263,6 +263,13 @@ void RecordController::onAllAppsClosed() noexcept
             });
         }
         else {
+            auto refreshResult = session_.refreshEditorIds();
+            if (core::hasError(refreshResult)) {
+                const auto error = core::takeError(std::move(refreshResult));
+                utils::log::info(tr("Warning: the recording is saved, but ids for the editor are "
+                                    "not updated: %1")
+                                     .arg(error.display()));
+            }
             this->accept();
         }
         return;

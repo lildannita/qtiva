@@ -8,7 +8,10 @@ mod script_template;
 mod validated;
 
 use log::debug;
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 pub use constants::TextIndexBehavior;
 pub use env_subst::{RUN_TMP_DIR, SCRIPT_TMP_DIR};
@@ -28,6 +31,17 @@ pub fn parse_and_validate_config(config_path: &Path) -> Result<ValidatedConfig, 
     let dotenv = parse_dot_env_content(config_path)?;
     let content = std::fs::read_to_string(config_path)?;
     parse_and_validate_str(&content, &dotenv)
+}
+
+/// Mapping paths of all apps, relative ones are not joined with the config directory.
+/// Profiles do not affect them and are skipped: their variables may be unset here.
+pub fn parse_mapping_paths(config_path: &Path) -> Result<Vec<PathBuf>, ConfigError> {
+    if config_path.as_os_str().is_empty() {
+        return Err(ConfigError::EmptyPath);
+    }
+    let dotenv = parse_dot_env_content(config_path)?;
+    let content = std::fs::read_to_string(config_path)?;
+    resolve::resolve_mapping_paths(&serde_yaml::from_str(&content)?, &dotenv)
 }
 
 /// Parse and validate a YAML configuration from a string (with pre-parsed dotenv values)

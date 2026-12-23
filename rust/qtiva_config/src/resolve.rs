@@ -59,22 +59,39 @@ pub(crate) fn resolve(
     })
 }
 
+pub(crate) fn resolve_mapping_paths(
+    raw: &RawConfig,
+    dotenv: &BTreeMap<String, String>,
+) -> Result<Vec<PathBuf>, ConfigError> {
+    let global_env = substitute_section(dotenv, &raw.env, None)?;
+    resolve_copy_of_chains(CopyOfContext::App, &raw.apps)?
+        .iter()
+        .map(|(id, app)| {
+            let app_env = substitute_section(&global_env, &app.env, None)?;
+            substitute_path(required_mapping(id, app)?, &app_env, None)
+        })
+        .collect()
+}
+
 // ==========================================================================
 // Resolve individual app section
 // ==========================================================================
+
+fn required_mapping<'a>(id: &str, raw: &'a RawApp) -> Result<&'a str, ConfigError> {
+    raw.mapping
+        .as_deref()
+        .ok_or_else(|| ConfigError::MissingAppField {
+            app_id: id.into(),
+            field: "mapping",
+        })
+}
 
 fn resolve_app(
     id: &str,
     raw: &RawApp,
     global_env: &BTreeMap<String, String>,
 ) -> Result<ValidatedApp, ConfigError> {
-    let mapping_str = raw
-        .mapping
-        .as_deref()
-        .ok_or_else(|| ConfigError::MissingAppField {
-            app_id: id.into(),
-            field: "mapping",
-        })?;
+    let mapping_str = required_mapping(id, raw)?;
 
     let profiles_map = raw
         .profiles

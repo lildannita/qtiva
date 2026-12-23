@@ -1,5 +1,6 @@
 #include <QApplication>
 #include <QCoreApplication>
+#include <QLocale>
 #include <QLoggingCategory>
 
 #include "record/RecordController.hpp"
@@ -8,6 +9,7 @@
 #include "utils/user_log.hpp"
 #include "cpp/Session.hpp"
 #include "cpp/CoreError.hpp"
+#include "cpp/EditorSetup.hpp"
 #include "cpp/RustLogger.hpp"
 
 #ifdef _WIN32
@@ -41,6 +43,20 @@ int main(int argc, char *argv[])
             continue;
         }
         args.push_back(std::move(arg));
+    }
+
+    if (qtiva::core::EditorSetup::isRequested(args)) {
+        auto setupRaw
+            = qtiva::core::EditorSetup::run(args, QLocale::system().uiLanguages().value(0));
+        if (qtiva::core::hasError(setupRaw)) {
+            qtiva::utils::log::error(qtiva::core::takeError(std::move(setupRaw)).display());
+            return EXIT_FAILURE;
+        }
+        const QString report = qtiva::core::value(setupRaw).report();
+        for (const auto &line : report.split(QLatin1Char('\n'))) {
+            qtiva::utils::log::info(line);
+        }
+        return EXIT_SUCCESS;
     }
 
     auto sessionRaw = qtiva::core::Session::init(std::move(args));

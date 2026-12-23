@@ -96,6 +96,7 @@ foreign_enum!(
         SessionScriptNotFound = CoreErrorType::SessionScriptNotFound,
         SessionDirCreation = CoreErrorType::SessionDirCreation,
         SessionIsNotDir = CoreErrorType::SessionIsNotDir,
+        SessionFileWrite = CoreErrorType::SessionFileWrite,
         SessionAppNotFound = CoreErrorType::SessionAppNotFound,
         SessionProfileResolveError = CoreErrorType::SessionProfileResolveError,
         SessionRunCountOverflow = CoreErrorType::SessionRunCountOverflow,

@@ -100,6 +100,7 @@ pub enum CoreErrorType {
     SessionScriptNotFound,
     SessionDirCreation,
     SessionIsNotDir,
+    SessionFileWrite,
     SessionAppNotFound,
     SessionProfileResolveError,
     SessionRunCountOverflow,
@@ -747,6 +748,11 @@ impl From<qtiva_session::SessionError> for CoreError {
                         CoreErrorType::SessionIsNotDir,
                         "SES_NOT_DIR",
                         vec![path.display().to_string()],
+                    ),
+                    SessionError::FileWrite { path, source } => (
+                        CoreErrorType::SessionFileWrite,
+                        "SES_FILE_WRITE",
+                        vec![path.display().to_string(), source.to_string()],
                     ),
                     SessionError::AppNotFound(app_id) => (
                         CoreErrorType::SessionAppNotFound,

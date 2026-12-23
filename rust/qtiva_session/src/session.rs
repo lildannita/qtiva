@@ -5,7 +5,7 @@ use std::{
 };
 
 use crate::{
-    args::ParsedArgs, error::SessionError, tmp_dirs::TmpDirs, utils::ensure_dir, AppCatalog,
+    args::ParsedArgs, editor, error::SessionError, tmp_dirs::TmpDirs, utils::ensure_dir, AppCatalog,
 };
 use qtiva_apk::{AndroidLaunch, AndroidTools, ApkBadging, ApkError, ApkInfo, RepackedApk};
 use qtiva_common::{Arch, LaunchMode, Platform};
@@ -67,7 +67,7 @@ impl LaunchInfo {
 /// Fully resolved project context.
 pub struct Session {
     project_name: String,
-    config_dir: PathBuf,
+    config_path: PathBuf,
     mode: LaunchMode,
     profile: SessionProfile,
     unsafe_pack_libs_fallback: bool,
@@ -193,7 +193,7 @@ impl Session {
 
         Ok(Self {
             project_name: config.project_name,
-            config_dir: config_dir.to_path_buf(),
+            config_path: config_path.to_path_buf(),
             mode,
             profile,
             unsafe_pack_libs_fallback: config.unsafe_pack_libs_fallback,
@@ -206,6 +206,10 @@ impl Session {
             android_tools: None,
             tmp_dirs: TmpDirs::new(parsed_args.keep_tmp),
         })
+    }
+
+    fn config_dir(&self) -> &Path {
+        self.config_path.parent().expect("checked in Session::new")
     }
 
     /// Build flat catalog for all {app} + {profile} combinations.
@@ -240,7 +244,7 @@ impl Session {
         debug!("Resolved profile '{}' for app '{}'", profile_key, app_id);
 
         if !self.mappings.contains_key(app_id) {
-            let mapping_path = resolve_mapping_path(app, &self.config_dir);
+            let mapping_path = resolve_mapping_path(app, self.config_dir());
             if !mapping_path.is_file() {
                 return Err(SessionError::Mapping(MappingError::Io {
                     path: mapping_path.display().to_string(),
@@ -450,7 +454,7 @@ impl Session {
                 .apps
                 .get(app_id)
                 .expect(format!("can't be here, if app_id ({app_id}) unknown").as_str());
-            let mapping_path = resolve_mapping_path(app, &self.config_dir);
+            let mapping_path = resolve_mapping_path(app, self.config_dir());
             qtiva_mapping::append_mapping_entries(&mapping_path, entries)?;
             // Now there is no need to update Session mappings
             // self.mappings
@@ -460,6 +464,16 @@ impl Session {
         }
 
         Ok(())
+    }
+
+    /// Call after `flush_recordered_data`: the recording is saved even if this fails.
+    pub fn refresh_editor_ids(&self) -> Result<(), SessionError> {
+        let mapping_paths: Vec<_> = self
+            .apps
+            .values()
+            .map(|app| resolve_mapping_path(app, self.config_dir()))
+            .collect();
+        editor::refresh_ids(&self.config_path, &mapping_paths)
     }
 
     fn resolve_profile<'a>(
@@ -588,7 +602,7 @@ mod tests {
     fn make_session(profile: SessionProfile) -> Session {
         Session {
             project_name: "test".into(),
-            config_dir: PathBuf::from("/tmp/qtiva_test_config"),
+            config_path: PathBuf::from("/tmp/qtiva_test_config/qtiva.yml"),
             mode: LaunchMode::Playback("playback".into()),
             profile,
             unsafe_pack_libs_fallback: false,
@@ -605,7 +619,7 @@ mod tests {
     fn make_record_session() -> Session {
         Session {
             project_name: "test".into(),
-            config_dir: PathBuf::from("/tmp/qtiva_test_config"),
+            config_path: PathBuf::from("/tmp/qtiva_test_config/qtiva.yml"),
             mode: LaunchMode::Record("record".into()),
             profile: SessionProfile::Record(ValidatedRecordProfile {
                 output_dir: PathBuf::from("/tmp/qtiva_test_scripts"),
@@ -852,7 +866,7 @@ mod tests {
 
         let mut session = Session {
             project_name: "demo".into(),
-            config_dir: dir.path().to_path_buf(),
+            config_path: dir.path().join("qtiva.yml"),
             mode: LaunchMode::Record("default".into()),
             profile: SessionProfile::Record(ValidatedRecordProfile {
                 output_dir: scripts_dir.clone(),

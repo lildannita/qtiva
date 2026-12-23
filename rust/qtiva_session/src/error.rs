@@ -39,6 +39,12 @@ pub enum SessionError {
     #[error("Is not a directory: '{0}'")]
     IsNotDir(PathBuf),
 
+    #[error("Failed to write file '{path}': {source}")]
+    FileWrite {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+
     // === Launch ===
     #[error("Application '{0}' not found in configuration")]
     AppNotFound(String),
@@ -55,7 +61,7 @@ pub enum SessionError {
 
     // === CLI arguments ===
     #[error(
-        "Usage: qtiva <config_path> --record[-<name>] | --playback[-<name>] [--script <path>]... [--keep-tmp]"
+        "Usage: qtiva <config_path> --record[-<name>] | --playback[-<name>] [--script <path>]... [--keep-tmp] | --setup-editor [--lang ru|en]"
     )]
     Usage,
 

@@ -1,7 +1,7 @@
 use qtiva_apk::AndroidLaunch;
 use qtiva_common::Platform;
 use qtiva_platform::LaunchCommand;
-use qtiva_session::{AppCatalog, Session, LaunchInfo, LaunchKind};
+use qtiva_session::{AppCatalog, EditorSetup, Session, LaunchInfo, LaunchKind};
 use qtiva_recorder::{EventType, RecordData};
 
 use std::path::Path;
@@ -67,6 +67,9 @@ foreign_class!(
         fn flush_recordered_data(&mut self, data: RecordData) -> Result<(), CoreError> {
             this.flush_recordered_data(data).map_err(CoreError::from)
         }
+        fn refresh_editor_ids(&self) -> Result<(), CoreError> {
+            this.refresh_editor_ids().map_err(CoreError::from)
+        }
 
         // Playback mode getters
         fn Session::default_timeout_ms(&self) -> u64;
@@ -77,6 +80,19 @@ foreign_class!(
         fn Session::start_script(&mut self, index: usize);
         fn Session::mapping_len_for(&self, app_id: QRustStrView) -> usize;
         fn Session::mapping_data_at_for(&self, app_id: QRustStrView, index: usize) -> (QRustStrView, QRustStrView);
+    }
+);
+
+foreign_class!(
+    #[derive(camelCaseAliases)]
+    class EditorSetup {
+        self_type EditorSetup;
+        private constructor = empty -> EditorSetup;
+        fn EditorSetup::is_requested(args: &[QRustStrView]) -> bool;
+        fn run(args: &[QRustStrView], system_locale: QRustStrView) -> Result<EditorSetup, CoreError> {
+            EditorSetup::run(args, system_locale).map_err(CoreError::from)
+        }
+        fn EditorSetup::report(&self) -> QRustStrView;
     }
 );
 

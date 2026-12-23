@@ -75,6 +75,69 @@ impl ParsedArgs {
     }
 }
 
+/// Language of the descriptions in the editor files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lang {
+    En,
+    Ru,
+}
+
+impl Lang {
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "en" => Some(Self::En),
+            "ru" => Some(Self::Ru),
+            _ => None,
+        }
+    }
+
+    /// Takes "ru", "ru-RU" and "ru_RU".
+    pub fn from_locale(locale: &str) -> Option<Self> {
+        Self::from_code(locale.split(['-', '_']).next()?)
+    }
+}
+
+/// Parsed CLI arguments of `qtiva <config.yml> --setup-editor [--lang ru|en]`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetupEditorArgs {
+    pub config_path: String,
+    pub lang: Option<Lang>,
+}
+
+impl SetupEditorArgs {
+    const FLAG: &'static str = "--setup-editor";
+
+    pub fn is_requested(args: &[&str]) -> bool {
+        args.contains(&Self::FLAG)
+    }
+
+    pub fn parse(args: &[&str]) -> Result<Self, SessionError> {
+        let mut config_path: Option<&str> = None;
+        let mut lang: Option<Lang> = None;
+
+        let mut args = args.iter().copied();
+        while let Some(arg) = args.next() {
+            if arg == Self::FLAG {
+                continue;
+            }
+            if arg == "--lang" {
+                let code = args.next().ok_or(SessionError::Usage)?;
+                lang = Some(Lang::from_code(code).ok_or(SessionError::Usage)?);
+                continue;
+            }
+            if arg.starts_with("--") || config_path.is_some() {
+                return Err(SessionError::UnknownArgument(arg.to_string()));
+            }
+            config_path = Some(arg);
+        }
+
+        Ok(Self {
+            config_path: config_path.ok_or(SessionError::NoConfigPath)?.to_string(),
+            lang,
+        })
+    }
+}
+
 fn try_parse_mode_arg(
     arg: &str,
     profile: &str,
@@ -163,6 +226,48 @@ mod tests {
         let parsed = ParsedArgs::parse(&["--keep-tmp", "config.yml", "--playback"]).unwrap();
         assert!(parsed.keep_tmp);
         assert_eq!(parsed.config_path, "config.yml");
+    }
+
+    #[test]
+    fn lang_from_locale() {
+        for locale in ["ru", "ru-RU", "ru_RU"] {
+            assert_eq!(Lang::from_locale(locale), Some(Lang::Ru));
+        }
+        assert_eq!(Lang::from_locale("en-US"), Some(Lang::En));
+        for locale in ["", "C", "de-DE"] {
+            assert_eq!(Lang::from_locale(locale), None);
+        }
+    }
+
+    #[test]
+    fn setup_editor() {
+        assert!(!SetupEditorArgs::is_requested(&["config.yml", "--record"]));
+        assert!(SetupEditorArgs::is_requested(&[
+            "config.yml",
+            "--setup-editor"
+        ]));
+
+        let parsed = SetupEditorArgs::parse(&["config.yml", "--setup-editor"]).unwrap();
+        assert_eq!(parsed.config_path, "config.yml");
+        assert_eq!(parsed.lang, None);
+
+        let parsed =
+            SetupEditorArgs::parse(&["--lang", "ru", "--setup-editor", "config.yml"]).unwrap();
+        assert_eq!(parsed.config_path, "config.yml");
+        assert_eq!(parsed.lang, Some(Lang::Ru));
+
+        let err = SetupEditorArgs::parse(&["--setup-editor"]).unwrap_err();
+        assert!(matches!(err, SessionError::NoConfigPath));
+
+        for lang in [&["--lang"][..], &["--lang", "de"]] {
+            let args = [&["config.yml", "--setup-editor"][..], lang].concat();
+            let err = SetupEditorArgs::parse(&args).unwrap_err();
+            assert!(matches!(err, SessionError::Usage));
+        }
+
+        let err =
+            SetupEditorArgs::parse(&["config.yml", "--setup-editor", "--record"]).unwrap_err();
+        assert!(matches!(err, SessionError::UnknownArgument(_)));
     }
 
     #[test]
