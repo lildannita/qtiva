@@ -227,7 +227,7 @@
             "enum": ["linux", "macos", "windows", "android"]
         },
         "screenshot_dir": {
-            "description": "Folder for screenshots. It is created, but screenshots are not taken yet.",
+            "description": "Folder for screenshots (does not work yet).",
             "type": "string"
         },
         "playback": {

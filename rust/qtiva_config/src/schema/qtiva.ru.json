@@ -227,7 +227,7 @@
             "enum": ["linux", "macos", "windows", "android"]
         },
         "screenshot_dir": {
-            "description": "Папка для снимков экрана. Она создаётся, но снимки пока не делаются.",
+            "description": "Папка для снимков экрана (пока не работает).",
             "type": "string"
         },
         "playback": {
