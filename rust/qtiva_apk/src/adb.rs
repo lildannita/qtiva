@@ -409,7 +409,7 @@ mod tests {
 
     const QT5_XMLTREE: &str = r#"
   E: manifest (line=2)
-    A: package="com.qtiva.test.qtquick_app" (Raw: "com.qtiva.test.qtquick_app")
+    A: package="com.qtiva.test.quick_app" (Raw: "com.qtiva.test.quick_app")
       E: application (line=22)
           E: activity (line=28)
             A: http://schemas.android.com/apk/res/android:name(0x01010003)="org.qtproject.qt5.android.bindings.QtActivity" (Raw: "org.qtproject.qt5.android.bindings.QtActivity")
@@ -418,12 +418,12 @@ mod tests {
                     A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.MAIN" (Raw: "android.intent.action.MAIN")
               E: meta-data (line=41)
                 A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.app.lib_name" (Raw: "android.app.lib_name")
-                A: http://schemas.android.com/apk/res/android:value(0x01010024)="qtquick_app" (Raw: "qtquick_app")
+                A: http://schemas.android.com/apk/res/android:value(0x01010024)="quick_app" (Raw: "quick_app")
 "#;
 
     const QT6_XMLTREE: &str = r#"
   E: manifest (line=2)
-    A: package="org.qtproject.example.qtwidgets_app" (Raw: "org.qtproject.example.qtwidgets_app")
+    A: package="org.qtproject.example.widgets_app" (Raw: "org.qtproject.example.widgets_app")
       E: application (line=22)
           E: activity (line=30)
             A: http://schemas.android.com/apk/res/android:name(0x01010003)="org.qtproject.qt.android.bindings.QtActivity" (Raw: "org.qtproject.qt.android.bindings.QtActivity")
@@ -432,14 +432,14 @@ mod tests {
                     A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.MAIN" (Raw: "android.intent.action.MAIN")
               E: meta-data (line=43)
                 A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.app.lib_name" (Raw: "android.app.lib_name")
-                A: http://schemas.android.com/apk/res/android:value(0x01010024)="qtwidgets_app" (Raw: "qtwidgets_app")
+                A: http://schemas.android.com/apk/res/android:value(0x01010024)="widgets_app" (Raw: "widgets_app")
 "#;
 
     #[test]
     fn parse_package_qt5() {
         assert_eq!(
             parse_package(QT5_XMLTREE),
-            Some("com.qtiva.test.qtquick_app".into())
+            Some("com.qtiva.test.quick_app".into())
         );
     }
 
@@ -447,7 +447,7 @@ mod tests {
     fn parse_package_qt6() {
         assert_eq!(
             parse_package(QT6_XMLTREE),
-            Some("org.qtproject.example.qtwidgets_app".into())
+            Some("org.qtproject.example.widgets_app".into())
         );
     }
 
@@ -469,12 +469,12 @@ mod tests {
 
     #[test]
     fn parse_lib_name_qt5() {
-        assert_eq!(parse_lib_name(QT5_XMLTREE), Some("qtquick_app".into()));
+        assert_eq!(parse_lib_name(QT5_XMLTREE), Some("quick_app".into()));
     }
 
     #[test]
     fn parse_lib_name_qt6() {
-        assert_eq!(parse_lib_name(QT6_XMLTREE), Some("qtwidgets_app".into()));
+        assert_eq!(parse_lib_name(QT6_XMLTREE), Some("widgets_app".into()));
     }
 
     #[test]

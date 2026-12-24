@@ -10,7 +10,7 @@ use qtiva_test_support::BuildDir;
 // ==========================================================================
 
 const QT_VERSIONS: &[&str] = &["5.15", "6.5", "6.8"];
-const APP_NAMES: &[&str] = &["qtwidgets_app", "qtquick_app"];
+const APP_NAMES: &[&str] = &["widgets_app", "quick_app"];
 const ANDROID_ABIS: &[&str] = &["arm64-v8a", "x86_64"];
 
 // ==========================================================================
@@ -382,8 +382,8 @@ fn launch_desktop_all_versions_record() {
 fn launch_desktop_multi_app_run_index() {
     let build = BuildDir::from_env();
     let qt = QT_VERSIONS[0];
-    let bin_widgets = desktop_app_path(&build, qt, "qtwidgets_app");
-    let bin_quick = desktop_app_path(&build, qt, "qtquick_app");
+    let bin_widgets = desktop_app_path(&build, qt, "widgets_app");
+    let bin_quick = desktop_app_path(&build, qt, "quick_app");
 
     let ws = WorkspaceBuilder::new("test_multi")
         .add_desktop_app("sender", &bin_widgets)
@@ -528,8 +528,8 @@ fn launch_android_multi_app() {
     let abi = detect_device_abi();
     let qt = QT_VERSIONS[0];
 
-    let apk_widgets = apk_path(&build, qt, &abi, "qtwidgets_app");
-    let apk_quick = apk_path(&build, qt, &abi, "qtquick_app");
+    let apk_widgets = apk_path(&build, qt, &abi, "widgets_app");
+    let apk_quick = apk_path(&build, qt, &abi, "quick_app");
     let qt_libs = pack_qt_libs_dir(&build, &abi, qt);
 
     let ws = WorkspaceBuilder::new("test_multi_android")
@@ -578,8 +578,8 @@ fn launch_mixed_desktop_and_android() {
     let abi = detect_device_abi();
     let qt = QT_VERSIONS[0];
 
-    let bin = desktop_app_path(&build, qt, "qtwidgets_app");
-    let apk = apk_path(&build, qt, &abi, "qtwidgets_app");
+    let bin = desktop_app_path(&build, qt, "widgets_app");
+    let apk = apk_path(&build, qt, &abi, "widgets_app");
     let qt_libs = pack_qt_libs_dir(&build, &abi, qt);
 
     let ws = WorkspaceBuilder::new("test_mixed")

@@ -150,7 +150,7 @@ add_subdirectory(quick_app)
 # # After quick_app: links its qttreeview target on Qt 5
 # add_subdirectory(qtquick_itemviews_app)
 
-# # no_qt_app - desktop only (plain C++ executable, no sense on Android)
-# if(NOT ANDROID)
-#     add_subdirectory(no_qt_app)
-# endif()
+# no_qt_app - desktop only (plain C++ executable, no sense on Android)
+if(NOT ANDROID)
+    add_subdirectory(no_qt_app)
+endif()

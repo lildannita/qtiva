@@ -54,8 +54,8 @@ fn find_test_apk(build: &BuildDir, qt: &str, abi: &str, app_name: &str) -> Optio
 fn analyze_qt6_arm64_apk() {
     let build = BuildDir::from_env();
 
-    let apk_path = find_test_apk(&build, "6.8", "arm64-v8a", "qtwidgets_app")
-        .or_else(|| find_test_apk(&build, "6.5", "arm64-v8a", "qtwidgets_app"))
+    let apk_path = find_test_apk(&build, "6.8", "arm64-v8a", "widgets_app")
+        .or_else(|| find_test_apk(&build, "6.5", "arm64-v8a", "widgets_app"))
         .expect("No Qt6 arm64-v8a APK found in test_apps");
 
     let info = ApkInfo::analyze(&apk_path, None).unwrap();
@@ -73,7 +73,7 @@ fn analyze_qt6_arm64_apk() {
 fn analyze_qt5_arm64_apk() {
     let build = BuildDir::from_env();
 
-    let apk_path = find_test_apk(&build, "5.15", "arm64-v8a", "qtwidgets_app")
+    let apk_path = find_test_apk(&build, "5.15", "arm64-v8a", "widgets_app")
         .expect("No Qt5 arm64-v8a APK found in test_apps");
 
     let info = ApkInfo::analyze(&apk_path, None).unwrap();
@@ -91,8 +91,8 @@ fn analyze_qt5_arm64_apk() {
 fn analyze_qt6_x86_64_apk() {
     let build = BuildDir::from_env();
 
-    let apk_path = find_test_apk(&build, "6.8", "x86_64", "qtwidgets_app")
-        .or_else(|| find_test_apk(&build, "6.5", "x86_64", "qtwidgets_app"))
+    let apk_path = find_test_apk(&build, "6.8", "x86_64", "widgets_app")
+        .or_else(|| find_test_apk(&build, "6.5", "x86_64", "widgets_app"))
         .expect("No Qt6 x86_64 APK found in test_apps");
 
     let info = ApkInfo::analyze(&apk_path, None).unwrap();
@@ -108,8 +108,8 @@ fn analyze_qt6_x86_64_apk() {
 fn analyze_with_abi_hint() {
     let build = BuildDir::from_env();
 
-    let apk_path = find_test_apk(&build, "6.8", "arm64-v8a", "qtwidgets_app")
-        .or_else(|| find_test_apk(&build, "6.5", "arm64-v8a", "qtwidgets_app"))
+    let apk_path = find_test_apk(&build, "6.8", "arm64-v8a", "widgets_app")
+        .or_else(|| find_test_apk(&build, "6.5", "arm64-v8a", "widgets_app"))
         .expect("No Qt6 arm64-v8a APK found in test_apps");
 
     let info = ApkInfo::analyze(&apk_path, Some(Arch::Arm64V8a)).unwrap();
@@ -149,7 +149,7 @@ fn parse_badging_qt5() {
     let build = BuildDir::from_env();
     let tools = AndroidTools::discover().expect("Android tools required");
 
-    let apk_path = find_test_apk(&build, "5.15", "arm64-v8a", "qtquick_app")
+    let apk_path = find_test_apk(&build, "5.15", "arm64-v8a", "quick_app")
         .expect("No Qt5 arm64 qtquick APK found");
 
     let badging = ApkBadging::parse(&tools, &apk_path).unwrap();
@@ -162,7 +162,7 @@ fn parse_badging_qt5() {
 
     assert!(!badging.package().is_empty());
     assert!(!badging.activity().is_empty());
-    assert_eq!(badging.lib_name(), "qtquick_app");
+    assert_eq!(badging.lib_name(), "quick_app");
 }
 
 #[test]
@@ -171,8 +171,8 @@ fn parse_badging_qt6() {
     let build = BuildDir::from_env();
     let tools = AndroidTools::discover().expect("Android tools required");
 
-    let apk_path = find_test_apk(&build, "6.8", "arm64-v8a", "qtwidgets_app")
-        .or_else(|| find_test_apk(&build, "6.5", "arm64-v8a", "qtwidgets_app"))
+    let apk_path = find_test_apk(&build, "6.8", "arm64-v8a", "widgets_app")
+        .or_else(|| find_test_apk(&build, "6.5", "arm64-v8a", "widgets_app"))
         .expect("No Qt6 arm64 qtwidgets APK found");
 
     let badging = ApkBadging::parse(&tools, &apk_path).unwrap();
@@ -185,7 +185,7 @@ fn parse_badging_qt6() {
 
     assert!(!badging.package().is_empty());
     assert!(!badging.activity().is_empty());
-    assert_eq!(badging.lib_name(), "qtwidgets_app");
+    assert_eq!(badging.lib_name(), "widgets_app");
 }
 
 // ==========================================================================
@@ -245,31 +245,31 @@ fn do_repack_apk_smoke(apk_path: &Path) {
 #[cfg_attr(not(feature = "with_executables"), ignore)]
 fn repack_apk_smoke() {
     let build = BuildDir::from_env();
-    let apk_path = find_test_apk(&build, "6.8", "arm64-v8a", "qtwidgets_app").unwrap();
+    let apk_path = find_test_apk(&build, "6.8", "arm64-v8a", "widgets_app").unwrap();
     do_repack_apk_smoke(&apk_path);
-    let apk_path = find_test_apk(&build, "6.5", "arm64-v8a", "qtwidgets_app").unwrap();
+    let apk_path = find_test_apk(&build, "6.5", "arm64-v8a", "widgets_app").unwrap();
     do_repack_apk_smoke(&apk_path);
-    let apk_path = find_test_apk(&build, "5.15", "arm64-v8a", "qtwidgets_app").unwrap();
-    do_repack_apk_smoke(&apk_path);
-
-    let apk_path = find_test_apk(&build, "6.8", "arm64-v8a", "qtquick_app").unwrap();
-    do_repack_apk_smoke(&apk_path);
-    let apk_path = find_test_apk(&build, "6.5", "arm64-v8a", "qtquick_app").unwrap();
-    do_repack_apk_smoke(&apk_path);
-    let apk_path = find_test_apk(&build, "5.15", "arm64-v8a", "qtquick_app").unwrap();
+    let apk_path = find_test_apk(&build, "5.15", "arm64-v8a", "widgets_app").unwrap();
     do_repack_apk_smoke(&apk_path);
 
-    let apk_path = find_test_apk(&build, "6.8", "x86_64", "qtwidgets_app").unwrap();
+    let apk_path = find_test_apk(&build, "6.8", "arm64-v8a", "quick_app").unwrap();
     do_repack_apk_smoke(&apk_path);
-    let apk_path = find_test_apk(&build, "6.5", "x86_64", "qtwidgets_app").unwrap();
+    let apk_path = find_test_apk(&build, "6.5", "arm64-v8a", "quick_app").unwrap();
     do_repack_apk_smoke(&apk_path);
-    let apk_path = find_test_apk(&build, "5.15", "x86_64", "qtwidgets_app").unwrap();
+    let apk_path = find_test_apk(&build, "5.15", "arm64-v8a", "quick_app").unwrap();
     do_repack_apk_smoke(&apk_path);
 
-    let apk_path = find_test_apk(&build, "6.8", "x86_64", "qtquick_app").unwrap();
+    let apk_path = find_test_apk(&build, "6.8", "x86_64", "widgets_app").unwrap();
     do_repack_apk_smoke(&apk_path);
-    let apk_path = find_test_apk(&build, "6.5", "x86_64", "qtquick_app").unwrap();
+    let apk_path = find_test_apk(&build, "6.5", "x86_64", "widgets_app").unwrap();
     do_repack_apk_smoke(&apk_path);
-    let apk_path = find_test_apk(&build, "5.15", "x86_64", "qtquick_app").unwrap();
+    let apk_path = find_test_apk(&build, "5.15", "x86_64", "widgets_app").unwrap();
+    do_repack_apk_smoke(&apk_path);
+
+    let apk_path = find_test_apk(&build, "6.8", "x86_64", "quick_app").unwrap();
+    do_repack_apk_smoke(&apk_path);
+    let apk_path = find_test_apk(&build, "6.5", "x86_64", "quick_app").unwrap();
+    do_repack_apk_smoke(&apk_path);
+    let apk_path = find_test_apk(&build, "5.15", "x86_64", "quick_app").unwrap();
     do_repack_apk_smoke(&apk_path);
 }

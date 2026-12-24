@@ -46,154 +46,62 @@ fn non_binary_file_returns_parse_error() {
 //   QTIVA_PACKS_DIR=/path/to/builds/<preset>/packs \
 //   cargo test --features with_executables
 
-fn test_apps_dir() -> PathBuf {
-    BuildDir::from_env().test_apps_root()
-}
-
-/// Helper: find a desktop binary in test_apps dir.
-/// Looks for `test_apps/qt-{qt_version}/{platform}-{arch}/bin/{app_name}`.
-#[allow(dead_code)]
-fn find_test_app(
-    test_apps: &Path,
-    qt_version: &str,
-    platform: &str,
-    arch: &str,
-    app_name: &str,
-) -> Option<PathBuf> {
-    let path = test_apps
-        .join(format!("qt-{qt_version}"))
-        .join(format!("{platform}-{arch}"))
-        .join("bin")
-        .join(app_name);
-    if path.is_file() {
-        Some(path)
-    } else {
-        None
+/// Any desktop build of a test app and the Qt version from its directory name.
+/// Layout: `test_apps/qt-{full version}/{platform}-{arch}/bin/{app_name}`.
+fn find_desktop_app(app_name: &str) -> (PathBuf, String) {
+    let test_apps = BuildDir::from_env().test_apps_root();
+    for entry in std::fs::read_dir(&test_apps).unwrap() {
+        let qt_dir = entry.unwrap().path();
+        let dir_name = qt_dir.file_name().unwrap().to_str().unwrap();
+        let Some(qt_version) = dir_name.strip_prefix("qt-") else {
+            continue;
+        };
+        for platform_dir in std::fs::read_dir(&qt_dir).unwrap() {
+            let bin = platform_dir.unwrap().path().join("bin").join(app_name);
+            if bin.is_file() {
+                return (bin, qt_version.to_string());
+            }
+        }
     }
+    panic!(
+        "no {app_name} in {}: build the test apps",
+        test_apps.display()
+    );
 }
 
 #[test]
 #[cfg_attr(not(feature = "with_executables"), ignore)]
 fn analyze_no_qt_app() {
-    let test_apps = test_apps_dir();
-    // Find any no_qt_app binary
-    for entry in std::fs::read_dir(&test_apps).unwrap() {
-        let qt_dir = entry.unwrap().path();
-        if !qt_dir.is_dir() {
-            continue;
-        }
-        for platform_dir in std::fs::read_dir(&qt_dir).unwrap() {
-            let pd = platform_dir.unwrap().path();
-            let bin = pd.join("bin").join("no_qt_app");
-            if bin.is_file() {
-                let info = BinaryInfo::analyze(&bin).unwrap();
-                assert!(
-                    info.qt_version().is_none(),
-                    "no_qt_app should have no Qt deps"
-                );
-                return;
-            }
-        }
-    }
+    let (bin, _) = find_desktop_app("no_qt_app");
+    let info = BinaryInfo::analyze(&bin).unwrap();
+    assert!(
+        info.qt_version().is_none(),
+        "no_qt_app should have no Qt deps"
+    );
 }
 
 #[test]
 #[cfg_attr(not(feature = "with_executables"), ignore)]
 fn analyze_qt_widgets_app() {
-    let test_apps = test_apps_dir();
-    // Find any qtwidgets_app binary
-    for entry in std::fs::read_dir(&test_apps).unwrap() {
-        let qt_dir = entry.unwrap().path();
-        if !qt_dir.is_dir() {
-            continue;
-        }
-        let qt_version_str = qt_dir
-            .file_name()
-            .unwrap()
-            .to_str()
-            .unwrap()
-            .strip_prefix("qt-")
-            .unwrap_or("");
-
-        for platform_dir in std::fs::read_dir(&qt_dir).unwrap() {
-            let pd = platform_dir.unwrap().path();
-            if pd
-                .file_name()
-                .unwrap()
-                .to_str()
-                .unwrap()
-                .starts_with("android")
-            {
-                continue; // Skip Android dirs - those have APKs, not desktop binaries
-            }
-            let bin = pd.join("bin").join("qtwidgets_app");
-            if !bin.is_file() {
-                continue;
-            }
-
-            let info = BinaryInfo::analyze(&bin).unwrap();
-            let qt = info.qt_version().expect("qtwidgets_app must have Qt deps");
-            eprintln!(
-                "  Analyzed {} -> Qt {}.{}, arch {:?}",
-                bin.display(),
-                qt.major(),
-                qt.minor(),
-                info.arch()
-            );
-
-            // Verify Qt major matches the directory name
-            let expected_major: u32 = qt_version_str.split('.').next().unwrap().parse().unwrap();
-            assert_eq!(qt.major(), expected_major);
-            return;
-        }
-    }
+    let (bin, expected_version) = find_desktop_app("widgets_app");
+    let info = BinaryInfo::analyze(&bin).unwrap();
+    let qt = info.qt_version().expect("widgets_app must have Qt deps");
+    let expected_major: u32 = expected_version.split('.').next().unwrap().parse().unwrap();
+    assert_eq!(qt.major(), expected_major);
 }
 
 #[test]
 #[cfg_attr(not(feature = "with_executables"), ignore)]
 fn select_pack_for_analyzed_binary() {
-    let test_apps = test_apps_dir();
     let all_packs = PackInfo::find_all_packs().unwrap();
+    let (bin, _) = find_desktop_app("widgets_app");
+    let info = BinaryInfo::analyze(&bin).unwrap();
+    let qt = info.qt_version().expect("widgets_app must have Qt deps");
 
-    // Find any Qt desktop app, analyze it, then select a pack from the loaded set
-    for entry in std::fs::read_dir(&test_apps).unwrap() {
-        let qt_dir = entry.unwrap().path();
-        if !qt_dir.is_dir() {
-            continue;
-        }
-        for platform_dir in std::fs::read_dir(&qt_dir).unwrap() {
-            let pd = platform_dir.unwrap().path();
-            if pd
-                .file_name()
-                .unwrap()
-                .to_str()
-                .unwrap()
-                .starts_with("android")
-            {
-                continue;
-            }
-            let bin = pd.join("bin").join("qtwidgets_app");
-            if !bin.is_file() {
-                continue;
-            }
-
-            let info = BinaryInfo::analyze(&bin).unwrap();
-            let qt = match info.qt_version() {
-                Some(qt) => qt,
-                None => continue,
-            };
-
-            let pack = PackInfo::select_pack(&all_packs, info.platform(), info.arch(), qt);
-            match pack {
-                Some(p) => {
-                    eprintln!("  Selected pack: {}", p.manifest.pack.id);
-                    assert!(p.agent_lib_path().exists(), "Agent lib must exist in pack");
-                }
-                None => {
-                    eprintln!("  No pack found (expected if packs not built for this Qt version)");
-                }
-            }
-            return;
-        }
-    }
+    let pack = PackInfo::select_pack(&all_packs, info.platform(), info.arch(), qt)
+        .expect("no pack for widgets_app: build the agents");
+    assert!(
+        pack.agent_lib_path().exists(),
+        "Agent lib must exist in pack"
+    );
 }
