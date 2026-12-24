@@ -13,6 +13,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QScrollBar>
+#include <QScroller>
 #include <QStyleHints>
 #include <QThread>
 #include <QWheelEvent>
@@ -81,6 +82,9 @@ struct ScrollPlan {
     qreal position = 0.0;
     // The change of the position that brings the target into sight, within the bounds
     qreal distance = 0.0;
+    // A widget area without QScroller does not follow a finger: Qt turns the touch into a mouse
+    // press, which clicks what is under it and takes the focus
+    bool followsFinger = true;
 };
 
 struct AreaState {
@@ -306,6 +310,8 @@ ScrollPlan planWidgetScroll(QWidget *widget, const std::optional<QPoint> &localP
             plan.axis = axis;
             plan.position = bar->value();
             plan.distance = distance;
+            plan.followsFinger
+                = QScroller::hasScroller(area->viewport()) || QScroller::hasScroller(area);
             return plan;
         }
         // The area itself is out of sight: the areas around it bring it in first
@@ -714,7 +720,7 @@ ActionOutcome scrollIntoSight(GuiBridge *bridge, const LiveTarget &object,
         bool directionKnown = false;
         // At this point the other direction has been tried too
         bool triedOther = false;
-        // The wheel cannot bring the target into sight: the position is set directly
+        // The wheel or a finger cannot bring the target into sight: the position is set directly
         bool jump = false;
         // The area has been seen holding still before the first nudge
         bool settled = false;
@@ -766,7 +772,8 @@ ActionOutcome scrollIntoSight(GuiBridge *bridge, const LiveTarget &object,
             ++area.reversals;
         }
         area.lastDistance = plan->distance;
-        if (area.reversals > kMaxReversals || nudges >= kMaxNudges) {
+        const auto isDragUseless = kScrollByTouch && !plan->followsFinger;
+        if (isDragUseless || area.reversals > kMaxReversals || nudges >= kMaxNudges) {
             area.jump = true;
         }
         if (area.jump) {
