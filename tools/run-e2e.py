@@ -8,8 +8,9 @@ apps from tests/e2e/qtiva.yml. qtiva is started once per scenario and Qt version
 every scenario has its own result and timeout. Full Qt versions come from
 qtiva_qt_installs.json of the build: the manifest names Qt by major.minor.
 
-Output: one line per run, then a table "scenario x Qt version". The output of every
-run goes to <build>/e2e.log, overwritten each time. Exit code 0 only if nothing failed.
+Output: one line per run, a table "scenario x Qt version" and the number of runs by
+status. The output of every run goes to <build>/e2e.log, overwritten each time. Exit
+code 0 only if nothing failed.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ import subprocess
 import sys
 import time
 import tomllib
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, TextIO
@@ -229,20 +231,17 @@ def run_all(args: argparse.Namespace, target: Target, versions: List[str], tests
 # Report
 # =============================================================================
 
-def report(target: Target, versions: List[str], results: Dict[str, Dict[str, Result]]) -> int:
+def report(target: Target, versions: List[str], results: Dict[str, Dict[str, Result]]) -> None:
     columns = [target.qt[v][0] if v in target.qt else v for v in versions]
     width = max([len("scenario")] + [len(s) for s in results])
     info(f"\nPlatform: {target.platform}-{target.arch}")
     info("  ".join(["scenario".ljust(width)] + [c.ljust(8) for c in columns]))
 
-    failed = 0
     notes: List[str] = []
     for script, row in results.items():
         if "all" in row or "fixed" in row:
             result = row.get("all") or row["fixed"]
             cells = [result.status.ljust(8)] * len(versions)
-            if result.status == FAILED:
-                failed += 1
             if result.note:
                 notes.append(f"{script}: {result.status} ({result.note})")
         else:
@@ -250,8 +249,6 @@ def report(target: Target, versions: List[str], results: Dict[str, Dict[str, Res
             for v in versions:
                 result = row[v]
                 cells.append(result.status.ljust(8))
-                if result.status == FAILED:
-                    failed += 1
                 if result.note:
                     notes.append(f"{script} Qt {v}: {result.status} ({result.note})")
         info("  ".join([script.ljust(width)] + cells))
@@ -260,7 +257,6 @@ def report(target: Target, versions: List[str], results: Dict[str, Dict[str, Res
         info("")
         for note in notes:
             info(note)
-    return failed
 
 
 # =============================================================================
@@ -316,9 +312,12 @@ def main() -> None:
     log_path = args.build_dir / "e2e.log"
     with log_path.open("w") as log_file:
         results = run_all(args, target, versions, tests, log_file)
-    failed = report(target, versions, results)
+    report(target, versions, results)
     info(f"\nLog: {log_path}")
-    raise SystemExit(1 if failed else 0)
+    counts = Counter(result.status for row in results.values() for result in row.values())
+    info(f"Runs: {counts[PASSED] + counts[FAILED]}, passed: {counts[PASSED]}, "
+         f"failed: {counts[FAILED]}, skipped: {counts[SKIPPED]}")
+    raise SystemExit(1 if counts[FAILED] else 0)
 
 
 if __name__ == "__main__":
