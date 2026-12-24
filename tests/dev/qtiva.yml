@@ -1,0 +1,49 @@
+# Quick recording and playback on the test apps. Copy it once, git ignores the copy:
+#   mkdir tests/dev/local
+#   cp tests/dev/qtiva.yml tests/dev/script.js tests/e2e/mappings/*.yml tests/dev/local/
+# Run from the root of the repository:
+#   builds/<preset>/bin/qtiva tests/dev/local/qtiva.yml --record
+#   builds/<preset>/bin/qtiva tests/dev/local/qtiva.yml --playback[-android]
+
+project: dev
+
+env:
+  BUILD: dev-qt68-android
+  QT: "6.8.6"
+  # Android only
+  ANDROID_ABI: arm64-v8a
+  ANDROID_QT: /path/to/Qt-6.8.6-Android-arm64-v8a
+
+apps:
+  widgets_app:
+    mapping: widgets_app.yml
+    profiles:
+      linux:
+        path: builds/${BUILD}/test_apps/qt-${QT}/linux-x86_64/bin/widgets_app
+      macos:
+        path: builds/${BUILD}/test_apps/qt-${QT}/macos-arm64/bin/widgets_app
+      android:
+        apk: builds/${BUILD}/test_apps/qt-${QT}/android-${ANDROID_ABI}/apk/widgets_app.apk
+        qt_libs: ${ANDROID_QT}/lib
+
+  quick_app:
+    mapping: quick_app.yml
+    profiles:
+      linux:
+        path: builds/${BUILD}/test_apps/qt-${QT}/linux-x86_64/bin/quick_app
+      macos:
+        path: builds/${BUILD}/test_apps/qt-${QT}/macos-arm64/bin/quick_app
+      android:
+        apk: builds/${BUILD}/test_apps/qt-${QT}/android-${ANDROID_ABI}/apk/quick_app.apk
+        qt_libs: ${ANDROID_QT}/lib
+
+record:
+  output_dir: recorded
+  platform_in_launch: false
+
+playback:
+  scripts: [script.js]
+  show_app_log: true
+  profiles:
+    playback-android:
+      target_platform: android

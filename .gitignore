@@ -5,6 +5,9 @@ target/
 
 tmp/
 
+# Local copy of tests/dev
+/tests/dev/local/
+
 # IDE
 .qtcreator*
 .obsidian
