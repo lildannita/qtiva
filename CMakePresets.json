@@ -3,108 +3,81 @@
   "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
   "configurePresets": [
     {
-      "name": "base-qt68",
+      "name": "base",
       "hidden": true,
-      "description": "Machine paths come from the environment: QTIVA_AGENT_QT_DIRS (read by cmake/qt_installs.cmake) and QTIVA_QT68_DIR",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/builds/${presetName}",
       "cacheVariables": {
-        "QTIVA_DAEMON_QT_DIR": "$env{QTIVA_QT68_DIR}",
         "QTIVA_BUILD_TEST_APPS": "ON",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
       }
     },
+
     {
-      "name": "dev-qt68",
-      "displayName": "Development and tests with asserts (Debug, daemon on Qt 6.8)",
-      "inherits": "base-qt68",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug"
-      }
-    },
-    {
-      "name": "dev-qt68-android",
-      "displayName": "Development and tests with asserts (Debug, daemon on Qt 6.8, with Android)",
-      "inherits": "dev-qt68",
-      "cacheVariables": {
-        "QTIVA_BUILD_ANDROID_AGENTS": "ON"
-      }
-    },
-    {
-      "name": "test-qt68",
-      "displayName": "Tests as users get it (RelWithDebInfo, daemon on Qt 6.8)",
-      "inherits": "base-qt68",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
-      }
-    },
-    {
-      "name": "test-qt68-android",
-      "displayName": "Tests as users get it (RelWithDebInfo, daemon on Qt 6.8, with Android)",
-      "inherits": "test-qt68",
-      "cacheVariables": {
-        "QTIVA_BUILD_ANDROID_AGENTS": "ON"
-      }
-    },
-    {
-      "name": "base-qt65",
+      "name": "dev",
       "hidden": true,
-      "description": "Machine paths come from the environment: QTIVA_AGENT_QT_DIRS (read by cmake/qt_installs.cmake) and QTIVA_QT65_DIR",
-      "inherits": "base-qt68",
-      "cacheVariables": {
-        "QTIVA_DAEMON_QT_DIR": "$env{QTIVA_QT65_DIR}"
-      }
+      "inherits": "base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
     },
     {
-      "name": "dev-qt65",
-      "displayName": "Development and tests with asserts (Debug, daemon on Qt 6.5)",
-      "inherits": "base-qt65",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug"
-      }
-    },
-    {
-      "name": "test-qt65",
-      "displayName": "Tests as users get it (RelWithDebInfo, daemon on Qt 6.5)",
-      "inherits": "base-qt65",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
-      }
-    },
-    {
-      "name": "base-qt515",
+      "name": "test",
       "hidden": true,
-      "description": "Machine paths come from the environment: QTIVA_AGENT_QT_DIRS (read by cmake/qt_installs.cmake) and QTIVA_QT515_DIR",
-      "inherits": "base-qt68",
-      "cacheVariables": {
-        "QTIVA_DAEMON_QT_DIR": "$env{QTIVA_QT515_DIR}"
-      }
+      "inherits": "base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
     },
     {
-      "name": "dev-qt515",
-      "displayName": "Development and tests with asserts (Debug, daemon on Qt 5.15)",
-      "inherits": "base-qt515",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug"
-      }
+      "name": "android",
+      "hidden": true,
+      "cacheVariables": { "QTIVA_BUILD_ANDROID_AGENTS": "ON" }
+    },
+
+    {
+      "name": "qt68",
+      "hidden": true,
+      "condition": { "type": "notEquals", "lhs": "$env{QTIVA_QT68_DIR}", "rhs": "" },
+      "cacheVariables": { "QTIVA_DAEMON_QT_DIR": "$env{QTIVA_QT68_DIR}" }
     },
     {
-      "name": "test-qt515",
-      "displayName": "Tests as users get it (RelWithDebInfo, daemon on Qt 5.15)",
-      "inherits": "base-qt515",
+      "name": "qt65",
+      "hidden": true,
+      "condition": { "type": "notEquals", "lhs": "$env{QTIVA_QT65_DIR}", "rhs": "" },
+      "cacheVariables": { "QTIVA_DAEMON_QT_DIR": "$env{QTIVA_QT65_DIR}" }
+    },
+    {
+      "name": "qt515",
+      "hidden": true,
+      "condition": { "type": "notEquals", "lhs": "$env{QTIVA_QT515_DIR}", "rhs": "" },
+      "cacheVariables": { "QTIVA_DAEMON_QT_DIR": "$env{QTIVA_QT515_DIR}" }
+    },
+
+    {
+      "name": "release",
+      "inherits": "base",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "QTIVA_BUILD_TEST_APPS": "OFF"
       }
-    }
+    },
+
+    { "name": "dev-qt68", "inherits": ["dev", "qt68"] },
+    { "name": "dev-qt68-android", "inherits": ["dev", "qt68", "android"] },
+    { "name": "dev-qt65", "inherits": ["dev", "qt65"] },
+    { "name": "dev-qt515", "inherits": ["dev", "qt515"] },
+
+    { "name": "test-qt68", "inherits": ["test", "qt68"] },
+    { "name": "test-qt68-android", "inherits": ["test", "qt68", "android"] },
+    { "name": "test-qt65", "inherits": ["test", "qt65"] },
+    { "name": "test-qt515", "inherits": ["test", "qt515"] }
   ],
   "buildPresets": [
+    { "name": "release", "configurePreset": "release" },
     { "name": "dev-qt68", "configurePreset": "dev-qt68" },
     { "name": "dev-qt68-android", "configurePreset": "dev-qt68-android" },
+    { "name": "dev-qt65", "configurePreset": "dev-qt65" },
+    { "name": "dev-qt515", "configurePreset": "dev-qt515" },
     { "name": "test-qt68", "configurePreset": "test-qt68" },
     { "name": "test-qt68-android", "configurePreset": "test-qt68-android" },
-    { "name": "dev-qt65", "configurePreset": "dev-qt65" },
     { "name": "test-qt65", "configurePreset": "test-qt65" },
-    { "name": "dev-qt515", "configurePreset": "dev-qt515" },
     { "name": "test-qt515", "configurePreset": "test-qt515" }
   ]
 }
