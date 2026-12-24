@@ -571,6 +571,11 @@ bool scrollViewBy(QQuickItem *view, qreal dx, qreal dy) noexcept
 // a step brings in at once rather than at the next polish.
 QQuickItem *showTableCell(QQuickItem *view, const QPoint &cell, ActionOutcome &outcome) noexcept
 {
+    // Rows a tree node has just expanded take their places only at the next layout
+    if (!QMetaObject::invokeMethod(view, "forceLayout")) {
+        setNoMethod(outcome, "forceLayout");
+        return nullptr;
+    }
     // TODO: take the steps with the wheel rather than by setting contentX/contentY
     auto *delegate = tableItemAtCell(view, cell);
     while (delegate == nullptr) {

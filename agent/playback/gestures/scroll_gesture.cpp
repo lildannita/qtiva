@@ -859,9 +859,10 @@ QRectF sightRect(QObject *object) noexcept
     return {};
 }
 
-ActionOutcome dispatchInSight(GuiBridge *bridge, const LiveTarget &object,
-                              std::optional<QPoint> localPos, int timeoutMs,
-                              std::function<void(ActionOutcome &)> work) noexcept
+ActionOutcome
+dispatchInSight(GuiBridge *bridge, const LiveTarget &object, std::optional<QPoint> localPos,
+                int timeoutMs, std::function<void(ActionOutcome &)> work,
+                std::function<std::optional<QPoint>(ActionOutcome &)> findPos) noexcept
 {
     // A target may be shown before it reaches its place: a Drawer slides in, a page moves in.
     // A person waits until the point to act on comes into sight, so does playback, within the
@@ -870,8 +871,19 @@ ActionOutcome dispatchInSight(GuiBridge *bridge, const LiveTarget &object,
     QElapsedTimer timer;
     timer.start();
     for (;;) {
-        auto outcome = scrollIntoSight(bridge, object, localPos,
-                                       timeoutMs - static_cast<int>(timer.elapsed()));
+        ActionOutcome outcome;
+        if (findPos) {
+            auto found = std::make_shared<std::optional<QPoint>>();
+            outcome = ActionOutcome::dispatch(
+                bridge, timeoutMs - static_cast<int>(timer.elapsed()),
+                [findPos, found](ActionOutcome &inner) { *found = findPos(inner); });
+            if (!outcome.ok()) {
+                return outcome;
+            }
+            localPos = *found;
+        }
+        outcome = scrollIntoSight(bridge, object, localPos,
+                                  timeoutMs - static_cast<int>(timer.elapsed()));
         if (!outcome.ok()) {
             return outcome;
         }

@@ -11,7 +11,6 @@
 #include <QUndoView>
 #include <QWidget>
 
-#include <memory>
 #include <optional>
 
 #include "class_check.hpp"
@@ -87,31 +86,8 @@ ActionOutcome performDelegateClick(const ActionContext &ctx, bool isDouble) noex
 {
     const auto request = readViewCellRequest(ctx.params);
     const auto liveTarget = *ctx.target;
-    // The view shows the cell, then the areas around the view show that point of it
-    auto cellPoint = std::make_shared<std::optional<QPoint>>();
-    auto outcome = ActionOutcome::dispatch(
-        ctx.guiBridge, ctx.remainingMs(), [liveTarget, request, cellPoint](ActionOutcome &inner) {
-            auto *target = liveTarget.get();
-            if (target == nullptr) {
-                inner.setTargetGone();
-                return;
-            }
-            if (auto *view = qobject_cast<QAbstractItemView *>(target)) {
-                if (const auto point = showWidgetCell(view, request, inner); point.has_value()) {
-                    *cellPoint = view->viewport()->mapTo(view, *point);
-                }
-            }
-            else if (auto *view = qobject_cast<QQuickItem *>(target)) {
-                if (const auto point = showQuickCell(view, request, inner); point.has_value()) {
-                    *cellPoint = point->toPoint();
-                }
-            }
-        });
-    if (!outcome.ok()) {
-        return outcome;
-    }
     return gestures::dispatchInSight(
-        ctx.guiBridge, liveTarget, *cellPoint, ctx.remainingMs(),
+        ctx.guiBridge, liveTarget, std::nullopt, ctx.remainingMs(),
         [liveTarget, request, isDouble](ActionOutcome &inner) {
             auto *target = liveTarget.get();
             if (target == nullptr) {
@@ -132,6 +108,25 @@ ActionOutcome performDelegateClick(const ActionContext &ctx, bool isDouble) noex
                 return;
             }
             clickQuickCell(view, request, isDouble, inner);
+        },
+        // The view shows the cell, then the areas around the view show that point of it
+        [liveTarget, request](ActionOutcome &inner) -> std::optional<QPoint> {
+            auto *target = liveTarget.get();
+            if (target == nullptr) {
+                inner.setTargetGone();
+                return std::nullopt;
+            }
+            if (auto *view = qobject_cast<QAbstractItemView *>(target)) {
+                if (const auto point = showWidgetCell(view, request, inner); point.has_value()) {
+                    return view->viewport()->mapTo(view, *point);
+                }
+            }
+            else if (auto *view = qobject_cast<QQuickItem *>(target)) {
+                if (const auto point = showQuickCell(view, request, inner); point.has_value()) {
+                    return point->toPoint();
+                }
+            }
+            return std::nullopt;
         });
 }
 
