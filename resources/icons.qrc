@@ -10,7 +10,8 @@
         <file>comment.svg</file>
         <file>complete.svg</file>
         <file>linux.svg</file>
-        <file>logo.svg</file>
+        <file>logo/logo_linux.svg</file>
+        <file>logo/logo_macos.svg</file>
         <file>macos.svg</file>
         <file>pause.svg</file>
         <file>pause_all.svg</file>

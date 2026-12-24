@@ -101,6 +101,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     )
     list(APPEND qtiva_SOURCES
         src/app/WindowsInjector.cpp
+        resources/logo/logo_windows.rc
     )
 endif()
 

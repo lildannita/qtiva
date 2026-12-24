@@ -1,5 +1,6 @@
 #include <QApplication>
 #include <QCoreApplication>
+#include <QIcon>
 #include <QLocale>
 #include <QLoggingCategory>
 
@@ -78,6 +79,12 @@ int main(int argc, char *argv[])
         QCoreApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
 #endif
         QApplication app(argc, argv);
+        // On Windows Qt takes the icon of the program (IDI_ICON1)
+#if defined(Q_OS_MACOS)
+        QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/logo/logo_macos.svg")));
+#elif defined(Q_OS_LINUX)
+        QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/logo/logo_linux.svg")));
+#endif
 
         qtiva::record::RecordController controller(std::move(session));
         QObject::connect(&controller, &QDialog::finished, &app, &QCoreApplication::quit);
