@@ -1,0 +1,28 @@
+From c27a74fc7a7c3fe32d136862a9f4955a57a29d00 Mon Sep 17 00:00:00 2001
+From: Danil Goldyshev <goldyshev02@mail.ru>
+Date: Thu, 24 Dec 2026 06:42:35 +0300
+Subject: [PATCH] Do not force -Werror on QML plugin init targets
+
+The init object library of a static QML plugin links to
+PlatformModuleInternal but never gets QT_SKIP_WARNINGS_ARE_ERRORS, so it
+is built with -Werror even when warnings-as-errors is off. With GCC 16
+this fails on -Wsfinae-incomplete in QtCore headers.
+---
+ src/qml/Qt6QmlBuildInternals.cmake | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/qml/Qt6QmlBuildInternals.cmake b/src/qml/Qt6QmlBuildInternals.cmake
+index 25eb8280..9b811fcd 100644
+--- a/src/qml/Qt6QmlBuildInternals.cmake
++++ b/src/qml/Qt6QmlBuildInternals.cmake
+@@ -352,6 +352,7 @@ function(qt_internal_add_qml_module target)
+                 # Plugin initializers associated with an internal module need the internal
+                 # platform flags.
+                 qt_internal_link_internal_platform_for_object_library("${output_target}")
++                qt_internal_default_warnings_are_errors("${output_target}")
+             else()
+                 list(APPEND backing_lib_export_targets ${output_target})
+             endif()
+-- 
+2.56.1
+
