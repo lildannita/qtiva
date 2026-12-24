@@ -45,10 +45,12 @@ function expectClosed(command) {
     assert(error.indexOf(text) >= 0, "expected '" + text + "', got: '" + error + "'");
 }
 
-let selected = launch("quick_app");
-let closed = launch("quick_app");
+// Two different apps: Android keeps one copy of an app at a time. The selected one is launched
+// last: Android suspends the app that is not in front.
+let closed = launch("widgets_app");
 use(closed);
 let closedLog = waitFor("lastEvent");
+let selected = launch("quick_app");
 close(closed);
 use(selected);
 expectClosed(function() {

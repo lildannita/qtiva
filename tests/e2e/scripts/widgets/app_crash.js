@@ -9,7 +9,7 @@ function expectError(command, text) {
     assert(error.indexOf(text) >= 0, "expected '" + text + "', got: '" + error + "'");
 }
 
-let other = launch("widgets_app");
+let other = launch("quick_app");
 let crashed = launch("widgets_app");
 use(crashed);
 selectTabItem("obj_qt_tabwidget_tabbar", "Windows", 6);

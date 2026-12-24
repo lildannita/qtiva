@@ -10,6 +10,10 @@ int main(int argc, char *argv[])
     // Native dialogs (a QMessageBox on macOS) are drawn by the system: qtiva sees no input in
     // them and cannot click them yet
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+#if defined(Q_OS_ANDROID) && QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    // QMessageBox of Qt 5 ignores the attribute
+    qputenv("QT_USE_ANDROID_NATIVE_DIALOGS", "0");
+#endif
     QApplication app(argc, argv);
 
     QCommandLineParser parser;
