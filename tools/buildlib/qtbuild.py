@@ -28,13 +28,13 @@ from buildlib.process import run, capture, is_dry_run
 # --- Git ----------------------------------------------------------------------
 QT_SUPER_REPO_HTTPS_URL: Final[str] = "https://invent.kde.org/qt/qt/qt5.git"
 
-QT515_SUPER_SHA: Final[str] = "aa749695075684f0c8585ede19e361f9accb4287"
-QT65_SUPER_SHA: Final[str] = "d95aaa93396e59836ccb5da06c1b8e7bdf6aeede"
-QT68_SUPER_SHA: Final[str] = "a5f4a849af9903bc8a9dd3c0d7f79e5924f70e45"
+QT515_SUPER_SHA: Final[str] = "90894f3e34b407c0f4b87908099943dd2c1685c1"
+QT65_SUPER_SHA: Final[str] = "90b45476a640bb7a616347a4b7c1fc1a7e8d8d08"
+QT68_SUPER_SHA: Final[str] = "5ffb309286316d6e90123925d0cc72d0adb9294b"
 
 QT515_LABEL: Final[str] = "5.15.19"
-QT65_LABEL: Final[str] = "6.5.10"
-QT68_LABEL: Final[str] = "6.8.5"
+QT65_LABEL: Final[str] = "6.5.11"
+QT68_LABEL: Final[str] = "6.8.6"
 
 # --- Worktree directory names -------------------------------------------------
 WT_QT515_NAME: Final[str] = "qt-5.15"
