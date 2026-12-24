@@ -1,5 +1,8 @@
 use log::debug;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+};
 
 use crate::{error::PackError, manifest::PackManifest};
 use qtiva_common::{Arch, Platform, QtVersion, QTIVA_AGENT_LIB_FOR_ANDROID, QTIVA_AGENT_LIB_NAME};
@@ -96,6 +99,21 @@ impl PackInfo {
                 && p.manifest.pack.qt_major == qt.major()
                 && p.manifest.pack.qt_minor == qt.minor()
         })
+    }
+
+    /// Qt versions of the packs for `platform`.
+    pub fn qt_versions(packs: &[PackInfo], platform: Platform) -> String {
+        let versions: BTreeSet<_> = packs
+            .iter()
+            .map(|p| &p.manifest.pack)
+            .filter(|p| p.platform == platform)
+            .map(|p| (p.qt_major, p.qt_minor))
+            .collect();
+        versions
+            .iter()
+            .map(|(major, minor)| format!("{major}.{minor}"))
+            .collect::<Vec<_>>()
+            .join(", ")
     }
 }
 

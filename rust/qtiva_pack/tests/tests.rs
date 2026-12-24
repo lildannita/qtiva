@@ -190,6 +190,29 @@ fn select_pack_from_multiple() {
 }
 
 // ==========================================================================
+// qt_versions
+// ==========================================================================
+
+#[test]
+fn qt_versions_of_a_platform_are_sorted_and_unique() {
+    let dir = std::env::temp_dir().join("qtiva_test_qt_versions");
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let packs = [
+        make_pack_info(&dir.join("a"), linux_qt68_manifest()),
+        make_pack_info(&dir.join("b"), linux_qt515_manifest()),
+        make_pack_info(&dir.join("c"), linux_qt68_manifest()),
+        make_pack_info(&dir.join("d"), android_arm64_qt68_manifest()),
+    ];
+
+    assert_eq!(PackInfo::qt_versions(&packs, Platform::Linux), "5.15, 6.8");
+    assert_eq!(PackInfo::qt_versions(&packs, Platform::Android), "6.8");
+    assert_eq!(PackInfo::qt_versions(&packs, Platform::Windows), "");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ==========================================================================
 // Integration tests with real packs
 // ==========================================================================
 // These tests require QTIVA_PACKS_DIR to be set.

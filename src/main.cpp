@@ -8,6 +8,7 @@
 #include "playback/PlaybackController.hpp"
 #include "utils/result.hpp"
 #include "utils/user_log.hpp"
+#include "utils/cli_info.hpp"
 #include "cpp/Session.hpp"
 #include "cpp/CoreError.hpp"
 #include "cpp/EditorSetup.hpp"
@@ -44,6 +45,12 @@ int main(int argc, char *argv[])
             continue;
         }
         args.push_back(std::move(arg));
+    }
+
+    if (args.size() == 1
+        && (args.front() == QStringLiteral("--version") || args.front() == QStringLiteral("-V"))) {
+        qtiva::utils::cli::printVersion();
+        return EXIT_SUCCESS;
     }
 
     if (qtiva::core::EditorSetup::isRequested(args)) {

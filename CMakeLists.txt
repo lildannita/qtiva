@@ -1,11 +1,6 @@
 cmake_minimum_required(VERSION 3.21 FATAL_ERROR)
 
-project(qtiva)
-
-# TODO: uncomment, when first release will be ready
-# set(QTIVA_VERSION_MAJOR )
-# set(QTIVA_VERSION_MINOR )
-# set(QTIVA_VERSION_PATCH )
+project(qtiva VERSION 0.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -70,6 +65,7 @@ set(qtiva_HEADERS
     src/common/change_type.hpp
     src/utils/result.hpp
     src/utils/user_log.hpp
+    src/utils/cli_info.hpp
     src/record/Style.hpp
     src/playback/ActionRunner.hpp
     src/playback/PlaybackController.hpp
@@ -78,6 +74,7 @@ set(qtiva_HEADERS
 )
 set(qtiva_SOURCES
     src/utils/user_log.cpp
+    src/utils/cli_info.cpp
     src/app/AppManager.cpp
     src/app/AppInstance.cpp
     src/ipc/IpcConnection.cpp
@@ -130,6 +127,7 @@ endif()
 target_include_directories(qtiva_daemon PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
+target_compile_definitions(qtiva_daemon PRIVATE QTIVA_VERSION="${PROJECT_VERSION}")
 
 add_custom_target(qtiva)
 add_dependencies(qtiva qtiva_daemon)

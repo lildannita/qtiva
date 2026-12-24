@@ -1,5 +1,6 @@
 use qtiva_apk::AndroidLaunch;
 use qtiva_common::Platform;
+use qtiva_pack::PackInfo;
 use qtiva_platform::LaunchCommand;
 use qtiva_session::{AppCatalog, EditorSetup, Session, LaunchInfo, LaunchKind};
 use qtiva_recorder::{EventType, RecordData};
@@ -80,6 +81,22 @@ foreign_class!(
         fn Session::start_script(&mut self, index: usize);
         fn Session::mapping_len_for(&self, app_id: QRustStrView) -> usize;
         fn Session::mapping_data_at_for(&self, app_id: QRustStrView, index: usize) -> (QRustStrView, QRustStrView);
+    }
+);
+
+foreign_class!(
+    #[derive(camelCaseAliases)]
+    class InstalledPacks {
+        fn host_qt_versions() -> QString {
+            PackInfo::find_all_packs()
+                .map(|packs| PackInfo::qt_versions(&packs, Platform::host()))
+                .unwrap_or_default()
+        }
+        fn android_qt_versions() -> QString {
+            PackInfo::find_all_packs()
+                .map(|packs| PackInfo::qt_versions(&packs, Platform::Android))
+                .unwrap_or_default()
+        }
     }
 );
 

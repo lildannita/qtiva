@@ -2,13 +2,6 @@ set(QTIVA_AGENTS_BUILD_DIR "${PROJECT_BINARY_DIR}/agents"
     CACHE PATH "Output directory for agent builds")
 set(_PACKS_DIR "${PROJECT_BINARY_DIR}/packs")
 
-# Core version for pack manifests
-if(DEFINED QTIVA_VERSION_MAJOR AND DEFINED QTIVA_VERSION_MINOR AND DEFINED QTIVA_VERSION_PATCH)
-    set(QTIVA_CORE_VERSION "${QTIVA_VERSION_MAJOR}.${QTIVA_VERSION_MINOR}.${QTIVA_VERSION_PATCH}")
-else()
-    set(QTIVA_CORE_VERSION "0.0.0")
-endif()
-
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 set(_AGENT_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/agent")
@@ -46,7 +39,7 @@ add_custom_command(
         --source-dir "${_AGENT_SRC_DIR}"
         --build-type "${_AGENT_BUILD_TYPE}"
         --packs-dir "${_PACKS_DIR}"
-        --core-version "${QTIVA_CORE_VERSION}"
+        --core-version "${PROJECT_VERSION}"
         ${QTIVA_MULTIBUILD_ARGS}
     COMMAND ${CMAKE_COMMAND} -E touch "${_AGENTS_STAMP}"
     DEPENDS ${_AGENT_SOURCES} ${_BUILD_SCRIPTS} "${QTIVA_QT_INSTALLS_FILE}"

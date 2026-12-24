@@ -463,7 +463,7 @@ QString CoreError::display() const noexcept
                                            "Usage: qtiva <config_path> --record[-<name>] | "
                                            "--playback[-<name>] [--script <path>]... "
                                            "[--keep-tmp] | --setup-editor [--lang ru|en] | "
-                                           "--update-ids [--check]");
+                                           "--update-ids [--check], or qtiva --version");
     case CoreErrorType::SessionConflictingModes:
         return QCoreApplication::translate("CoreError",
                                            "Cannot specify both --record and --playback");
