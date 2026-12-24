@@ -63,6 +63,8 @@ QT_CONFIGURE_BASE_ARGS: Final[Tuple[str, ...]] = (
     "-no-sql-mysql",
     "-no-sql-psql",
     "-no-sql-sqlite",
+    # A newer system md4c changes its dialect flags and breaks Qt's static_assert
+    "-qt-libmd4c",
     # "-no-feature-textodfwriter",
     # "-no-feature-textmarkdownwriter",
     # "-no-feature-pdf",
@@ -144,6 +146,7 @@ QT5_CONFIGURE_WINDOWS_MINGW_ARGS: Final[Tuple[str, ...]] = (
     "-no-sql-mysql",
     "-no-sql-psql",
     "-no-sql-sqlite",
+    "-qt-libmd4c",
     "-recheck-all",
 )
 QT5_CONFIGURE_WINDOWS_MSVC_ARGS: Final[Tuple[str, ...]] = (
@@ -165,6 +168,7 @@ QT5_CONFIGURE_WINDOWS_MSVC_ARGS: Final[Tuple[str, ...]] = (
     "-no-sql-mysql",
     "-no-sql-psql",
     "-no-sql-sqlite",
+    "-qt-libmd4c",
     "-recheck-all",
 )
 QT6_CONFIGURE_WINDOWS_ARGS: Final[Tuple[str, ...]] = (
@@ -183,6 +187,7 @@ QT6_CONFIGURE_WINDOWS_ARGS: Final[Tuple[str, ...]] = (
     "-no-sql-mysql",
     "-no-sql-psql",
     "-no-sql-sqlite",
+    "-qt-libmd4c",
     "-no-feature-clangcpp",
     "-no-feature-clang",
 )
