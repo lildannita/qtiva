@@ -383,6 +383,9 @@ ScriptRunner::launchImpl(const QString &appId, const QString &profileKey, int ti
 {
     const auto instanceId = QStringLiteral("%1__%2").arg(appId).arg(nextHandle_);
 
+    // An app that has already exited must not pass for a running copy of the launched one
+    QCoreApplication::processEvents();
+
     QEventLoop loop;
 
     bool loopFinished = false;

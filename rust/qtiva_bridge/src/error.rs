@@ -87,6 +87,7 @@ pub enum CoreErrorType {
     ApkMissingAgentDeps,
     ApkNoDevices,
     ApkMultipleDevices,
+    ApkAlreadyRunning,
     ApkAdbFailed,
     ApkBadgingParseFailed,
     ApkAdbPortExhausted,
@@ -693,6 +694,11 @@ impl From<qtiva_apk::ApkError> for CoreError {
                 CoreErrorType::ApkMultipleDevices,
                 "APK_MULTI_DEV",
                 devices.clone(),
+            ),
+            ApkError::AlreadyRunning { package, device } => (
+                CoreErrorType::ApkAlreadyRunning,
+                "APK_RUNNING",
+                vec![package.clone(), device.clone()],
             ),
             ApkError::AdbFailed { command, stderr } => (
                 CoreErrorType::ApkAdbFailed,

@@ -2,6 +2,7 @@ use serial_test::serial;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use qtiva_apk::ApkError;
 use qtiva_session::{LaunchInfo, LaunchKind, Session, SessionError};
 use qtiva_test_support::BuildDir;
 
@@ -563,6 +564,53 @@ fn launch_android_multi_app() {
     if let LaunchKind::Android(ref al) = i2.kind() {
         al.close().unwrap();
     }
+}
+
+// ==========================================================================
+// Android: a second copy of a running app
+// ==========================================================================
+
+#[test]
+#[serial]
+#[cfg_attr(not(feature = "with_apks"), ignore)]
+fn launch_android_second_copy() {
+    let build = BuildDir::from_env();
+    let device = android_device_hint();
+    let abi = detect_device_abi();
+    let qt = QT_VERSIONS[0];
+
+    let apk = apk_path(&build, qt, &abi, "widgets_app");
+    let qt_libs = pack_qt_libs_dir(&build, &abi, qt);
+
+    let ws = WorkspaceBuilder::new("test_android_second_copy")
+        .add_android_app("app", &apk, &abi, &device, &qt_libs)
+        .add_android_app("same_apk", &apk, &abi, &device, &qt_libs)
+        .playback_mode(&["test.js"])
+        .build();
+
+    let path_str = ws.config_path().display().to_string();
+    let args = [path_str.as_str(), "--playback"];
+    let mut session = Session::new(&args).unwrap();
+
+    let info = session.launch("app", Some("android")).unwrap();
+    for app_id in ["app", "same_apk"] {
+        let err = session.launch(app_id, Some("android")).unwrap_err();
+        assert!(
+            matches!(err, SessionError::Apk(ApkError::AlreadyRunning { .. })),
+            "got: {err:?}"
+        );
+    }
+    let LaunchKind::Android(al) = info.kind() else {
+        panic!("Expected Android");
+    };
+    al.close().unwrap();
+
+    // A closed app may be launched again
+    let info = session.launch("app", Some("android")).unwrap();
+    let LaunchKind::Android(al) = info.kind() else {
+        panic!("Expected Android");
+    };
+    al.close().unwrap();
 }
 
 // ==========================================================================

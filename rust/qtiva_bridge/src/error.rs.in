@@ -85,6 +85,7 @@ foreign_enum!(
         ApkMissingAgentDeps = CoreErrorType::ApkMissingAgentDeps,
         ApkNoDevices = CoreErrorType::ApkNoDevices,
         ApkMultipleDevices = CoreErrorType::ApkMultipleDevices,
+        ApkAlreadyRunning = CoreErrorType::ApkAlreadyRunning,
         ApkAdbFailed = CoreErrorType::ApkAdbFailed,
         ApkBadgingParseFailed = CoreErrorType::ApkBadgingParseFailed,
         ApkAdbPortExhausted = CoreErrorType::ApkAdbPortExhausted,

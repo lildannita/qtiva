@@ -74,6 +74,11 @@ fails_with = "Application 'widgets_app' terminated unsuccessfully"
 script = "widgets/launch_timeout.js"
 
 [[tests]]
+script = "widgets/second_copy_android.js"
+platforms = ["android"]
+reason = "only Android keeps one copy of an app"
+
+[[tests]]
 script = "widgets/app_hang.js"
 platforms = ["linux", "macos", "windows"]
 reason = "a hang on close is not detected on Android"

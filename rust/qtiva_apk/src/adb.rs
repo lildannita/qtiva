@@ -1,5 +1,12 @@
 use log::debug;
-use std::{path::Path, process::Command};
+use std::{
+    path::Path,
+    process::Command,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+};
 
 use crate::{error::ApkError, tools::AndroidTools};
 use qtiva_common::{Arch, IntentExtra};
@@ -161,6 +168,8 @@ pub struct AndroidLaunch {
     package: String,
     device: String,
     port: u16,
+    // Shared by the clones: C++ closes the app through its own copy
+    is_running: Arc<AtomicBool>,
 }
 
 impl AndroidLaunch {
@@ -231,6 +240,7 @@ impl AndroidLaunch {
             package: badging.package().into(),
             device: device.into(),
             port,
+            is_running: Arc::new(AtomicBool::new(true)),
         })
     }
 
@@ -259,7 +269,23 @@ impl AndroidLaunch {
             "adb forward --remove",
         );
 
+        self.is_running.store(false, Ordering::Relaxed);
         Ok(())
+    }
+
+    /// Whether this launch has not been closed yet.
+    pub fn is_running(&self) -> bool {
+        self.is_running.load(Ordering::Relaxed)
+    }
+
+    #[inline]
+    pub fn package(&self) -> &str {
+        &self.package
+    }
+
+    #[inline]
+    pub fn device(&self) -> &str {
+        &self.device
     }
 
     #[inline]

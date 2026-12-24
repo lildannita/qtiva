@@ -76,6 +76,7 @@ pub struct Session {
     packs: Vec<PackInfo>,
     run_count: u16,
     next_android_port: u16,
+    android_launches: Vec<AndroidLaunch>,
     android_tools: Option<AndroidTools>,
     tmp_dirs: TmpDirs,
 }
@@ -201,6 +202,7 @@ impl Session {
             packs,
             run_count: 0,
             next_android_port: ADB_BASE_PORT,
+            android_launches: Vec::new(),
             // Lazy initialization when first `launch_android` will be called
             android_tools: None,
             tmp_dirs: TmpDirs::new(parsed_args.keep_tmp),
@@ -389,7 +391,20 @@ impl Session {
         // Step 6: Resolve device
         let device = qtiva_apk::resolve_device(&android_tools, &android.device)?;
 
-        // Step 7: Execute full ADB pipeline (forward + install + start).
+        // Step 7: The install below would kill a running copy of the app
+        self.android_launches.retain(AndroidLaunch::is_running);
+        let is_already_running = self
+            .android_launches
+            .iter()
+            .any(|launch| launch.device() == device && launch.package() == badging.package());
+        if is_already_running {
+            return Err(SessionError::Apk(ApkError::AlreadyRunning {
+                package: badging.package().into(),
+                device,
+            }));
+        }
+
+        // Step 8: Execute full ADB pipeline (forward + install + start).
         let android_info = AndroidLaunch::launch(
             &android_tools,
             &device,
@@ -402,6 +417,7 @@ impl Session {
             self.mode.as_ref(),
             &android.intent_extras,
         )?;
+        self.android_launches.push(android_info.clone());
 
         // RepackedApk is dropped here as APK already installed on device
         drop(repack);
@@ -617,6 +633,7 @@ mod tests {
             packs: Vec::new(),
             run_count: 0,
             next_android_port: ADB_BASE_PORT,
+            android_launches: Vec::new(),
             android_tools: None,
             tmp_dirs: TmpDirs::new(false),
         }
@@ -642,6 +659,7 @@ mod tests {
             packs: Vec::new(),
             run_count: 0,
             next_android_port: ADB_BASE_PORT,
+            android_launches: Vec::new(),
             android_tools: None,
             tmp_dirs: TmpDirs::new(false),
         }
@@ -889,6 +907,7 @@ mod tests {
             packs: Vec::new(),
             run_count: 0,
             next_android_port: ADB_BASE_PORT,
+            android_launches: Vec::new(),
             android_tools: None,
             tmp_dirs: TmpDirs::new(false),
         };

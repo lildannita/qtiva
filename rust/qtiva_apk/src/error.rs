@@ -88,6 +88,12 @@ pub enum ApkError {
     #[error("Multiple devices connected, specify 'device' in config: {devices:?}")]
     MultipleDevices { devices: Vec<String> },
 
+    #[error(
+        "'{package}' is already running on '{device}': close it before launching it again, \
+        Android keeps one copy of an app"
+    )]
+    AlreadyRunning { package: String, device: String },
+
     #[error("ADB command failed: {command}\n{stderr}")]
     AdbFailed { command: String, stderr: String },
 

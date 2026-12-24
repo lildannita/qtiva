@@ -386,6 +386,13 @@ QString CoreError::display() const noexcept
         return QCoreApplication::translate(
                    "CoreError", "Multiple devices connected, specify 'device' in config: %1")
             .arg(joinParams(*this));
+    case CoreErrorType::ApkAlreadyRunning:
+        assert(params_count() == 2);
+        return QCoreApplication::translate(
+                   "CoreError",
+                   "'%1' is already running on '%2': close it before launching it again, Android "
+                   "keeps one copy of an app")
+            .arg(param_at(0), param_at(1));
     case CoreErrorType::ApkAdbFailed:
         assert(params_count() == 2);
         return QCoreApplication::translate("CoreError", "ADB command failed: %1\n%2")
