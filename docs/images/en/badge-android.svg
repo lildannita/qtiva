@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="257" height="26" viewBox="0 0 257 26" role="img" aria-labelledby="title">
+<title id="title">Android · Supported</title>
+<clipPath id="frame"><rect width="100%" height="26" rx="5"/></clipPath>
+<g clip-path="url(#frame)" font-family="system-ui, Verdana, sans-serif" font-size="12" font-weight="600" text-anchor="middle">
+<rect x="0" width="100" height="26" fill="#41414e"/>
+<text x="63.5" y="17" textLength="46" lengthAdjust="spacingAndGlyphs" fill="#fff">Android</text>
+<rect x="100" width="157" height="26" fill="#252933"/>
+<text x="187" y="17" textLength="60" lengthAdjust="spacingAndGlyphs" fill="#f0f3f6">Supported</text>
+<circle cx="113.5" cy="13" r="3.5" fill="#67b679"/>
+<svg x="10" y="5" width="17" height="17" viewBox="0 0 24 24" color="#55de98"><g fill="currentColor"><path d="M1 17a11 10 0 0 1 22 0Z"/><path stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="m5 3 4 7m10-7-4 7"/></g><g fill="#22212a"><circle cx="7" cy="13" r="1.1"/><circle cx="17" cy="13" r="1.1"/></g></svg>
+</g>
+</svg>

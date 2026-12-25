@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="257" height="26" viewBox="0 0 257 26" role="img" aria-labelledby="title">
+<title id="title">macOS · Supported</title>
+<clipPath id="frame"><rect width="100%" height="26" rx="5"/></clipPath>
+<g clip-path="url(#frame)" font-family="system-ui, Verdana, sans-serif" font-size="12" font-weight="600" text-anchor="middle">
+<rect x="0" width="100" height="26" fill="#41414e"/>
+<text x="63.5" y="17" textLength="41" lengthAdjust="spacingAndGlyphs" fill="#fff">macOS</text>
+<rect x="100" width="157" height="26" fill="#252933"/>
+<text x="187" y="17" textLength="60" lengthAdjust="spacingAndGlyphs" fill="#f0f3f6">Supported</text>
+<circle cx="113.5" cy="13" r="3.5" fill="#67b679"/>
+<svg x="10" y="5" width="17" height="17" viewBox="0 0 24 24" color="#fff"><rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="#b9ddfa"/>
+<path d="M13.5 2.5 12 13h2.5v8.5" fill="#86b9ec"/>
+<g fill="none" stroke="#22212a" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3c-1 3-1.6 6.5-1.5 10h2.5v8M6.5 8v2m11-2v2M6.5 15q5 4 11 0"/></g></svg>
+</g>
+</svg>
