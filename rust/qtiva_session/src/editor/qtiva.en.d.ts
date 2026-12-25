@@ -4,7 +4,7 @@
 /** Ids of the mapping files, filled in by ids-*.d.ts. */
 interface MappingIds {}
 
-/** Id of an object from the mapping of the current app. */
+/** Id of an object from the mapping file of the current app. */
 type MappingId = keyof MappingIds | (string & {});
 
 /** A launched app, the result of launch(). */
@@ -17,7 +17,7 @@ interface ObjectRef {
     readonly __qtivaObject: true;
 }
 
-/** An object: an id from the mapping or a found object. */
+/** An object: an id from the mapping file or a found object. */
 type Target = MappingId | ObjectRef;
 
 /** Keys held during a click, joined with "+": "Ctrl+Shift". */
@@ -192,7 +192,7 @@ declare function checkButton(target: Target, checked: boolean | CheckState): voi
 // Mouse
 
 /**
- * Clicks any widget or QML Item: the left button and the centre by default.
+ * Clicks any widget or QtQuick item: the left button and the center by default.
  * @param x From the left edge of the object, together with y.
  * @param y From the top edge of the object, together with x.
  * @example mouseClick("canvas", MouseButton.LeftButton, 10, 25, "Ctrl");
@@ -202,7 +202,7 @@ declare function mouseClick(target: Target, button: MouseButton, modifiers?: Mod
 declare function mouseClick(target: Target, button: MouseButton, x: number, y: number, modifiers?: Modifiers): void;
 
 /**
- * Double-clicks any widget or QML Item: the left button and the centre by default.
+ * Double-clicks any widget or QtQuick item: the left button and the center by default.
  * @param x From the left edge of the object, together with y.
  * @param y From the top edge of the object, together with x.
  */
@@ -211,13 +211,13 @@ declare function mouseDblClick(target: Target, button: MouseButton, modifiers?: 
 declare function mouseDblClick(target: Target, button: MouseButton, x: number, y: number, modifiers?: Modifiers): void;
 
 /**
- * Presses a mouse button at a point of any widget or QML Item, holds it and releases it.
+ * Presses a mouse button at a point of any widget or QtQuick item, holds it and releases it.
  * @param holdMs Milliseconds, a whole number from 1.
  */
 declare function mouseHold(target: Target, button: MouseButton, x: number, y: number, holdMs: number): void;
 
 /**
- * Turns the wheel over the centre of any widget or QML Item.
+ * Turns the wheel over the center of any widget or QtQuick item.
  * @param dx Pixels.
  * @param dy Pixels.
  * @param angleDx Angle, together with angleDy. A usual wheel step is 120.
@@ -250,16 +250,16 @@ declare function clickOutside(popup: Target, button?: MouseButton): void;
 
 // Touch
 
-/** Touches any widget or QML Item, at the centre by default. */
+/** Touches any widget or QtQuick item, at the center by default. */
 declare function touchClick(target: Target): void;
 declare function touchClick(target: Target, x: number, y: number): void;
 
-/** Touches any widget or QML Item twice, at the centre by default. */
+/** Touches any widget or QtQuick item twice, at the center by default. */
 declare function touchDblClick(target: Target): void;
 declare function touchDblClick(target: Target, x: number, y: number): void;
 
 /**
- * Touches a point of any widget or QML Item, holds and releases.
+ * Touches a point of any widget or QtQuick item, holds and releases.
  * @param holdMs Milliseconds, a whole number from 1.
  */
 declare function touchHold(target: Target, x: number, y: number, holdMs: number): void;
@@ -294,8 +294,8 @@ declare function typeText(target: Target, text: string, position?: CellPosition,
 
 /**
  * Presses a key or a shortcut: "Return", "Esc", "F5", "Ctrl+S".
- * @param target Any widget or QML Item. For a cell, its view: QAbstractItemView, ListView, GridView,
- * TableView, TreeView.
+ * @param target Any widget or QtQuick item. For a cell, its view: QAbstractItemView, ListView,
+ * GridView, TableView, TreeView.
  * @param position Cell of a view with an open editor or a field that is always visible: the key
  * goes there.
  * @param column Column, for a tree only.
@@ -322,7 +322,7 @@ declare function setValue(target: Target, value: string): void;
 /**
  * Changes a value by a step or takes it to the minimum or the maximum.
  * @param target Widgets: QAbstractSlider (QSlider, QScrollBar, QDial), QSpinBox, QDoubleSpinBox.
- * QML: SpinBox.
+ * QML: SpinBox. For Slider, Dial, RangeSlider and ScrollBar use setValue().
  * @param type Spin boxes take Up, DblUp, Down and DblDown. QAbstractSlider takes all but DblUp and
  * DblDown.
  */
@@ -491,10 +491,16 @@ declare function assert(condition: boolean, message?: string): void;
 /** An environment variable of qtiva itself. Gives undefined if it is not set. */
 declare function getEnv(name: string): string | undefined;
 
-/** Sets a variable for the apps launched later. The old value is back at the end of the script. */
+/**
+ * Sets a variable in the environment of qtiva, the apps launched later get this environment.
+ * The old value is back at the end of the script.
+ */
 declare function setEnv(name: string, value: string): void;
 
-/** Removes a variable for the apps launched later. The old value is back at the end of the script. */
+/**
+ * Removes a variable from the environment of qtiva, the apps launched later get this environment.
+ * The old value is back at the end of the script.
+ */
 declare function unsetEnv(name: string): void;
 
 /** An environment variable of an app, the current one by default. Gives undefined if it is not set. */

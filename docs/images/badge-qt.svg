@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="130" height="26" viewBox="0 0 130 26" role="img" aria-labelledby="title">
+<title id="title">Qt · 5.15 / 6.5 / 6.8</title>
+<clipPath id="frame"><rect width="100%" height="26" rx="5"/></clipPath>
+<g clip-path="url(#frame)" font-family="system-ui, Verdana, sans-serif" font-size="12" font-weight="600" text-anchor="middle">
+<rect x="0" width="33" height="26" fill="#41414e"/>
+<text x="16.5" y="17" textLength="13" lengthAdjust="spacingAndGlyphs" fill="#fff">Qt</text>
+<rect x="33" width="97" height="26" fill="#d0f294"/>
+<text x="81.5" y="17" textLength="77" lengthAdjust="spacingAndGlyphs" fill="#22212a">5.15 / 6.5 / 6.8</text>
+</g>
+</svg>
