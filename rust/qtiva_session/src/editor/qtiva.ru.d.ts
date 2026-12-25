@@ -27,7 +27,7 @@ type Modifiers = "Ctrl" | "Shift" | "Alt" | "Meta" | (string & {});
 type CellPosition = number | number[];
 
 /** Номер, [первый, последний] или "ALL". */
-type CellSpan = number | number[] | "ALL";
+type CellSpan = number | [number, number] | "ALL";
 
 /** Диапазон ячеек для setSelection(). */
 interface CellRange {
@@ -57,7 +57,7 @@ declare enum CheckState {
     Checked,
 }
 
-/** Шаг для changeValue(). */
+/** Изменение для changeValue(). */
 declare enum ChangeType {
     Up,
     /** Два шага вверх, для полей со счётчиком. */
@@ -76,7 +76,7 @@ declare enum ChangeType {
 declare enum AppState {
     Running,
     Closed,
-    /** Приложение упало, завершилось с ненулевым кодом или потеряло связь. */
+    /** Приложение упало, завершилось с ненулевым кодом, потеряло связь или не закрылось вовремя. */
     Failed,
 }
 
@@ -96,7 +96,8 @@ declare enum Platform {
  * @param timeout Секунды.
  * @example let editor = launch("editor", "debug", 20);
  */
-declare function launch(appId: string, profile?: string, timeout?: number): App;
+declare function launch(appId: string, profile?: string): App;
+declare function launch(appId: string, profile: string, timeout: number): App;
 declare function launch(appId: string, timeout: number): App;
 
 /** Делает приложение текущим: следующие команды ищут id в нём. */
@@ -106,7 +107,8 @@ declare function use(app: App): void;
 declare function close(app: App): void;
 
 /**
- * Ждёт, пока приложение закроется само. Ошибка, если оно упало или всё ещё работает.
+ * Ждёт, пока приложение закроется само. Ошибка, если оно упало, всё ещё работает или закрыто из-за
+ * сбоя другого приложения.
  * @param timeout Секунды.
  */
 declare function waitForClose(app: App, timeout?: number): void;
@@ -265,23 +267,25 @@ declare function touchHold(target: Target, x: number, y: number, holdMs: number)
 // Text and keys
 
 /**
- * Заменяет текст поля. Пустой текст очищает поле.
+ * Заменяет текст поля. Пустой текст очищает поле. "\n" нажимает Return, "\t" нажимает Tab.
+ * Для QDateTimeEdit лучше setValue(): здесь текст должен соответствовать формату поля.
  * @param target Виджеты: QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox (QSpinBox,
  * QDoubleSpinBox, QDateTimeEdit), редактируемый QComboBox. QML: TextField, TextArea, TextInput,
  * TextEdit, редактируемые ComboBox и SpinBox. Для ячейки - её список, таблица или дерево:
  * QAbstractItemView, ListView, GridView, TableView, TreeView.
- * @param position Ячейка, в которой открыт редактор: текст попадёт в него.
+ * @param position Ячейка, в которой открыт редактор или поле видно всегда: текст попадёт туда.
  * @param column Столбец, только для дерева.
  */
 declare function setText(target: Target, text: string, position?: CellPosition, column?: number): void;
 
 /**
  * Набирает текст, ничего не удаляя. "\n" нажимает Return, "\t" нажимает Tab.
+ * Для QDateTimeEdit используйте setValue(): из-за разделителей дата может получиться неверной.
  * @param target Виджеты: QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox (QSpinBox,
  * QDoubleSpinBox, QDateTimeEdit), редактируемый QComboBox. QML: TextField, TextArea, TextInput,
  * TextEdit, редактируемые ComboBox и SpinBox. Для ячейки - её список, таблица или дерево:
  * QAbstractItemView, ListView, GridView, TableView, TreeView.
- * @param position Ячейка, в которой открыт редактор: текст попадёт в него.
+ * @param position Ячейка, в которой открыт редактор или поле видно всегда: текст попадёт туда.
  * @param column Столбец, только для дерева.
  */
 declare function typeText(target: Target, text: string, position?: CellPosition, column?: number): void;
@@ -290,7 +294,7 @@ declare function typeText(target: Target, text: string, position?: CellPosition,
  * Нажимает клавишу или сочетание: "Return", "Esc", "F5", "Ctrl+S".
  * @param target Любой виджет или QML Item. Для ячейки - её список, таблица или дерево:
  * QAbstractItemView, ListView, GridView, TableView, TreeView.
- * @param position Ячейка, в которой открыт редактор: клавиша попадёт в него.
+ * @param position Ячейка, в которой открыт редактор или поле видно всегда: клавиша попадёт туда.
  * @param column Столбец, только для дерева.
  */
 declare function keyEvent(target: Target, key: string, position?: CellPosition, column?: number): void;
@@ -313,7 +317,7 @@ declare function setValue(target: Target, value: number, second?: number): void;
 declare function setValue(target: Target, value: string): void;
 
 /**
- * Меняет значение на шаг.
+ * Меняет значение на шаг или доводит его до минимума или максимума.
  * @param target Виджеты: QAbstractSlider (QSlider, QScrollBar, QDial), QSpinBox, QDoubleSpinBox.
  * QML: SpinBox.
  * @param type Для полей со счётчиком Up, DblUp, Down и DblDown. Для QAbstractSlider все, кроме DblUp

@@ -27,7 +27,7 @@ type Modifiers = "Ctrl" | "Shift" | "Alt" | "Meta" | (string & {});
 type CellPosition = number | number[];
 
 /** A number, [first, last] or "ALL". */
-type CellSpan = number | number[] | "ALL";
+type CellSpan = number | [number, number] | "ALL";
 
 /** A range of cells for setSelection(). */
 interface CellRange {
@@ -57,7 +57,7 @@ declare enum CheckState {
     Checked,
 }
 
-/** A step for changeValue(). */
+/** A change for changeValue(). */
 declare enum ChangeType {
     Up,
     /** Two steps up, for spin boxes. */
@@ -76,7 +76,7 @@ declare enum ChangeType {
 declare enum AppState {
     Running,
     Closed,
-    /** The app crashed, exited with a non-zero code or lost its connection. */
+    /** Crashed, exited with a non-zero code, lost its connection or did not close in time. */
     Failed,
 }
 
@@ -96,7 +96,8 @@ declare enum Platform {
  * @param timeout Seconds.
  * @example let editor = launch("editor", "debug", 20);
  */
-declare function launch(appId: string, profile?: string, timeout?: number): App;
+declare function launch(appId: string, profile?: string): App;
+declare function launch(appId: string, profile: string, timeout: number): App;
 declare function launch(appId: string, timeout: number): App;
 
 /** Makes the app current: the ids of the next commands are looked up in it. */
@@ -106,7 +107,8 @@ declare function use(app: App): void;
 declare function close(app: App): void;
 
 /**
- * Waits until the app closes by itself. Fails if it crashed or is still running.
+ * Waits until the app closes by itself. Fails if it crashed, is still running or was closed because
+ * another app failed.
  * @param timeout Seconds.
  */
 declare function waitForClose(app: App, timeout?: number): void;
@@ -265,23 +267,27 @@ declare function touchHold(target: Target, x: number, y: number, holdMs: number)
 // Text and keys
 
 /**
- * Replaces the text of a field. An empty text clears it.
+ * Replaces the text of a field. An empty text clears it. "\n" presses Return, "\t" presses Tab.
+ * For a QDateTimeEdit setValue() is better: here the text must match the format of the field.
  * @param target Widgets: QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox (QSpinBox,
  * QDoubleSpinBox, QDateTimeEdit), editable QComboBox. QML: TextField, TextArea, TextInput, TextEdit,
  * editable ComboBox and SpinBox. For a cell, its view: QAbstractItemView, ListView, GridView,
  * TableView, TreeView.
- * @param position Cell of a view whose editor is open: the text goes to that editor.
+ * @param position Cell of a view with an open editor or a field that is always visible: the text
+ * goes there.
  * @param column Column, for a tree only.
  */
 declare function setText(target: Target, text: string, position?: CellPosition, column?: number): void;
 
 /**
  * Types a text and deletes nothing. "\n" presses Return, "\t" presses Tab.
+ * For a QDateTimeEdit use setValue(): typed separators can give a wrong date.
  * @param target Widgets: QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox (QSpinBox,
  * QDoubleSpinBox, QDateTimeEdit), editable QComboBox. QML: TextField, TextArea, TextInput, TextEdit,
  * editable ComboBox and SpinBox. For a cell, its view: QAbstractItemView, ListView, GridView,
  * TableView, TreeView.
- * @param position Cell of a view whose editor is open: the text goes to that editor.
+ * @param position Cell of a view with an open editor or a field that is always visible: the text
+ * goes there.
  * @param column Column, for a tree only.
  */
 declare function typeText(target: Target, text: string, position?: CellPosition, column?: number): void;
@@ -290,7 +296,8 @@ declare function typeText(target: Target, text: string, position?: CellPosition,
  * Presses a key or a shortcut: "Return", "Esc", "F5", "Ctrl+S".
  * @param target Any widget or QML Item. For a cell, its view: QAbstractItemView, ListView, GridView,
  * TableView, TreeView.
- * @param position Cell of a view whose editor is open: the key goes to that editor.
+ * @param position Cell of a view with an open editor or a field that is always visible: the key
+ * goes there.
  * @param column Column, for a tree only.
  */
 declare function keyEvent(target: Target, key: string, position?: CellPosition, column?: number): void;
@@ -313,7 +320,7 @@ declare function setValue(target: Target, value: number, second?: number): void;
 declare function setValue(target: Target, value: string): void;
 
 /**
- * Changes a value by a step.
+ * Changes a value by a step or takes it to the minimum or the maximum.
  * @param target Widgets: QAbstractSlider (QSlider, QScrollBar, QDial), QSpinBox, QDoubleSpinBox.
  * QML: SpinBox.
  * @param type Spin boxes take Up, DblUp, Down and DblDown. QAbstractSlider takes all but DblUp and
