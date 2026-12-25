@@ -181,7 +181,7 @@ declare function buttonPress(target: Target, modifiers?: Modifiers): void;
 declare function buttonHold(target: Target, holdMs: number): void;
 
 /**
- * Brings a checkable button to the state. Does not click if it is already there.
+ * Brings a checkable button to the given state. Does not click if it is already there.
  * @param target Widgets: QAbstractButton (QPushButton, QCheckBox, QRadioButton, QToolButton).
  * QML: AbstractButton (Button, CheckBox, RadioButton, Switch, MenuItem, TabButton).
  * @param checked true or false: one click, the result is not checked. CheckState.*: for a check box
@@ -243,7 +243,7 @@ declare function mouseAreaPress(target: Target, modifiers?: Modifiers): void;
 declare function mouseAreaHold(target: Target, holdMs: number): void;
 
 /**
- * Clicks past an open popup to close it.
+ * Clicks outside an open popup to close it.
  * @param popup Widgets: not supported. QML: Popup (Dialog, Menu, Drawer).
  */
 declare function clickOutside(popup: Target, button?: MouseButton): void;
@@ -271,10 +271,10 @@ declare function touchHold(target: Target, x: number, y: number, holdMs: number)
  * For a QDateTimeEdit setValue() is better: here the text must match the format of the field.
  * @param target Widgets: QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox (QSpinBox,
  * QDoubleSpinBox, QDateTimeEdit), editable QComboBox. QML: TextField, TextArea, TextInput, TextEdit,
- * editable ComboBox and SpinBox. For a cell, its view: QAbstractItemView, ListView, GridView,
- * TableView, TreeView.
- * @param position Cell of a view with an open editor or a field that is always visible: the text
- * goes there.
+ * editable ComboBox and SpinBox. For a cell, the view that contains it: QAbstractItemView,
+ * ListView, GridView, TableView, TreeView.
+ * @param position Cell with an open editor or with a field that is always visible: the text goes
+ * there.
  * @param column Column, for a tree only.
  */
 declare function setText(target: Target, text: string, position?: CellPosition, column?: number): void;
@@ -284,20 +284,20 @@ declare function setText(target: Target, text: string, position?: CellPosition, 
  * For a QDateTimeEdit use setValue(): typed separators can give a wrong date.
  * @param target Widgets: QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox (QSpinBox,
  * QDoubleSpinBox, QDateTimeEdit), editable QComboBox. QML: TextField, TextArea, TextInput, TextEdit,
- * editable ComboBox and SpinBox. For a cell, its view: QAbstractItemView, ListView, GridView,
- * TableView, TreeView.
- * @param position Cell of a view with an open editor or a field that is always visible: the text
- * goes there.
+ * editable ComboBox and SpinBox. For a cell, the view that contains it: QAbstractItemView,
+ * ListView, GridView, TableView, TreeView.
+ * @param position Cell with an open editor or with a field that is always visible: the text goes
+ * there.
  * @param column Column, for a tree only.
  */
 declare function typeText(target: Target, text: string, position?: CellPosition, column?: number): void;
 
 /**
  * Presses a key or a shortcut: "Return", "Esc", "F5", "Ctrl+S".
- * @param target Any widget or QtQuick item. For a cell, its view: QAbstractItemView, ListView,
- * GridView, TableView, TreeView.
- * @param position Cell of a view with an open editor or a field that is always visible: the key
- * goes there.
+ * @param target Any widget or QtQuick item. For a cell, the view that contains it:
+ * QAbstractItemView, ListView, GridView, TableView, TreeView.
+ * @param position Cell with an open editor or with a field that is always visible: the key goes
+ * there.
  * @param column Column, for a tree only.
  */
 declare function keyEvent(target: Target, key: string, position?: CellPosition, column?: number): void;
@@ -424,7 +424,7 @@ declare function collapseDelegate(tree: Target, position: number[]): void;
 declare function collapseDelegate(tree: Target, text: string, position?: number[]): void;
 
 /**
- * Selects cells instead of the selected ones.
+ * Selects cells and clears the previous selection.
  * @param view Widgets: QAbstractItemView (QListView, QTableView, QTreeView). QML: not supported.
  * @param current Current cell.
  * @param column Column of the current cell, for a tree only.
@@ -476,7 +476,7 @@ declare function closeWindow(target: Target): void;
 declare function getProperty(target: Target, name: string): any;
 
 /**
- * Waits until a property equals the value. Fails if it does not in time.
+ * Waits until a property equals the value. Fails if this does not happen in time.
  * @param expected Types are strict: "5" does not equal 5. An enum takes a number or a key name.
  * @param timeout Seconds.
  * @example verify("status", "text", "Done", 30);
@@ -492,13 +492,13 @@ declare function assert(condition: boolean, message?: string): void;
 declare function getEnv(name: string): string | undefined;
 
 /**
- * Sets a variable in the environment of qtiva, the apps launched later get this environment.
+ * Sets a variable in the environment of qtiva. Apps launched later get this environment.
  * The old value is back at the end of the script.
  */
 declare function setEnv(name: string, value: string): void;
 
 /**
- * Removes a variable from the environment of qtiva, the apps launched later get this environment.
+ * Removes a variable from the environment of qtiva. Apps launched later get this environment.
  * The old value is back at the end of the script.
  */
 declare function unsetEnv(name: string): void;

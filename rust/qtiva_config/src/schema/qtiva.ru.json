@@ -219,7 +219,7 @@
             "type": "boolean"
         },
         "show_app_log": {
-            "description": "Печатать вывод приложений. По умолчанию false.",
+            "description": "Печатать вывод приложений. Вывод приложений на Android не печатается. По умолчанию false.",
             "type": "boolean"
         },
         "target_platform": {

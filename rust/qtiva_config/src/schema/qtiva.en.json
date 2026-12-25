@@ -48,7 +48,7 @@
             "properties": {
                 "copy_of": { "$ref": "#/definitions/copy_of" },
                 "mapping": {
-                    "description": "Mapping file of the app. A relative path starts from the folder of the config.",
+                    "description": "Mapping file of the app. A relative path is resolved from the folder of the config.",
                     "type": "string"
                 },
                 "args": { "$ref": "#/definitions/args" },
@@ -70,17 +70,17 @@
             "additionalProperties": false,
             "properties": {
                 "path": {
-                    "description": "Executable of the app. A relative path starts from the folder of the config.",
+                    "description": "Executable of the app. A relative path is resolved from the folder of the config.",
                     "type": "string"
                 },
                 "args": { "$ref": "#/definitions/args" },
                 "env": { "$ref": "#/definitions/env" },
                 "working_dir": {
-                    "description": "Working folder of the app. A relative path starts from the folder of the config. Default: the folder qtiva is run in.",
+                    "description": "Working folder of the app. A relative path is resolved from the folder of the config. Default: the folder qtiva is run in.",
                     "type": "string"
                 },
                 "qt_libs": {
-                    "description": "Folder with the Qt libraries of the app. A relative path starts from the folder of the config. Found by the executable if not set.",
+                    "description": "Folder with the Qt libraries of the app. A relative path is resolved from the folder of the config. Detected from the app executable if not set.",
                     "type": "string"
                 }
             }
@@ -90,15 +90,15 @@
             "additionalProperties": false,
             "properties": {
                 "apk": {
-                    "description": "APK file. A relative path starts from the folder of the config.",
+                    "description": "APK file. A relative path is resolved from the folder of the config.",
                     "type": "string"
                 },
                 "qt_libs": {
-                    "description": "Folder with the Qt libraries for Android. A relative path starts from the folder of the config. Those the agent lacks are added to the APK.",
+                    "description": "Folder with the Qt libraries for Android. A relative path is resolved from the folder of the config. Libraries that the agent lacks are added to the APK.",
                     "type": "string"
                 },
                 "architecture": {
-                    "description": "arm64-v8a or x86_64. Required if the APK has several.",
+                    "description": "arm64-v8a or x86_64. Required if the APK has several architectures.",
                     "type": "string"
                 },
                 "device": {
@@ -133,7 +133,7 @@
             }
         },
         "output_dir": {
-            "description": "Where to save scripts. A relative path starts from the folder of the config.",
+            "description": "Where to save scripts. A relative path is resolved from the folder of the config.",
             "type": "string"
         },
         "script_template": {
@@ -200,7 +200,7 @@
             }
         },
         "scripts": {
-            "description": "Scripts in the order to run. Relative paths start from the folder of the config.",
+            "description": "Scripts in the order to run. Relative paths are resolved from the folder of the config.",
             "type": "array",
             "items": { "type": "string" }
         },
@@ -210,7 +210,7 @@
             "pattern": "[1-9].*[a-z]"
         },
         "step_delay": {
-            "description": "Pause before every action, to follow the run by eye: 500ms, 1s. Up to 1h. Default: 0s.",
+            "description": "Pause before every action, so that you can follow the run: 500ms, 1s. Up to 1h. Default: 0s.",
             "type": "string",
             "pattern": "[a-z]"
         },
@@ -219,7 +219,7 @@
             "type": "boolean"
         },
         "show_app_log": {
-            "description": "Print the output of the apps. Default: false.",
+            "description": "Print the output of the apps. The output of Android apps is not printed. Default: false.",
             "type": "boolean"
         },
         "target_platform": {

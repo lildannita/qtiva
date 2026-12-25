@@ -475,7 +475,7 @@ declare function closeWindow(target: Target): void;
 declare function getProperty(target: Target, name: string): any;
 
 /**
- * Ждёт, пока свойство станет равно значению. Если не дождалась, это ошибка.
+ * Ждёт, пока свойство станет равно значению. Если за время ожидания этого не произошло, это ошибка.
  * @param expected Типы не смешиваются: "5" не равно 5. Для перечисления - число или имя.
  * @param timeout Секунды.
  * @example verify("status", "text", "Done", 30);
