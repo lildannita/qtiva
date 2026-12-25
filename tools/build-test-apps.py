@@ -45,18 +45,6 @@ set_tag("test_apps")
 
 def is_built(build_dir: Path) -> bool:
     bin_dir = build_dir / "bin"
-
-    # # Windows desktop apps are not considered complete just because exe files
-    # # exist. They must also have been deployed by the CMake windeployqt targets.
-    # if build_dir.name.startswith("windows-"):
-    #     required_stamps = (
-    #         ".qtiva_windeployqt_qtwidgets_app",
-    #         ".qtiva_windeployqt_qtwidgets_full_app",
-    #         ".qtiva_windeployqt_qtquick_app",
-    #         ".qtiva_windeployqt_qtquick_full_app",
-    #     )
-    #     return bin_dir.is_dir() and all((bin_dir / stamp).is_file() for stamp in required_stamps)
-
     if bin_dir.is_dir() and any(bin_dir.iterdir()):
         return True
     # For Android: check if any APK exists
