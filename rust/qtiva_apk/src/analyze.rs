@@ -116,8 +116,10 @@ fn discover_abis<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Vec<Arch> {
         let Ok(entry) = archive.by_index_raw(i) else {
             continue;
         };
-        let name = entry.name();
-        if let Some(abi) = extract_abi_from_path(name) {
+        let Ok(name) = entry.name() else {
+            continue;
+        };
+        if let Some(abi) = extract_abi_from_path(&name) {
             if !abis.contains(&abi) {
                 abis.push(abi);
             }
@@ -177,7 +179,9 @@ fn categorize_libs<R: Read + Seek>(
         let Ok(entry) = archive.by_index_raw(i) else {
             continue;
         };
-        let name = entry.name();
+        let Ok(name) = entry.name() else {
+            continue;
+        };
         let Some(filename) = name.strip_prefix(&prefix) else {
             continue;
         };

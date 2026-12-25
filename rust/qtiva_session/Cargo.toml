@@ -20,7 +20,7 @@ qtiva_recorder.workspace = true
 
 [dev-dependencies]
 qtiva_test_support.workspace = true
-serial_test = "3.4.0"
+serial_test = "4.0.1"
 
 [features]
 with_executables = []
