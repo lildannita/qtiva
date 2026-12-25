@@ -263,7 +263,7 @@ void AppManager::pauseApp(const QString &instanceId) noexcept
     if (instance->sendMessage(msg)) {
         instance->setPaused(true);
     }
-    // TODO: уведомлять, если не получилось
+    // TODO: tell the user if it fails
 }
 
 void AppManager::resumeApp(const QString &instanceId) noexcept
@@ -278,7 +278,7 @@ void AppManager::resumeApp(const QString &instanceId) noexcept
     if (instance->sendMessage(msg)) {
         instance->setPaused(false);
     }
-    // TODO: уведомлять, если не получилось
+    // TODO: tell the user if it fails
 }
 
 void AppManager::pauseOrResumeAll(bool isResume) noexcept

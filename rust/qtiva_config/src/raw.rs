@@ -50,8 +50,8 @@ pub(crate) struct RawProfile {
 
     // Desktop-specific
     pub working_dir: Option<String>,
-    // TODO.later: профиль в любом случае может наследовать args от RawApp, но желательно
-    // как-то отследить, чтобы для android-профиля не были явно установлены аргументы
+    // TODO: report args set in an android profile itself, they have no effect there
+    // (args inherited from RawApp are fine)
     #[serde(default)]
     pub args: Vec<String>,
 

@@ -336,7 +336,6 @@ ApplicationsPanel::ApplicationsPanel(app::AppManager &appManager, core::RecordDa
             &ApplicationsPanel::onAppLaunchFailed);
 
     // Initialize UI with the first app
-    // TODO: выводить ошибку, если приложений нет
     if (catalog_.appsCount() > 0) {
         rebuildPlatformButtons();
     }

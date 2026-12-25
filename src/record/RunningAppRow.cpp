@@ -64,7 +64,7 @@ RunningAppRow::RunningAppRow(const QString &instanceId, const QString &appId,
 
     const auto tinyIcon = style::tinyIconSize();
     const auto compact = style::compactSpacing();
-    // TODO: может быть высчитывать относительно свободного пространства?
+    // TODO: maybe compute it from the free space?
     const auto cellWidth = style::labelColumnMinWidth();
     const auto miniStackSlot = tinyIcon + compact * 2;
 

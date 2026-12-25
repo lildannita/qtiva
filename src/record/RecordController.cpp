@@ -291,7 +291,6 @@ void RecordController::onAllAppsClosed() noexcept
     case PendingClose::None:
         // All apps closed on their own (e.g. user closed them manually).
         // Nothing to do - session continues.
-        // TODO: проверять, что список запущенных приложений очищен
         return;
     }
     Q_UNREACHABLE();
