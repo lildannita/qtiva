@@ -48,7 +48,7 @@
             "properties": {
                 "copy_of": { "$ref": "#/definitions/copy_of" },
                 "mapping": {
-                    "description": "Файл mapping приложения. Относительный путь считается от папки конфига.",
+                    "description": "Маппинг-файл приложения.Относительный путь считается от папки конфига.",
                     "type": "string"
                 },
                 "args": { "$ref": "#/definitions/args" },
