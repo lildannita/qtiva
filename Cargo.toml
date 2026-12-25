@@ -14,6 +14,7 @@ members = [
 resolver = "2"
 
 [workspace.package]
+version = "0.0.0"
 rust-version = "1.93.1"
 edition = "2021"
 
@@ -34,15 +35,15 @@ zip = "8.3.0"
 chrono = { version = "0.4.44", default-features = true }
 deunicode = "1.6.2"
 
-qtiva_apk = { path = "rust/qtiva_apk",  version = "0.0.0" }
-qtiva_common = { path = "rust/qtiva_common",  version = "0.0.0" }
-qtiva_config = { path = "rust/qtiva_config",  version = "0.0.0" }
-qtiva_mapping = { path = "rust/qtiva_mapping", version = "0.0.0" }
-qtiva_pack = { path = "rust/qtiva_pack", version = "0.0.0" }
-qtiva_platform = { path = "rust/qtiva_platform", version = "0.0.0" }
-qtiva_recorder = { path = "rust/qtiva_recorder", version = "0.0.0" }
-qtiva_session = { path = "rust/qtiva_session", version = "0.0.0" }
-qtiva_test_support = { path = "rust/qtiva_test_support", version = "0.0.0" }
+qtiva_apk = { path = "rust/qtiva_apk" }
+qtiva_common = { path = "rust/qtiva_common" }
+qtiva_config = { path = "rust/qtiva_config" }
+qtiva_mapping = { path = "rust/qtiva_mapping" }
+qtiva_pack = { path = "rust/qtiva_pack" }
+qtiva_platform = { path = "rust/qtiva_platform" }
+qtiva_recorder = { path = "rust/qtiva_recorder" }
+qtiva_session = { path = "rust/qtiva_session" }
+qtiva_test_support = { path = "rust/qtiva_test_support" }
 
 [profile.dev]
 panic = "abort"
