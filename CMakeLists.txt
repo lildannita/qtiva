@@ -22,7 +22,7 @@ list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 set(QT_MIN_VERSION 5.15)
 set(QT6_MIN_VERSION 6.5)
 include(qt_installs)
-find_package(Qt${QTIVA_DAEMON_QT_MAJOR} REQUIRED COMPONENTS Core Widgets Network Qml)
+find_package(Qt${QTIVA_DAEMON_QT_MAJOR} REQUIRED COMPONENTS Core Widgets Network Qml Svg)
 
 # --- Rust ---
 include(rust_cargo)
