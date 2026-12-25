@@ -23,5 +23,5 @@ qtiva_recorder.workspace = true
 qtiva_session.workspace = true
 
 [build-dependencies]
-flapigen = "=0.10.0"
+flapigen = "=0.12.4"
 env_logger.workspace = true
