@@ -70,17 +70,17 @@
             "additionalProperties": false,
             "properties": {
                 "path": {
-                    "description": "Executable of the app. A relative path starts from the folder qtiva is run in.",
+                    "description": "Executable of the app. A relative path starts from the folder of the config.",
                     "type": "string"
                 },
                 "args": { "$ref": "#/definitions/args" },
                 "env": { "$ref": "#/definitions/env" },
                 "working_dir": {
-                    "description": "Working folder of the app. Default: the folder qtiva is run in.",
+                    "description": "Working folder of the app. A relative path starts from the folder of the config. Default: the folder qtiva is run in.",
                     "type": "string"
                 },
                 "qt_libs": {
-                    "description": "Folder with the Qt libraries of the app. Found by the executable if not set.",
+                    "description": "Folder with the Qt libraries of the app. A relative path starts from the folder of the config. Found by the executable if not set.",
                     "type": "string"
                 }
             }
@@ -90,11 +90,11 @@
             "additionalProperties": false,
             "properties": {
                 "apk": {
-                    "description": "APK file. A relative path starts from the folder qtiva is run in.",
+                    "description": "APK file. A relative path starts from the folder of the config.",
                     "type": "string"
                 },
                 "qt_libs": {
-                    "description": "Folder with the Qt libraries for Android. Those the agent lacks are added to the APK.",
+                    "description": "Folder with the Qt libraries for Android. A relative path starts from the folder of the config. Those the agent lacks are added to the APK.",
                     "type": "string"
                 },
                 "architecture": {

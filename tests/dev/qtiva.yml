@@ -8,6 +8,8 @@
 project: dev
 
 env:
+  # The root of the repository from tests/dev/local/
+  ROOT: ../../..
   BUILD: dev-qt68-android
   QT: "6.8.6"
   # Android only
@@ -19,22 +21,22 @@ apps:
     mapping: widgets_app.yml
     profiles:
       linux:
-        path: builds/${BUILD}/test_apps/qt-${QT}/linux-x86_64/bin/widgets_app
+        path: ${ROOT}/builds/${BUILD}/test_apps/qt-${QT}/linux-x86_64/bin/widgets_app
       macos:
-        path: builds/${BUILD}/test_apps/qt-${QT}/macos-arm64/bin/widgets_app
+        path: ${ROOT}/builds/${BUILD}/test_apps/qt-${QT}/macos-arm64/bin/widgets_app
       android:
-        apk: builds/${BUILD}/test_apps/qt-${QT}/android-${ANDROID_ABI}/apk/widgets_app.apk
+        apk: ${ROOT}/builds/${BUILD}/test_apps/qt-${QT}/android-${ANDROID_ABI}/apk/widgets_app.apk
         qt_libs: ${ANDROID_QT}/lib
 
   quick_app:
     mapping: quick_app.yml
     profiles:
       linux:
-        path: builds/${BUILD}/test_apps/qt-${QT}/linux-x86_64/bin/quick_app
+        path: ${ROOT}/builds/${BUILD}/test_apps/qt-${QT}/linux-x86_64/bin/quick_app
       macos:
-        path: builds/${BUILD}/test_apps/qt-${QT}/macos-arm64/bin/quick_app
+        path: ${ROOT}/builds/${BUILD}/test_apps/qt-${QT}/macos-arm64/bin/quick_app
       android:
-        apk: builds/${BUILD}/test_apps/qt-${QT}/android-${ANDROID_ABI}/apk/quick_app.apk
+        apk: ${ROOT}/builds/${BUILD}/test_apps/qt-${QT}/android-${ANDROID_ABI}/apk/quick_app.apk
         qt_libs: ${ANDROID_QT}/lib
 
 record:

@@ -259,15 +259,19 @@ impl Session {
             self.mappings.insert(app_id.into(), entries);
         }
 
-        match &profile.kind {
+        let mut kind = profile.kind.clone();
+        // First the substitution: a path that starts with a temporary directory is absolute after it
+        if let ProfileKind::Desktop(desktop) = &mut kind {
+            self.tmp_dirs.substitute(desktop)?;
+        }
+        resolve_app_paths(&mut kind, self.config_dir());
+
+        match &kind {
             ProfileKind::Desktop(desktop) => {
-                let mut desktop = desktop.clone();
-                self.tmp_dirs.substitute(&mut desktop)?;
-                self.launch_desktop(app_id, profile_key.as_str(), &desktop, &ipc_server_name)
+                self.launch_desktop(app_id, profile_key.as_str(), desktop, &ipc_server_name)
             }
             ProfileKind::Android(android) => {
-                let android = android.clone();
-                self.launch_android(app_id, profile_key.as_str(), &android, &ipc_server_name)
+                self.launch_android(app_id, profile_key.as_str(), android, &ipc_server_name)
             }
         }
     }
@@ -542,6 +546,23 @@ fn resolve_mapping_path(app: &ValidatedApp, config_dir: &Path) -> PathBuf {
         config_dir.join(mapping)
     } else {
         mapping.to_path_buf()
+    }
+}
+
+/// Absolute paths: the app starts in `working_dir`, a relative one would be looked for there.
+fn resolve_app_paths(kind: &mut ProfileKind, config_dir: &Path) {
+    let paths: Vec<&mut PathBuf> = match kind {
+        ProfileKind::Desktop(desktop) => std::iter::once(&mut desktop.path)
+            .chain(&mut desktop.working_dir)
+            .chain(&mut desktop.qt_libs)
+            .collect(),
+        ProfileKind::Android(android) => vec![&mut android.apk, &mut android.qt_libs],
+    };
+    for path in paths {
+        resolve_path(path, config_dir);
+        if let Ok(absolute) = std::path::absolute(&*path) {
+            *path = absolute;
+        }
     }
 }
 
@@ -985,6 +1006,52 @@ mod tests {
                     ("OK_2", "Main/Ok2")
                 ],
                 "mapping of the copy: {copy_mapping}"
+            );
+        }
+    }
+
+    #[test]
+    fn app_paths_start_from_config_dir() {
+        let current_dir = std::env::current_dir().unwrap();
+        let absolute = current_dir.join("other/lib");
+
+        // `qtiva qtiva.yml` gives an empty config dir
+        for config_dir in ["", "converter"] {
+            let base = current_dir.join(config_dir);
+
+            let mut desktop = ProfileKind::Desktop(DesktopProfile {
+                path: "./bin/converter".into(),
+                working_dir: Some("data".into()),
+                args: vec!["./file".into()],
+                env: BTreeMap::new(),
+                qt_libs: Some(absolute.clone()),
+            });
+            resolve_app_paths(&mut desktop, Path::new(config_dir));
+            assert_eq!(
+                desktop,
+                ProfileKind::Desktop(DesktopProfile {
+                    path: base.join("bin/converter"),
+                    working_dir: Some(base.join("data")),
+                    args: vec!["./file".into()],
+                    env: BTreeMap::new(),
+                    qt_libs: Some(absolute.clone()),
+                })
+            );
+
+            let make_android = |apk: PathBuf, qt_libs: PathBuf| {
+                ProfileKind::Android(AndroidProfile {
+                    apk,
+                    architecture: String::new(),
+                    device: String::new(),
+                    intent_extras: Vec::new(),
+                    qt_libs,
+                })
+            };
+            let mut android = make_android("converter.apk".into(), "qt/lib".into());
+            resolve_app_paths(&mut android, Path::new(config_dir));
+            assert_eq!(
+                android,
+                make_android(base.join("converter.apk"), base.join("qt/lib"))
             );
         }
     }
