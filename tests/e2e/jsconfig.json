@@ -1,0 +1,13 @@
+{
+    "compilerOptions": {
+        "target": "ES2016",
+        "lib": ["ES2016", "ES2017.Object", "ES2017.String"],
+        "types": [],
+        "allowJs": true,
+        "checkJs": true,
+        "strict": false,
+        "noEmit": true,
+        "moduleDetection": "force"
+    },
+    "include": ["**/*.js", ".qtiva/*.d.ts"]
+}
