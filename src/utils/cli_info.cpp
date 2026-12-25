@@ -131,4 +131,43 @@ void printVersion() noexcept
         std::printf("%s%s%s\n", logo.c_str(), std::string(gap, ' ').c_str(), lines[i].c_str());
     }
 }
+
+void printHelp() noexcept
+{
+    std::string text = R"(qtiva - GUI test automation for Qt applications
+
+Usage: qtiva <config.yml> <mode> [options]
+
+Examples:
+  qtiva qtiva.yml --record              Record a script
+  qtiva qtiva.yml --playback            Run the scripts from the config
+  qtiva qtiva.yml --playback-smoke      Run the "smoke" profile
+
+Modes:
+  --record[-<profile>]      Record actions into a script
+  --playback[-<profile>]    Run scripts
+  --setup-editor            Create the files for editor hints
+  --update-ids              Refresh the ids for editor hints
+
+Options:
+  --script <file>           Run this script instead of the ones in the config,
+                            can be repeated (--playback)
+  --keep-tmp                Keep temporary directories (--record, --playback)
+  --lang <ru|en>            Language of the hints (--setup-editor)
+  --check                   Only compare, change nothing (--update-ids)
+
+  -h, --help                Show this help
+  -V, --version             Show the version
+
+Documentation: https://github.com/lildannita/qtiva
+)";
+
+    if (terminalWidth().has_value() && enableBold()) {
+        for (const std::string heading :
+             { "Usage:", "Examples:", "Modes:", "Options:", "Documentation:" }) {
+            text.replace(text.find(heading), heading.size(), "\x1b[1m" + heading + "\x1b[0m");
+        }
+    }
+    std::printf("%s", text.c_str());
+}
 } // namespace qtiva::utils::cli

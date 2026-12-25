@@ -52,6 +52,14 @@ int main(int argc, char *argv[])
         qtiva::utils::cli::printVersion();
         return EXIT_SUCCESS;
     }
+    if (args.isEmpty()) {
+        qtiva::utils::cli::printHelp();
+        return EXIT_FAILURE;
+    }
+    if (args.contains(QStringLiteral("--help")) || args.contains(QStringLiteral("-h"))) {
+        qtiva::utils::cli::printHelp();
+        return EXIT_SUCCESS;
+    }
 
     if (qtiva::core::EditorSetup::isRequested(args)) {
         auto setupRaw

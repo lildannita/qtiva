@@ -60,9 +60,7 @@ pub enum SessionError {
     RunCountOverflow,
 
     // === CLI arguments ===
-    #[error(
-        "Usage: qtiva <config_path> --record[-<name>] | --playback[-<name>] [--script <path>]... [--keep-tmp] | --setup-editor [--lang ru|en] | --update-ids [--check], or qtiva --version"
-    )]
+    #[error("Usage: qtiva <config.yml> <mode> [options], see qtiva --help")]
     Usage,
 
     #[error("Cannot specify both --record and --playback")]
