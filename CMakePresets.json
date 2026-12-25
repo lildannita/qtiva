@@ -62,22 +62,30 @@
     { "name": "dev-qt68", "inherits": ["dev", "qt68"] },
     { "name": "dev-qt68-android", "inherits": ["dev", "qt68", "android"] },
     { "name": "dev-qt65", "inherits": ["dev", "qt65"] },
+    { "name": "dev-qt65-android", "inherits": ["dev", "qt65", "android"] },
     { "name": "dev-qt515", "inherits": ["dev", "qt515"] },
+    { "name": "dev-qt515-android", "inherits": ["dev", "qt515", "android"] },
 
     { "name": "test-qt68", "inherits": ["test", "qt68"] },
     { "name": "test-qt68-android", "inherits": ["test", "qt68", "android"] },
     { "name": "test-qt65", "inherits": ["test", "qt65"] },
-    { "name": "test-qt515", "inherits": ["test", "qt515"] }
+    { "name": "test-qt65-android", "inherits": ["test", "qt65", "android"] },
+    { "name": "test-qt515", "inherits": ["test", "qt515"] },
+    { "name": "test-qt515-android", "inherits": ["test", "qt515", "android"] }
   ],
   "buildPresets": [
     { "name": "release", "configurePreset": "release" },
     { "name": "dev-qt68", "configurePreset": "dev-qt68" },
     { "name": "dev-qt68-android", "configurePreset": "dev-qt68-android" },
     { "name": "dev-qt65", "configurePreset": "dev-qt65" },
+    { "name": "dev-qt65-android", "configurePreset": "dev-qt65-android" },
     { "name": "dev-qt515", "configurePreset": "dev-qt515" },
+    { "name": "dev-qt515-android", "configurePreset": "dev-qt515-android" },
     { "name": "test-qt68", "configurePreset": "test-qt68" },
     { "name": "test-qt68-android", "configurePreset": "test-qt68-android" },
     { "name": "test-qt65", "configurePreset": "test-qt65" },
-    { "name": "test-qt515", "configurePreset": "test-qt515" }
+    { "name": "test-qt65-android", "configurePreset": "test-qt65-android" },
+    { "name": "test-qt515", "configurePreset": "test-qt515" },
+    { "name": "test-qt515-android", "configurePreset": "test-qt515-android" }
   ]
 }
