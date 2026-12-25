@@ -31,7 +31,7 @@
 
 Время ожидания задаёт `timeout` в [конфиге](config.md#воспроизведение-playback) (по умолчанию 5 секунд) или `setDefaultTimeout()`. На само действие после ожидания даётся ещё столько же времени.
 
-Командам `getProperty`, `verify`, `waitForCreation`, `findDelegate`, `findDelegates`, `closeDialog` и `closeWindow` достаточно, чтобы объект существовал. Для действий (`QAction`, `Action`), а также для `ListView` и `GridView` проверяется только `enabled`.
+Командам `getProperty`, `verify`, `waitForCreation`, `findDelegate`, `findDelegates`, `closeDialog` и `closeWindow` достаточно, чтобы объект существовал. Для действий (`QAction`, `Action`), а также для `ListView` и `GridView` проверяется только `enabled`. Команда [`triggerAction`](#triggeractionaction-checked) ждёт ещё, пока `QAction` станет видимым.
 
 **Время.** Время ожидания задаётся в секундах. Допускаются дробные значения не меньше 0.001. Длительность нажатия в командах `...Hold` задаётся в миллисекундах.
 
