@@ -283,9 +283,12 @@ impl MappingState {
             return existing.clone();
         }
 
-        let base = target_hint
+        // A mapping id is at most 128 characters, "_2" and so on included
+        const MAX_BASE_LEN: usize = 64;
+        let mut base = target_hint
             .and_then(|hint| sanitize_identifier(&transliterate(hint)))
             .unwrap_or_else(|| fallback_base_id(path));
+        base.truncate(MAX_BASE_LEN);
         let id = allocate_unique_id(&mut self.used_ids, &base);
         self.generated_id_by_path
             .insert(path.to_string(), id.clone());
@@ -1214,7 +1217,8 @@ fn scan_max_index(
             continue;
         }
 
-        if index_spec_width != 0 && middle.len() != index_spec_width {
+        // A number that outgrew the width is longer: 1000 with {index:03}
+        if middle.len() < index_spec_width {
             continue;
         }
         if let Ok(value) = middle.parse::<usize>() {
@@ -1954,6 +1958,29 @@ mod tests {
             render_script_with_mappings(&data, &make_options(dir.path().to_path_buf(), true))
                 .unwrap();
         assert!(text.contains("for (let i = 0; i < 3; ++i) {"));
+    }
+
+    #[test]
+    fn long_ids_are_cut() {
+        let mut state = MappingState::new(&[]);
+        let hint = "Я".repeat(100);
+        assert_eq!(state.resolve_id("a", Some(&hint)), "YA".repeat(32));
+        assert_eq!(
+            state.resolve_id("b", Some(&hint)),
+            format!("{}_2", "YA".repeat(32))
+        );
+        assert_eq!(state.resolve_id(&"c".repeat(200), None).len(), 64);
+    }
+
+    #[test]
+    fn script_index_grows_past_its_width() {
+        let dir = tempdir().unwrap();
+        let next = || allocate_script_path(dir.path(), "t_{index:03}.js", "t_{index:03}.js");
+        assert_eq!(next().unwrap(), dir.path().join("t_001.js"));
+        fs::write(dir.path().join("t_999.js"), "").unwrap();
+        assert_eq!(next().unwrap(), dir.path().join("t_1000.js"));
+        fs::write(dir.path().join("t_1000.js"), "").unwrap();
+        assert_eq!(next().unwrap(), dir.path().join("t_1001.js"));
     }
 
     #[test]
