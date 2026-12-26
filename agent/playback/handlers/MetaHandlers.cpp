@@ -1,8 +1,10 @@
 #include "MetaHandlers.hpp"
 
 #include <QByteArray>
+#include <QCoreApplication>
 #include <QJsonValue>
 #include <QLatin1String>
+#include <QLocale>
 #include <QMetaObject>
 #include <QMetaProperty>
 #include <QObject>
@@ -83,6 +85,42 @@ ActionOutcome GetAppEnvHandler::perform(const ActionContext &ctx) noexcept
     }
     const auto bytes = qgetenv(name.constData());
     outcome.result = QString::fromLocal8Bit(bytes);
+    return outcome;
+}
+
+// ---------------------------------------------------------------------------
+// AppLocaleHandler
+// ---------------------------------------------------------------------------
+
+ActionOutcome AppLocaleHandler::perform(const ActionContext &ctx) noexcept
+{
+    ActionOutcome outcome;
+    // The app may be changing the default locale in its GUI thread right now
+    ctx.guiBridge->runInGuiThreadSync([&outcome]() { outcome.result = QLocale().name(); });
+    return outcome;
+}
+
+// ---------------------------------------------------------------------------
+// AppTranslateHandler
+// ---------------------------------------------------------------------------
+
+ActionOutcome AppTranslateHandler::perform(const ActionContext &ctx) noexcept
+{
+    const auto context
+        = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kContext)).toString().toUtf8();
+    const auto text
+        = ctx.params.value(QLatin1String(qtiva::ipc::playback::key::kText)).toString().toUtf8();
+    ActionOutcome outcome;
+    if (context.isEmpty() || text.isEmpty()) {
+        outcome.errorCode = qtiva::ipc::playback::Error::InvalidRequest;
+        outcome.diagnostic = QStringLiteral("translation context or text is empty");
+        return outcome;
+    }
+
+    // The app may install its own QTranslator, which expects the GUI thread
+    ctx.guiBridge->runInGuiThreadSync([&context, &text, &outcome]() {
+        outcome.result = QCoreApplication::translate(context.constData(), text.constData());
+    });
     return outcome;
 }
 

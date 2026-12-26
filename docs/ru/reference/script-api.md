@@ -9,7 +9,7 @@
 ## Содержание
 
 - [Общие правила](#общие-правила)
-- [Приложения](#приложения) (`launch`, `use`, `close`, `waitForClose`, `appState`, `appPlatform`)
+- [Приложения](#приложения) (`launch`, `use`, `close`, `waitForClose`, `appState`, `appPlatform`, `appLocale`, `appTranslate`)
 - [Ожидание и поиск](#ожидание-и-поиск) (`waitFor`, `waitForCreation`, `findDelegate`, `findDelegates`)
 - [Кнопки](#кнопки) (`buttonClick`, `buttonDblClick`, `buttonPress`, `buttonHold`, `checkButton`)
 - [Мышь](#мышь) (`mouseClick`, `mouseDblClick`, `mouseHold`, `wheelEvent`, `mouseAreaClick`, `mouseAreaDblClick`, `mouseAreaPress`, `mouseAreaHold`, `clickOutside`)
@@ -49,7 +49,7 @@
 
 Если одно приложение падает, qtiva закрывает остальные. Запустить новые приложения в этом сценарии нельзя. К приложению, которое не закрылось вовремя в `close()`, это не относится.
 
-Команда-действие может закрыть приложение, например нажать кнопку «Выход». Если приложение при этом завершилось нормально, команда считается успешной. Команды, которые ждут или читают (`waitFor`, `waitForCreation`, `findDelegate`, `findDelegates`, `getProperty`, `verify`, `getAppEnv`), в таком случае сообщают об ошибке.
+Команда-действие может закрыть приложение, например нажать кнопку «Выход». Если приложение при этом завершилось нормально, команда считается успешной. Команды, которые ждут или читают (`waitFor`, `waitForCreation`, `findDelegate`, `findDelegates`, `getProperty`, `verify`, `getAppEnv`, `appLocale`, `appTranslate`), в таком случае сообщают об ошибке.
 
 ### `launch(appId[, profile][, timeout])` -> приложение
 
@@ -109,6 +109,23 @@ waitForClose(editor, 10);
 if (appPlatform(editor) === Platform.Android) {
     touchClick("menu_button");
 }
+```
+
+### `appLocale([app])` -> строка
+
+Возвращает локаль приложения (`QLocale()` в Qt), по умолчанию текущего, например `"ru_RU"`. Язык интерфейса может быть другим, например если перевод не загружен или язык выбран в настройках приложения. Для проверки надписей используйте [`appTranslate`](#apptranslateapp-context-text---строка).
+
+### `appTranslate([app, ]context, text)` -> строка
+
+Переводит строку переводами, которые сейчас загружены в приложении, по умолчанию в текущем. Так один сценарий проверяет надписи при любом языке интерфейса.
+
+- `context` - контекст перевода. Для `tr()` это имя класса вместе с пространством имён, для `qsTr()` это имя файла без `.qml`. Контекст указан в файле `.ts`.
+- `text` - исходная строка из `tr()` или `qsTr()`.
+- Если перевода нет или контекст указан неверно, возвращается `text`. Ошибки при этом нет.
+- Строки с числом (`%n`), с пояснением (`disambiguation`) и переводы по идентификатору (`qsTrId`) не поддерживаются.
+
+```js
+verify("status", "text", appTranslate("MainWindow", "Ready"));
 ```
 
 ## Ожидание и поиск

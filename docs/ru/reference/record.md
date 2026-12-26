@@ -65,4 +65,4 @@ close(editor);
 - Прокрутка колесом. При воспроизведении команды сами прокручивают область к объекту. Если нужна именно прокрутка колесом, добавьте [`wheelEvent`](script-api.md#wheeleventtarget-dx-dy-angledx-angledy-modifiers).
 - Перетаскивание. На его месте остаётся комментарий `drag on ... is not recorded`. Перемещение ползунка записывается как [`setValue`](script-api.md#setvaluetarget-value-second).
 
-Эти [команды](script-api.md) добавляйте в сценарий вручную: `waitFor`, `waitForCreation`, `findDelegate`, `findDelegates`, `getProperty`, `typeText`, `assert`, `sleep`, `setDefaultTimeout`, `appState`, `appPlatform`, `getEnv`, `setEnv`, `unsetEnv`, `getAppEnv`.
+Эти [команды](script-api.md) добавляйте в сценарий вручную: `waitFor`, `waitForCreation`, `findDelegate`, `findDelegates`, `getProperty`, `typeText`, `assert`, `sleep`, `setDefaultTimeout`, `appState`, `appPlatform`, `appLocale`, `appTranslate`, `getEnv`, `setEnv`, `unsetEnv`, `getAppEnv`.

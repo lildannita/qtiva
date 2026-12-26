@@ -23,6 +23,26 @@ public:
     ActionOutcome perform(const ActionContext &ctx) noexcept override;
 };
 
+/// Maps to Command::AppLocale.
+class AppLocaleHandler final : public ActionHandler {
+public:
+    ConditionKind conditionKind() const noexcept override
+    {
+        return ConditionKind::None;
+    }
+    ActionOutcome perform(const ActionContext &ctx) noexcept override;
+};
+
+/// Maps to Command::AppTranslate.
+class AppTranslateHandler final : public ActionHandler {
+public:
+    ConditionKind conditionKind() const noexcept override
+    {
+        return ConditionKind::None;
+    }
+    ActionOutcome perform(const ActionContext &ctx) noexcept override;
+};
+
 /// Maps to Command::Verify.
 class VerifyHandler final : public ActionHandler {
 public:

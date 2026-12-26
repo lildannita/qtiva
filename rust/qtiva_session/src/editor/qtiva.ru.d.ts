@@ -119,6 +119,22 @@ declare function appState(app: App): AppState;
 /** Платформа приложения. Работает и после его закрытия. */
 declare function appPlatform(app: App): Platform;
 
+/**
+ * Локаль приложения (QLocale() в Qt), по умолчанию текущего, например "ru_RU". Язык интерфейса может
+ * быть другим.
+ */
+declare function appLocale(app?: App): string;
+
+/**
+ * Переводит строку переводами, которые сейчас загружены в приложении, по умолчанию в текущем. Если
+ * перевода нет, возвращает text.
+ * @param context Имя класса для tr(), имя файла без .qml для qsTr().
+ * @param text Исходная строка из tr() или qsTr().
+ * @example verify("status", "text", appTranslate("MainWindow", "Ready"));
+ */
+declare function appTranslate(context: string, text: string): string;
+declare function appTranslate(app: App, context: string, text: string): string;
+
 // Waiting and search
 
 /**

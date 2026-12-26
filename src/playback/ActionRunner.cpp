@@ -182,6 +182,8 @@ namespace {
         case Command::WaitFor:
         case Command::GetProperty:
         case Command::GetAppEnv:
+        case Command::AppLocale:
+        case Command::AppTranslate:
         case Command::Verify:
         case Command::FindDelegate:
         case Command::FindDelegates:

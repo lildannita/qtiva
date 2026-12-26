@@ -65,4 +65,4 @@ close(editor);
 - Wheel scrolling. In playback, commands scroll the area to the object by themselves. If you need the wheel itself, add [`wheelEvent`](script-api.md#wheeleventtarget-dx-dy-angledx-angledy-modifiers).
 - Dragging. A comment `drag on ... is not recorded` is left in its place. Moving a slider is recorded as [`setValue`](script-api.md#setvaluetarget-value-second).
 
-Add these [commands](script-api.md) to a script by hand: `waitFor`, `waitForCreation`, `findDelegate`, `findDelegates`, `getProperty`, `typeText`, `assert`, `sleep`, `setDefaultTimeout`, `appState`, `appPlatform`, `getEnv`, `setEnv`, `unsetEnv`, `getAppEnv`.
+Add these [commands](script-api.md) to a script by hand: `waitFor`, `waitForCreation`, `findDelegate`, `findDelegates`, `getProperty`, `typeText`, `assert`, `sleep`, `setDefaultTimeout`, `appState`, `appPlatform`, `appLocale`, `appTranslate`, `getEnv`, `setEnv`, `unsetEnv`, `getAppEnv`.

@@ -89,6 +89,9 @@ public:
     // (variable) for the current app or (app, variable)
     Q_INVOKABLE QJSValue getAppEnv(const QJSValue &arg1,
                                    const QJSValue &arg2 = QJSValue()) noexcept;
+    Q_INVOKABLE QJSValue appLocale(const QJSValue &app = QJSValue()) noexcept;
+    Q_INVOKABLE QJSValue appTranslate(const QJSValue &arg1, const QJSValue &arg2,
+                                      const QJSValue &arg3 = QJSValue()) noexcept;
     Q_INVOKABLE void verify(const QJSValue &target, const QJSValue &property,
                             const QJSValue &expected,
                             const QJSValue &timeout = QJSValue()) noexcept;

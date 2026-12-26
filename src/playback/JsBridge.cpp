@@ -461,6 +461,13 @@ namespace {
         out.insert(QLatin1String(ipc::playback::key::kDelegateQuery), query);
         return std::nullopt;
     }
+
+    QJSValue mapStringResult(const QJsonValue &reply, QJSEngine &engine) noexcept
+    {
+        Q_UNUSED(engine);
+        Q_ASSERT(reply.isString());
+        return QJSValue(reply.toString());
+    }
 } // namespace
 
 // ============================================================================
@@ -1154,6 +1161,47 @@ QJSValue JsBridge::getAppEnv(const QJSValue &arg1, const QJSValue &arg2) noexcep
     };
     return ActionRunner::run(runner_, spec, hasApp ? arg1 : QJSValue(), { hasApp ? arg2 : arg1 },
                              QJSValue(), buildParams, mapResult);
+}
+
+QJSValue JsBridge::appLocale(const QJSValue &app) noexcept
+{
+    const CallSpec spec{
+        ipc::playback::Command::AppLocale,
+        argPassed(app) ? TargetSource::App : TargetSource::Targetless,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::Custom,
+    };
+    return ActionRunner::run(runner_, spec, app, {}, QJSValue(), {}, mapStringResult);
+}
+
+QJSValue JsBridge::appTranslate(const QJSValue &arg1, const QJSValue &arg2,
+                                const QJSValue &arg3) noexcept
+{
+    const auto hasApp = argPassed(arg3);
+    const CallSpec spec{
+        ipc::playback::Command::AppTranslate,
+        hasApp ? TargetSource::App : TargetSource::Targetless,
+        TimeoutPolicy::NotAccepted,
+        ResultShape::Custom,
+    };
+    static const ParamsBuilder buildParams
+        = [](const QJSValueList &args, QJsonObject &out) -> JsOptError {
+        Q_ASSERT(args.size() == 2);
+        auto contextRes = unwrapString(args.at(0), /*nonEmpty=*/true);
+        if (contextRes.second.has_value()) {
+            return contextRes.second;
+        }
+        auto textRes = unwrapString(args.at(1), /*nonEmpty=*/true);
+        if (textRes.second.has_value()) {
+            return textRes.second;
+        }
+        out.insert(QLatin1String(ipc::playback::key::kContext), contextRes.first);
+        out.insert(QLatin1String(ipc::playback::key::kText), textRes.first);
+        return std::nullopt;
+    };
+    const auto args = hasApp ? QJSValueList{ arg2, arg3 } : QJSValueList{ arg1, arg2 };
+    return ActionRunner::run(runner_, spec, hasApp ? arg1 : QJSValue(), args, QJSValue(),
+                             buildParams, mapStringResult);
 }
 
 void JsBridge::verify(const QJSValue &target, const QJSValue &property, const QJSValue &expected,

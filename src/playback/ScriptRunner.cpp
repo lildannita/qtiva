@@ -233,6 +233,8 @@ void ScriptRunner::registerApi() noexcept
         var changeValue = function(){ return __qtiva.changeValue.apply(__qtiva, arguments); };
         var getProperty = function(){ return __qtiva.getProperty.apply(__qtiva, arguments); };
         var getAppEnv = function(){ return __qtiva.getAppEnv.apply(__qtiva, arguments); };
+        var appLocale = function(){ return __qtiva.appLocale.apply(__qtiva, arguments); };
+        var appTranslate = function(){ return __qtiva.appTranslate.apply(__qtiva, arguments); };
         var verify = function(){ return __qtiva.verify.apply(__qtiva, arguments); };
         var closeDialog = function(){ return __qtiva.closeDialog.apply(__qtiva, arguments); };
         var closeWindow = function(){ return __qtiva.closeWindow.apply(__qtiva, arguments); };

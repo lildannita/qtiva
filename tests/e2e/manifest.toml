@@ -42,6 +42,9 @@ platforms = ["linux", "macos", "windows"]
 reason = "an Android app does not get the environment of qtiva"
 
 [[tests]]
+script = "widgets/translation.js"
+
+[[tests]]
 script = "widgets/buttons.js"
 
 [[tests]]

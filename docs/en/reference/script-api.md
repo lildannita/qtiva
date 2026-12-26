@@ -9,7 +9,7 @@ In the descriptions, `[...]` marks an optional argument. You cannot skip an argu
 ## Contents
 
 - [General rules](#general-rules)
-- [Apps](#apps) (`launch`, `use`, `close`, `waitForClose`, `appState`, `appPlatform`)
+- [Apps](#apps) (`launch`, `use`, `close`, `waitForClose`, `appState`, `appPlatform`, `appLocale`, `appTranslate`)
 - [Waiting and search](#waiting-and-search) (`waitFor`, `waitForCreation`, `findDelegate`, `findDelegates`)
 - [Buttons](#buttons) (`buttonClick`, `buttonDblClick`, `buttonPress`, `buttonHold`, `checkButton`)
 - [Mouse](#mouse) (`mouseClick`, `mouseDblClick`, `mouseHold`, `wheelEvent`, `mouseAreaClick`, `mouseAreaDblClick`, `mouseAreaPress`, `mouseAreaHold`, `clickOutside`)
@@ -49,7 +49,7 @@ For `getProperty`, `verify`, `waitForCreation`, `findDelegate`, `findDelegates`,
 
 If one app crashes, qtiva closes the others. You cannot launch new apps in this script. This does not apply to an app that did not close in time in `close()`.
 
-An action command may close the app, for example by clicking an "Exit" button. If the app exited normally, the command counts as successful. Commands that wait or read (`waitFor`, `waitForCreation`, `findDelegate`, `findDelegates`, `getProperty`, `verify`, `getAppEnv`) report an error in this case.
+An action command may close the app, for example by clicking an "Exit" button. If the app exited normally, the command counts as successful. Commands that wait or read (`waitFor`, `waitForCreation`, `findDelegate`, `findDelegates`, `getProperty`, `verify`, `getAppEnv`, `appLocale`, `appTranslate`) report an error in this case.
 
 ### `launch(appId[, profile][, timeout])` -> app
 
@@ -109,6 +109,23 @@ Returns the platform of the app as `Platform.Linux`, `Platform.MacOS`, `Platform
 if (appPlatform(editor) === Platform.Android) {
     touchClick("menu_button");
 }
+```
+
+### `appLocale([app])` -> string
+
+Returns the locale of the app (`QLocale()` in Qt), the current one by default, for example `"en_US"`. The language of the interface may be different, for example if a translation is not loaded or the language is chosen in the settings of the app. To check labels, use [`appTranslate`](#apptranslateapp-context-text---string).
+
+### `appTranslate([app, ]context, text)` -> string
+
+Translates a string with the translations that are now loaded in the app, the current one by default. This way one script checks labels in any language of the interface.
+
+- `context` is the translation context. For `tr()` it is the class name with its namespace, for `qsTr()` it is the file name without `.qml`. The context is given in the `.ts` file.
+- `text` is the source string from `tr()` or `qsTr()`.
+- If there is no translation or the context is wrong, `text` is returned. This is not an error.
+- Strings with a number (`%n`), strings with a `disambiguation` and translations by id (`qsTrId`) are not supported.
+
+```js
+verify("status", "text", appTranslate("MainWindow", "Ready"));
 ```
 
 ## Waiting and search

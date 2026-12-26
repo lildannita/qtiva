@@ -15,6 +15,7 @@ inline constexpr char kChecked[] = "checked";
 inline constexpr char kCheckState[] = "check_state";
 inline constexpr char kText[] = "text";
 inline constexpr char kVariable[] = "variable";
+inline constexpr char kContext[] = "context";
 inline constexpr char kButton[] = "button";
 inline constexpr char kModifiers[] = "modifiers";
 inline constexpr char kKey[] = "key";
@@ -108,6 +109,8 @@ enum class Command : int {
     ClickOutside = 40,
     FindDelegate = 41,
     FindDelegates = 42,
+    AppLocale = 43,
+    AppTranslate = 44,
 };
 
 /// QHash<Command, ...> support.
@@ -124,7 +127,7 @@ inline int commandToWire(Command c) noexcept
 
 inline Command wireToCommand(int v) noexcept
 {
-    if (v >= static_cast<int>(Command::Unknown) && v <= static_cast<int>(Command::FindDelegates)) {
+    if (v >= static_cast<int>(Command::Unknown) && v <= static_cast<int>(Command::AppTranslate)) {
         return static_cast<Command>(v);
     }
     Q_UNREACHABLE();
@@ -217,6 +220,10 @@ inline const char *commandName(Command c) noexcept
         return "findDelegate";
     case Command::FindDelegates:
         return "findDelegates";
+    case Command::AppLocale:
+        return "appLocale";
+    case Command::AppTranslate:
+        return "appTranslate";
     case Command::Unknown:
         return "unknown";
     }

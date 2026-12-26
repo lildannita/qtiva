@@ -4,6 +4,27 @@
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QTimer>
+#include <QTranslator>
+
+namespace {
+// One string for appTranslate(), the interface stays in English
+class TestTranslator final : public QTranslator {
+public:
+    bool isEmpty() const override
+    {
+        return false;
+    }
+    QString translate(const char *context, const char *sourceText, const char *disambiguation,
+                      int n) const override
+    {
+        Q_UNUSED(disambiguation);
+        Q_UNUSED(n);
+        const auto isKnown
+            = qstrcmp(context, "TestContext") == 0 && qstrcmp(sourceText, "Ready") == 0;
+        return isKnown ? QStringLiteral("Готово") : QString();
+    }
+};
+} // namespace
 
 int main(int argc, char *argv[])
 {
@@ -24,6 +45,9 @@ int main(int argc, char *argv[])
     parser.addOption(driveOption);
     // parse(), not process(): unknown options from IDEs or Android must not stop the app
     parser.parse(QCoreApplication::arguments());
+
+    TestTranslator translator;
+    QCoreApplication::installTranslator(&translator);
 
     MainWindow window;
     window.show();
