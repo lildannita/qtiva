@@ -5,7 +5,7 @@
 <h1 align="center">qtiva · GUI Test Automation for Qt</h1>
 
 <p align="center">
-  <a href="https://github.com/lildannita/qtiva/releases"><img src="docs/images/badge-release.svg" width="112" height="26" alt="Release · 0.1.0"></a>
+  <a href="https://github.com/lildannita/qtiva/releases"><img src="docs/images/badge-release.svg" width="112" height="26" alt="Release · 0.1.1"></a>
   <a href="#building"><img src="docs/images/en/badge-implementation.svg" width="164" height="26" alt="Built with · C++ · Rust"></a>
   <a href="LICENSE"><img src="docs/images/en/badge-license.svg" width="130" height="26" alt="License · GPL-3.0"></a>
 </p>

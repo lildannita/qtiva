@@ -32,7 +32,7 @@ Use `--version` without other arguments. `--help` can be added to any command: q
 
 In a terminal, qtiva prints a logo, its version, the system, the Qt version it is built with and the Qt versions it has found agent packs for. If the window is narrow, the logo is not printed.
 
-When the output goes to a file or another program, qtiva prints one line, for example `qtiva 0.1.0`.
+When the output goes to a file or another program, qtiva prints one line, for example `qtiva 0.1.1`.
 
 ## `--script`
 
