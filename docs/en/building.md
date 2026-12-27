@@ -6,7 +6,7 @@
 - Ninja
 - A compiler with C++17 support
 - Python 3
-- Rust, the version is set in `rust-toolchain.toml`
+- Rust 1.94.1 or newer
 - Qt 5.15, or Qt 6.5 or newer
 - For Linux agents: `readelf` from the `binutils` package
 - For Android agents: the Android SDK, the Android NDK and JDK 17
