@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.21 FATAL_ERROR)
 
-project(qtiva VERSION 0.1.1)
+project(qtiva VERSION 0.1.2)
+set(QTIVA_VERSION_SUFFIX "-dev")
+set(QTIVA_VERSION "${PROJECT_VERSION}${QTIVA_VERSION_SUFFIX}")
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -127,7 +129,7 @@ endif()
 target_include_directories(qtiva_daemon PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
-target_compile_definitions(qtiva_daemon PRIVATE QTIVA_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(qtiva_daemon PRIVATE QTIVA_VERSION="${QTIVA_VERSION}")
 
 add_custom_target(qtiva)
 add_dependencies(qtiva qtiva_daemon)

@@ -39,7 +39,7 @@ add_custom_command(
         --source-dir "${_AGENT_SRC_DIR}"
         --build-type "${_AGENT_BUILD_TYPE}"
         --packs-dir "${_PACKS_DIR}"
-        --core-version "${PROJECT_VERSION}"
+        --core-version "${QTIVA_VERSION}"
         ${QTIVA_MULTIBUILD_ARGS}
     COMMAND ${CMAKE_COMMAND} -E touch "${_AGENTS_STAMP}"
     DEPENDS ${_AGENT_SOURCES} ${_BUILD_SCRIPTS} "${QTIVA_QT_INSTALLS_FILE}"
