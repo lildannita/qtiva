@@ -120,7 +120,7 @@ declare function appState(app: App): AppState;
 declare function appPlatform(app: App): Platform;
 
 /**
- * Локаль приложения (QLocale() в Qt), по умолчанию текущего, например "ru_RU". Язык интерфейса может
+ * Локаль приложения (QLocale() в Qt), по умолчанию текущего, например "en_US". Язык интерфейса может
  * быть другим.
  */
 declare function appLocale(app?: App): string;
