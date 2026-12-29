@@ -23,17 +23,17 @@ namespace {
 using namespace qtiva::agent::playback;
 using namespace qtiva::agent::playback::handlers;
 
-constexpr auto kDelegateClasses = {
+constexpr ClassList kDelegateClasses = {
     "QAbstractItemView",
     "QQuickItemView",
     "QQuickPathView",
     "QQuickTableView",
 };
-constexpr auto kTreeNodeClasses = {
+constexpr ClassList kTreeNodeClasses = {
     "QTreeView",
     "QQuickTreeView",
 };
-constexpr auto kUndoListClasses = {
+constexpr ClassList kUndoListClasses = {
     "QUndoView",
 };
 

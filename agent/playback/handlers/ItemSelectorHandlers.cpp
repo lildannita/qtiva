@@ -14,10 +14,11 @@
 
 namespace {
 using namespace qtiva::agent::playback;
+using namespace qtiva::agent::playback::handlers;
 
-constexpr auto kSelectItemClasses = { "QComboBox", "QQuickComboBox", "QQuickTumbler" };
-constexpr auto kSelectTabItemClasses = { "QTabBar" };
-constexpr auto kSelectViewItemClasses = { "QQuickPathView", "QQuickSwipeView" };
+constexpr ClassList kSelectItemClasses = { "QComboBox", "QQuickComboBox", "QQuickTumbler" };
+constexpr ClassList kSelectTabItemClasses = { "QTabBar" };
+constexpr ClassList kSelectViewItemClasses = { "QQuickPathView", "QQuickSwipeView" };
 
 bool readCount(QObject *target, int &out, ActionOutcome &inner) noexcept
 {

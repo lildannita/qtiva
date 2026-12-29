@@ -17,15 +17,17 @@
 #include "view_cell.hpp"
 
 namespace {
+using namespace qtiva::agent::playback::handlers;
+
 // A combo box and a QML spin box take text only when they are editable; a
 // widget spin box takes the keys into its field itself
-constexpr auto kTextEditClasses = {
+constexpr ClassList kTextEditClasses = {
     "QLineEdit",       "QTextEdit",      "QPlainTextEdit", "QAbstractSpinBox", "QComboBox",
     "QQuickTextInput", "QQuickTextEdit", "QQuickComboBox", "QQuickSpinBox",
 };
 
 // The views a cell position addresses, as for delegateClick()
-constexpr auto kItemViewClasses = {
+constexpr ClassList kItemViewClasses = {
     "QAbstractItemView",
     "QQuickItemView",
     "QQuickTableView",

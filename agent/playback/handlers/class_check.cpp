@@ -5,8 +5,7 @@
 #include <QStringLiteral>
 
 namespace qtiva::agent::playback::handlers {
-bool requireClass(QObject *target, std::initializer_list<const char *> classes,
-                  ActionOutcome &outcome) noexcept
+bool requireClass(QObject *target, ClassList classes, ActionOutcome &outcome) noexcept
 {
     // isReady() runs right after the dispatcher found the target, on the same
     // GUI step, so a null target here is a bug, not a destroyed object

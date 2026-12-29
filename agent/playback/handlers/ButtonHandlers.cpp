@@ -11,8 +11,10 @@
 #include "playback/gestures/mouse_gesture.hpp"
 
 namespace {
+using namespace qtiva::agent::playback::handlers;
+
 // All four button handlers accept the same two button base classes.
-constexpr auto kButtonClasses = { "QAbstractButton", "QQuickAbstractButton" };
+constexpr ClassList kButtonClasses = { "QAbstractButton", "QQuickAbstractButton" };
 
 // QQuickCheckBox has a checkState property, QCheckBox only the getter
 int readCheckState(const QObject *target) noexcept

@@ -17,7 +17,7 @@ namespace {
 using namespace qtiva::agent::playback;
 using namespace qtiva::agent::playback::handlers;
 
-constexpr auto kSelectionClasses = {
+constexpr ClassList kSelectionClasses = {
     "QAbstractItemView",
 };
 

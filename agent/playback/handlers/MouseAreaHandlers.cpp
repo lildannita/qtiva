@@ -8,7 +8,8 @@
 #include "playback/gestures/mouse_gesture.hpp"
 
 namespace {
-constexpr auto kMouseAreaClasses = { "QQuickMouseArea" };
+using namespace qtiva::agent::playback::handlers;
+constexpr ClassList kMouseAreaClasses = { "QQuickMouseArea" };
 } // namespace
 
 namespace qtiva::agent::playback::handlers {

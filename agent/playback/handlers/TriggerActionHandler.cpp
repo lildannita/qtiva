@@ -12,8 +12,9 @@
 
 namespace {
 using namespace qtiva::agent::playback;
+using namespace qtiva::agent::playback::handlers;
 
-constexpr auto kActionClasses = {
+constexpr ClassList kActionClasses = {
     "QAction",
     "QQuickAction",
 };
