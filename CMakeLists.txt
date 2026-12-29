@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21 FATAL_ERROR)
 
-project(qtiva VERSION 0.1.3)
-set(QTIVA_VERSION_SUFFIX "")
+project(qtiva VERSION 0.1.4)
+set(QTIVA_VERSION_SUFFIX "-dev")
 set(QTIVA_VERSION "${PROJECT_VERSION}${QTIVA_VERSION_SUFFIX}")
 
 set(CMAKE_CXX_STANDARD 17)
